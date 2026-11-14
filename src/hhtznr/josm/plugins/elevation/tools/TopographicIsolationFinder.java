@@ -98,8 +98,8 @@ public class TopographicIsolationFinder extends AbstractElevationTool {
         ElevationGrid elevationGrid = getElevationGrid();
         if (!(elevationGrid instanceof SrtmTileGrid)) {
             Logging.error(
-                    "Elevation: Cannot establish topographic prominence search: Topographic prominence finder currently only works with SRTMTileGrid, not with "
-                            + elevationGrid.getClass().toString());
+                    "Elevation: Cannot establish topographic prominence search: Topographic prominence finder currently only works with "
+                            + SrtmTileGrid.class.toString() + ", not with " + elevationGrid.getClass().toString());
             return null;
         }
         SrtmTileGrid srtmTileGrid = (SrtmTileGrid) elevationGrid;

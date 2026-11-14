@@ -215,9 +215,8 @@ public class KeyColFinder extends AbstractElevationTool {
         // TODO: Resolve this temporary compatibility workaround
         ElevationGrid elevationGrid = getElevationGrid();
         if (!(elevationGrid instanceof SrtmTileGrid)) {
-            Logging.error(
-                    "Elevation: Cannot establish key col search: Key col finder currently only works with SRTMTileGrid, not with "
-                            + elevationGrid.getClass().toString());
+            Logging.error("Elevation: Cannot establish key col search: Key col finder currently only works with "
+                    + SrtmTileGrid.class.toString() + ", not with " + elevationGrid.getClass().toString());
             return null;
         }
         SrtmTileGrid srtmTileGrid = (SrtmTileGrid) elevationGrid;

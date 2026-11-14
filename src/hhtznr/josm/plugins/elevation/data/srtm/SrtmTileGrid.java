@@ -81,7 +81,8 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
         gridIntLatNorth = intBounds[2];
         gridIntLonEast = intBounds[3];
 
-        // TODO: Check how to deal with this across 180th meridian
+        // If bounds cross the 180th meridian, minLon is greater than maxLon
+        // see org.openstreetmap.josm.data.Bounds.crosses180thMeridian()
         gridBounds = new Bounds(gridIntLatSouth, gridIntLonWest, gridIntLatNorth, gridIntLonEast);
 
         gridHeight = gridIntLatNorth - gridIntLatSouth;

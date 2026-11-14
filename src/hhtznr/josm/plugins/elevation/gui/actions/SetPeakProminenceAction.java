@@ -52,8 +52,9 @@ public class SetPeakProminenceAction extends JosmAction {
     public void actionPerformed(ActionEvent arg0) {
         // 1. Get the active data layer
         OsmDataLayer editLayer = MainApplication.getLayerManager().getActiveDataLayer();
-        if (editLayer == null)
+        if (editLayer == null) {
             return;
+        }
         // 2. Get the DataSet
         DataSet dataSet = editLayer.getDataSet();
         // 3. Get the overall selection
@@ -62,12 +63,14 @@ public class SetPeakProminenceAction extends JosmAction {
         // 4. Filter for Nodes
         List<Node> selectedNodes = new ArrayList<>();
         for (OsmPrimitive primitive : selection) {
-            if (primitive instanceof Node)
+            if (primitive instanceof Node) {
                 selectedNodes.add((Node) primitive);
+            }
         }
         // This tool only works on a pair of nodes
-        if (selectedNodes.size() != 2)
+        if (selectedNodes.size() != 2) {
             return;
+        }
 
         Node peakNode = null;
         Node saddleNode = null;
@@ -75,17 +78,20 @@ public class SetPeakProminenceAction extends JosmAction {
         // 5. Set or update the elevation tag
         for (Node node : selectedNodes) {
             String natural = node.get("natural");
-            if (natural == null)
+            if (natural == null) {
                 return;
-            if (natural.equals("peak") || natural.equals("hill") || natural.equals("volcano"))
+            }
+            if (natural.equals("peak") || natural.equals("hill") || natural.equals("volcano")) {
                 peakNode = node;
-            else if (natural.equals("saddle"))
+            } else if (natural.equals("saddle")) {
                 saddleNode = node;
+            }
         }
 
         // This tool only works on a pair of peak and saddle
-        if (peakNode == null || saddleNode == null)
+        if (peakNode == null || saddleNode == null) {
             return;
+        }
 
         // Retrieve the elevation of peak and saddle
         // Set it based on the elevation data, if unset
@@ -107,8 +113,9 @@ public class SetPeakProminenceAction extends JosmAction {
         // Compute the prominence
         int prominence = peakEle - saddleEle;
         // Do not set an invalid prominence
-        if (prominence <= 0)
+        if (prominence <= 0) {
             return;
+        }
 
         // Create a command to change the property (add or replace)
         Command prominenceCmd = new ChangePropertyCommand(peakNode, "prominence", Integer.toString(prominence));
@@ -119,9 +126,13 @@ public class SetPeakProminenceAction extends JosmAction {
         // Add a note to the saddle that it is the key col of the peak
         // if the saddle does not have a note tag and the peak has a name or elevation
         if (saddleNote == null) {
-            String peakName = peakNode.get("name");
-            if (peakName == null)
+            String peakName = peakNode.get("name:en");
+            if (peakName == null) {
+                peakName = peakNode.get("name");
+            }
+            if (peakName == null) {
                 peakName = "P." + peakEle;
+            }
 
             if (peakName != null && saddleNote == null) {
                 String keyColNote = "key col of " + peakName;

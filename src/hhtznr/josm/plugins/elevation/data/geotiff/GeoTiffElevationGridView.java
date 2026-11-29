@@ -86,8 +86,13 @@ public class GeoTiffElevationGridView implements ElevationGridView {
 
     @Override
     public LatLon toLatLon(int latIndex, int lonIndex) {
-        int gridRasterLatIndex = gridRasterLatIndexSouth + latIndex;
-        int gridRasterLonIndex = gridRasterLonIndexWest + lonIndex;
+        return toLatLon((double) latIndex, (double) lonIndex);
+    }
+
+    @Override
+    public LatLon toLatLon(double latIndex, double lonIndex) {
+        double gridRasterLatIndex = gridRasterLatIndexSouth + latIndex;
+        double gridRasterLonIndex = gridRasterLonIndexWest + lonIndex;
         return elevationGrid.toLatLon(gridRasterLatIndex, gridRasterLonIndex);
     }
 

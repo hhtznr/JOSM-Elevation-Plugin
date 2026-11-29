@@ -440,10 +440,21 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
 
     @Override
     public LatLon toLatLon(int latIndex, int lonIndex) {
+        return toLatLon((double) latIndex, (double) lonIndex);
+    }
+
+    /**
+     * Returns the geographic coordinate at fractional raster indices.
+     *
+     * @param latIndex The fractional index in latitude direction.
+     * @param lonIndex The fractional index in longitude direction.
+     * @return The geographic coordinate at the specified raster location.
+     */
+    public LatLon toLatLon(double latIndex, double lonIndex) {
         int maxLatIndex = rasterHeight - 1;
         int maxLonIndex = rasterWidth - 1;
-        double lat = gridBounds.getMinLat() + ((double) latIndex / (double) maxLatIndex) * gridBounds.getHeight();
-        double lon = gridBounds.getMinLon() + ((double) lonIndex / (double) maxLonIndex) * gridBounds.getWidth();
+        double lat = gridBounds.getMinLat() + (latIndex / maxLatIndex) * gridBounds.getHeight();
+        double lon = gridBounds.getMinLon() + (lonIndex / maxLonIndex) * gridBounds.getWidth();
         return new LatLon(lat, lon);
     }
 

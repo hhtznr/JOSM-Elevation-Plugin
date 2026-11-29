@@ -28,8 +28,6 @@ public class MarchingSquares {
     private final short[] isovalues;
     private final int gridStepLat;
     private final int gridStepLon;
-    private final double[] edgeLatitudes;
-    private final double[] edgeLongitudes;
 
     /**
      * Creates a new instance of the Marching Squares algorithm dedicated to
@@ -85,27 +83,6 @@ public class MarchingSquares {
         this.isovalues = isovalues;
         this.gridStepLat = gridStepLat;
         this.gridStepLon = gridStepLon;
-        int gridWidth = elevationGridView.getWidth();
-        int gridHeight = elevationGridView.getHeight();
-        int gridSize = Math.multiplyExact(gridWidth, gridHeight);
-        edgeLatitudes = new double[gridSize];
-        edgeLongitudes = new double[gridSize];
-        for (int latIndex = 0; latIndex < gridHeight; latIndex++) {
-            for (int lonIndex = 0; lonIndex < gridWidth; lonIndex++) {
-                int linearIndex = latIndex * gridWidth + lonIndex;
-                LatLon latLon = elevationGridView.toLatLon(latIndex, lonIndex);
-                edgeLatitudes[linearIndex] = latLon.lat();
-                edgeLongitudes[linearIndex] = latLon.lon();
-            }
-        }
-    }
-
-    private LatLon getLatLon(int latIndex, int lonIndex) {
-        int gridWidth = elevationGridView.getWidth();
-        int linearIndex = latIndex * gridWidth + lonIndex;
-        double lat = edgeLatitudes[linearIndex];
-        double lon = edgeLongitudes[linearIndex];
-        return new LatLon(lat, lon);
     }
 
     /**
@@ -192,13 +169,6 @@ public class MarchingSquares {
                 double eleSouthEast;
                 double eleSouthWest;
 
-                LatLon northWest = getLatLon(latIndexNorth, lonIndexWest);
-                LatLon southEast = getLatLon(latIndexSouth, lonIndexEast);
-                double latNorth = northWest.lat();
-                double lonWest = northWest.lon();
-                double latSouth = southEast.lat();
-                double lonEast = southEast.lon();
-
                 // If there is no previous cell to the west,
                 // compute these values from the elevation raster
                 if (cellToWest == null) {
@@ -250,8 +220,8 @@ public class MarchingSquares {
                     continue;
                 }
 
-                Cell currentCell = new Cell(latSouth, lonWest, latNorth, lonEast, eleNorthWest, eleNorthEast,
-                        eleSouthEast, eleSouthWest);
+                Cell currentCell = new Cell(elevationGridView, latIndexSouth, lonIndexWest, latIndexNorth, lonIndexEast,
+                        eleNorthWest, eleNorthEast, eleSouthEast, eleSouthWest);
 
                 // Determine the Marching Squares cell case with respect to the given isoline
                 int cellCase = currentCell.getCase(isovalue);
@@ -688,9 +658,8 @@ public class MarchingSquares {
     }
 
     /**
-     * Helper subclass to store the coordinate values of the four vertices of a
-     * "square" cell that is being processed by the algorithm along with
-     * interpolated edge intersection coordinate values.
+     * Helper subclass to store the grid indices and elevation values of a cell
+     * being processed by the algorithm, along with its edge intersections.
      */
     private static class Cell {
         /**
@@ -704,10 +673,11 @@ public class MarchingSquares {
          */
         private static final byte BELOW = 0x0;
 
-        public final double latSouth;
-        public final double lonWest;
-        public final double latNorth;
-        public final double lonEast;
+        private final ElevationGridView elevationGridView;
+        public final double latIndexSouth;
+        public final double lonIndexWest;
+        public final double latIndexNorth;
+        public final double lonIndexEast;
         public final double eleNorthWest;
         public final double eleNorthEast;
         public final double eleSouthEast;
@@ -718,12 +688,14 @@ public class MarchingSquares {
         public IntersectedEdge edgeSouth = null;
         public IntersectedEdge edgeWest = null;
 
-        public Cell(double latSouth, double lonWest, double latNorth, double lonEast, double eleNorthWest,
-                double eleNorthEast, double eleSouthEast, double eleSouthWest) {
-            this.latSouth = latSouth;
-            this.lonWest = lonWest;
-            this.latNorth = latNorth;
-            this.lonEast = lonEast;
+        public Cell(ElevationGridView elevationGridView, double latIndexSouth, double lonIndexWest,
+                double latIndexNorth, double lonIndexEast, double eleNorthWest, double eleNorthEast,
+                double eleSouthEast, double eleSouthWest) {
+            this.elevationGridView = elevationGridView;
+            this.latIndexSouth = latIndexSouth;
+            this.lonIndexWest = lonIndexWest;
+            this.latIndexNorth = latIndexNorth;
+            this.lonIndexEast = lonIndexEast;
 
             this.eleNorthWest = eleNorthWest;
             this.eleNorthEast = eleNorthEast;
@@ -816,43 +788,43 @@ public class MarchingSquares {
         }
 
         /**
-         * Computes the longitude coordinate of the intersection point of the isoline
-         * with the northern cell edge by linear interpolation.
+         * Computes the location where the isoline intersects the northern cell edge.
          *
          * @param isovalue The isovalue of the isoline.
          */
         public void setIntersectionNorth(short isovalue) {
-            edgeNorth = new IntersectedEdge(interpolateCoord(lonWest, lonEast, eleNorthWest, eleNorthEast, isovalue));
+            double lonIndex = interpolateIndex(lonIndexWest, lonIndexEast, eleNorthWest, eleNorthEast, isovalue);
+            edgeNorth = new IntersectedEdge(elevationGridView.toLatLon(latIndexNorth, lonIndex));
         }
 
         /**
-         * Computes the latitude coordinate of the intersection point of the isoline
-         * with the eastern cell edge by linear interpolation.
+         * Computes the location where the isoline intersects the eastern cell edge.
          *
          * @param isovalue The isovalue of the isoline.
          */
         public void setIntersectionEast(short isovalue) {
-            edgeEast = new IntersectedEdge(interpolateCoord(latNorth, latSouth, eleNorthEast, eleSouthEast, isovalue));
+            double latIndex = interpolateIndex(latIndexNorth, latIndexSouth, eleNorthEast, eleSouthEast, isovalue);
+            edgeEast = new IntersectedEdge(elevationGridView.toLatLon(latIndex, lonIndexEast));
         }
 
         /**
-         * Computes the longitude coordinate of the intersection point of the isoline
-         * with the southern cell edge by linear interpolation.
+         * Computes the location where the isoline intersects the southern cell edge.
          *
          * @param isovalue The isovalue of the isoline.
          */
         public void setIntersectionSouth(short isovalue) {
-            edgeSouth = new IntersectedEdge(interpolateCoord(lonWest, lonEast, eleSouthWest, eleSouthEast, isovalue));
+            double lonIndex = interpolateIndex(lonIndexWest, lonIndexEast, eleSouthWest, eleSouthEast, isovalue);
+            edgeSouth = new IntersectedEdge(elevationGridView.toLatLon(latIndexSouth, lonIndex));
         }
 
         /**
-         * Computes the latitude coordinate of the intersection point of the isoline
-         * with the western cell edge by linear interpolation.
+         * Computes the location where the isoline intersects the western cell edge.
          *
          * @param isovalue The isovalue of the isoline.
          */
         public void setIntersectionWest(short isovalue) {
-            edgeWest = new IntersectedEdge(interpolateCoord(latNorth, latSouth, eleNorthWest, eleSouthWest, isovalue));
+            double latIndex = interpolateIndex(latIndexNorth, latIndexSouth, eleNorthWest, eleSouthWest, isovalue);
+            edgeWest = new IntersectedEdge(elevationGridView.toLatLon(latIndex, lonIndexWest));
         }
 
         /**
@@ -866,7 +838,7 @@ public class MarchingSquares {
             if (edgeNorth == null) {
                 return null;
             }
-            return new LatLon(latNorth, edgeNorth.intersection);
+            return edgeNorth.intersection;
         }
 
         /**
@@ -880,7 +852,7 @@ public class MarchingSquares {
             if (edgeEast == null) {
                 return null;
             }
-            return new LatLon(edgeEast.intersection, lonEast);
+            return edgeEast.intersection;
         }
 
         /**
@@ -894,7 +866,7 @@ public class MarchingSquares {
             if (edgeSouth == null) {
                 return null;
             }
-            return new LatLon(latSouth, edgeSouth.intersection);
+            return edgeSouth.intersection;
         }
 
         /**
@@ -908,14 +880,13 @@ public class MarchingSquares {
             if (edgeWest == null) {
                 return null;
             }
-            return new LatLon(edgeWest.intersection, lonWest);
+            return edgeWest.intersection;
         }
 
-        private static double interpolateCoord(double coord1, double coord2, double ele1, double ele2, double ele) {
-            if (ele1 < ele2) {
-                return LinearInterpolation.interpolate(ele1, ele2, coord1, coord2, ele);
-            }
-            return LinearInterpolation.interpolate(ele2, ele1, coord2, coord1, ele);
+        private static double interpolateIndex(double index1, double index2, double ele1, double ele2,
+                double isovalue) {
+            double fraction = (isovalue - ele1) / (ele2 - ele1);
+            return index1 + fraction * (index2 - index1);
         }
     }
 
@@ -923,15 +894,15 @@ public class MarchingSquares {
      * Helper subclass representing a cell edge which is intersected by an isoline.
      */
     private static class IntersectedEdge {
-        public final double intersection;
+        public final LatLon intersection;
 
         /**
          * Creates an intersected edge.
          *
-         * @param intersection The coordinate in edge direction where the edge is
-         *                     intersected by an isoline.
+         * @param intersection The geographic location where the edge is intersected by
+         *                     an isoline.
          */
-        public IntersectedEdge(double intersection) {
+        public IntersectedEdge(LatLon intersection) {
             this.intersection = intersection;
         }
     }

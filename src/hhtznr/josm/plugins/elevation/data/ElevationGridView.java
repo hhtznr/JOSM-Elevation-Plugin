@@ -80,6 +80,16 @@ public interface ElevationGridView {
     public LatLon toLatLon(int latIndex, int lonIndex);
 
     /**
+     * Returns the coordinate for fractional indices of the grid view in latitude
+     * and longitude direction.
+     *
+     * @param latIndex The fractional grid view index in latitude direction.
+     * @param lonIndex The fractional grid view index in longitude direction.
+     * @return The coordinate corresponding to the provided grid view indices.
+     */
+    public LatLon toLatLon(double latIndex, double lonIndex);
+
+    /**
      * Returns the coordinate for the provided indices of the grid view in latitude
      * and longitude direction along with the elevation. Combines
      * {@link #toLatLon(int, int)} with {@link #getElevation(int, int)}.

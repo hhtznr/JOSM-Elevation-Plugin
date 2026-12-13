@@ -1,0 +1,182 @@
+package hhtznr.josm.plugins.elevation.data;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.openstreetmap.josm.tools.Logging;
+
+/**
+ * Abstract super class of elevation data source classes which implement various
+ * elevation data sources with different elevation data types.
+ *
+ * @author Harald Hetzner
+ */
+public abstract class ElevationDataSource {
+
+    private final String name;
+    private final Path dataDirectory;
+    private final boolean canAutoDownload;
+
+    private final List<String> missingTilesIDs;
+
+    /**
+     * File name of a helper text file for storing information on permanently
+     * missing elevation tiles of a generally continuous elevation raster. The
+     * contents of this file should be used to avoid re-attempting to download files
+     * that do not exist in the source location.
+     */
+    public static final String PERMANENTLY_MISSING_FILE_NAME = "Permanently missing.txt";
+
+    /**
+     * Creates a new elevation data source.
+     *
+     * @param name            The name of the elevation data source.
+     * @param dataDirectory   The local directory where elevation data files are
+     *                        stored.
+     * @param canAutoDownload If {@code true}, it is assumed that automatic download
+     *                        of elevation files for source is possible.
+     */
+    public ElevationDataSource(String name, Path dataDirectory, boolean canAutoDownload) {
+        this.name = name;
+        this.dataDirectory = dataDirectory.toAbsolutePath();
+        this.canAutoDownload = canAutoDownload;
+        missingTilesIDs = loadMissingTiles();
+    }
+
+    /**
+     * Returns the name of this elevation data source.
+     *
+     * @return The name of this elevation data source.
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
+     * Returns the data directory of this elevation data source.
+     *
+     * @return The data directory of this elevation data source.
+     */
+    public Path getDataDirectory() {
+        return dataDirectory;
+    }
+
+    /**
+     * Returns whether automatic file download of locally missing elevation data
+     * files from this elevation data source is possible.
+     *
+     * @return If {@code true}, automatic download of elevation data files from the
+     *         base URL of this elevation data source is possible.
+     */
+    public boolean canAutoDownload() {
+        return canAutoDownload;
+    }
+
+    /**
+     * Returns whether the elevation tile identified by the given ID is known to be
+     * permanently missing from this elevation data source (e.g. tiles that are
+     * located entirely over the sea are typically missing from elevation data
+     * sources).
+     *
+     * @param tileID The ID of the elevation tile of interest.
+     * @return {@code true} if the elevation tile is known to be permanently missing
+     *         from this source.
+     */
+    public boolean isTilePermanentlyMissing(String tileID) {
+        synchronized (missingTilesIDs) {
+            int index = Collections.binarySearch(missingTilesIDs, tileID);
+            // Binary search returns an index >= 0 if the ID is on the list
+            // Binary search returns an index < 0 if the ID is not on the list
+            return index >= 0;
+        }
+    }
+
+    /**
+     * Adds the specified elevation tile ID to the list of permanently missing
+     * elevation tiles of this source and saves the list to the file of missing
+     * tiles in the source's data directory.
+     *
+     * @param tileID The ID of the missing elevation tile.
+     */
+    public void addPermanentlyMissingTile(String tileID) {
+        if (!isValidElevationTileID(tileID)) {
+            Logging.warn("Elevation: Elevation tile " + tileID
+                    + " is invalid and therefore cannot be added to list of permanently missing tiles of source "
+                    + getName());
+            return;
+        }
+        synchronized (missingTilesIDs) {
+            int index = Collections.binarySearch(missingTilesIDs, tileID);
+            // Binary search returns a negative index if the ID is not on the list
+            if (index < 0) {
+                // Get the insertion point and add to the list
+                index = -(index + 1);
+                missingTilesIDs.add(index, tileID);
+                Logging.info(
+                        "Elevation: Added permanently missing elevation tile " + tileID + " for source " + getName());
+                // Save to file
+                saveMissingTiles();
+                return;
+            }
+        }
+        Logging.info(
+                "Elevation: Elevation tile " + tileID + " is known to be permanently missing for source " + getName());
+    }
+
+    private List<String> loadMissingTiles() {
+        Path filePath = getDataDirectory().resolve(PERMANENTLY_MISSING_FILE_NAME);
+
+        // Check if the file exists and is a regular file
+        if (!Files.exists(filePath) || !Files.isRegularFile(filePath)) {
+            return new ArrayList<>();
+        }
+
+        ElevationDataSource source = this;
+
+        try (Stream<String> lineStream = Files.lines(filePath)) {
+            List<String> missingTiles = lineStream.filter(tileID -> source.isValidElevationTileID(tileID))
+                    .collect(Collectors.toCollection(ArrayList::new));
+            // Sort the list
+            Collections.sort(missingTiles);
+            return missingTiles;
+        } catch (IOException e) {
+            Logging.error("Elevation: Cannot load list of missing elevation tiles from '" + filePath.toString() + "': "
+                    + e.toString());
+            return new ArrayList<>();
+        }
+    }
+
+    private void saveMissingTiles() {
+        Path filePath = getDataDirectory().resolve(PERMANENTLY_MISSING_FILE_NAME);
+
+        try {
+            // Write the list to file, one item per line, using UTF-8 by default
+            synchronized (missingTilesIDs) {
+                Files.write(filePath, missingTilesIDs);
+            }
+            Logging.info(
+                    "Elevation: Saved list of permanently missing elevation tiles to '" + filePath.toString() + "'");
+        } catch (IOException e) {
+            Logging.error("Elevation: Cannot save list of missing elevation tiles to '" + filePath.toString() + "': "
+                    + e.toString());
+        }
+    }
+
+    /**
+     * Returns whether the provided tile ID is a technically valid elevation tile ID
+     * within the scope of this data source. Technically means following the naming
+     * pattern and other conventions. It does not need to guarantee that a tile by
+     * the provided ID is available from the source.
+     *
+     * @param tileID The tile ID to check.
+     * @return {@code true} if the elevation tile ID is valid. {@code false}
+     *         otherwise.
+     */
+    public abstract boolean isValidElevationTileID(String tileID);
+}

@@ -95,7 +95,7 @@ public class SrtmFileDownloadErrorDialog implements SrtmFileDownloadListener {
 
         case optionRememberMissing:
             // Add to the list of permanently missing tiles (saved to file)
-            dataSource.addPermanentlyMissingSRTMTile(srtmTileID);
+            dataSource.addPermanentlyMissingTile(srtmTileID);
             break;
 
         case optionOK:

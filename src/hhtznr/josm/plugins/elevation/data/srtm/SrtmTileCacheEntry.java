@@ -19,8 +19,8 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.io.InvalidSrtmDataException;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.InvalidSrtmDataException;
 import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
 /**
@@ -383,7 +383,7 @@ public class SrtmTileCacheEntry {
                     if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
                         throw new CancellationException("Loading of SRTM tile " + srtmTileID + " was canceled.");
                     }
-                    if (dataSource.isSRTMTilePermanentlyMissing(srtmTileID)) {
+                    if (dataSource.isTilePermanentlyMissing(srtmTileID)) {
                         Logging.info("Elevation: SRTM tile with ID " + srtmTileID
                                 + " is permanently missing for source " + dataSource.toString());
                         continue;

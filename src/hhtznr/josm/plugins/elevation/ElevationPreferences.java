@@ -26,7 +26,7 @@ import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
-import hhtznr.josm.plugins.elevation.io.SrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 import jakarta.json.Json;
 import jakarta.json.JsonObjectBuilder;
@@ -403,7 +403,7 @@ public class ElevationPreferences {
      * Default property value of the type of authentication at the SRTM elevation
      * data download server.
      */
-    public static final SrtmFileDownloader.AuthType DEFAULT_SRTM_SERVER_AUTH_TYPE = SrtmFileDownloader.AuthType.BEARER_TOKEN;
+    public static final EarthdataSrtmFileDownloader.AuthType DEFAULT_SRTM_SERVER_AUTH_TYPE = EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN;
 
     /**
      * Host name of the NASA Earthdata single sign-on server.
@@ -1070,8 +1070,8 @@ public class ElevationPreferences {
      *
      * @return The type of authentication at the SRTM data download server.
      */
-    public static SrtmFileDownloader.AuthType getSrtmServerAuthType() {
-        return SrtmFileDownloader.AuthType
+    public static EarthdataSrtmFileDownloader.AuthType getSrtmServerAuthType() {
+        return EarthdataSrtmFileDownloader.AuthType
                 .fromString(Config.getPref().get(SRTM_SERVER_AUTH_TYPE, DEFAULT_SRTM_SERVER_AUTH_TYPE.toString()));
     }
 
@@ -1082,7 +1082,7 @@ public class ElevationPreferences {
      * @param authType The type of authentication at the SRTM data download server.
      * @return {@code true} if the value has changed.
      */
-    public static boolean setSrtmServerAuthType(SrtmFileDownloader.AuthType authType) {
+    public static boolean setSrtmServerAuthType(EarthdataSrtmFileDownloader.AuthType authType) {
         return Config.getPref().put(SRTM_SERVER_AUTH_TYPE, authType.toString());
     }
 

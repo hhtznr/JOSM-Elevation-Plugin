@@ -11,7 +11,7 @@ import org.openstreetmap.josm.tools.Utils;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.io.SrtmFileDownloadListener;
-import hhtznr.josm.plugins.elevation.io.SrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 
 /**
  * This class implements an option dialog that pops up if an errors occurs when
@@ -22,7 +22,7 @@ import hhtznr.josm.plugins.elevation.io.SrtmFileDownloader;
  */
 public class SrtmFileDownloadErrorDialog implements SrtmFileDownloadListener {
 
-    private final SrtmFileDownloader srtmFileDownloader;
+    private final EarthdataSrtmFileDownloader srtmFileDownloader;
 
     private boolean ignoreErrors = false;
 
@@ -31,7 +31,7 @@ public class SrtmFileDownloadErrorDialog implements SrtmFileDownloadListener {
      *
      * @param srtmFileDownloader The SRTM file auto-downloader to listen for errors.
      */
-    public SrtmFileDownloadErrorDialog(SrtmFileDownloader srtmFileDownloader) {
+    public SrtmFileDownloadErrorDialog(EarthdataSrtmFileDownloader srtmFileDownloader) {
         this.srtmFileDownloader = srtmFileDownloader;
         srtmFileDownloader.addDownloadListener(this);
     }
@@ -58,8 +58,8 @@ public class SrtmFileDownloadErrorDialog implements SrtmFileDownloadListener {
 
         String title = "Error downloading SRTM tile " + srtmTileID;
         String message = exception.getMessage();
-        if (exception instanceof SrtmFileDownloader.HTTPException) {
-            SrtmFileDownloader.HTTPException httpException = (SrtmFileDownloader.HTTPException) exception;
+        if (exception instanceof EarthdataSrtmFileDownloader.HTTPException) {
+            EarthdataSrtmFileDownloader.HTTPException httpException = (EarthdataSrtmFileDownloader.HTTPException) exception;
             String advice = httpException.getAdvice();
             if (advice != null) {
                 message = "<html>" + Utils.escapeReservedCharactersHTML(message) + "<br><br>"

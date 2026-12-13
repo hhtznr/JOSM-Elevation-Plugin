@@ -17,7 +17,7 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.io.SrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
 /**
@@ -51,7 +51,7 @@ public class SrtmTileCache {
     private final SrtmFileReader srtmFileReader;
 
     private boolean autoDownloadEnabled = false;
-    private SrtmFileDownloader srtmFileDownloader = null;
+    private EarthdataSrtmFileDownloader srtmFileDownloader = null;
     protected static ExecutorService fileDownloadExecutor = Executors.newFixedThreadPool(2);
 
     private final Object elevationDataSourcesLock = new Object();
@@ -498,7 +498,7 @@ public class SrtmTileCache {
         if (enabled) {
             if (srtmFileDownloader == null) {
                 // Create an SRTM file downloader instance
-                srtmFileDownloader = new SrtmFileDownloader();
+                srtmFileDownloader = new EarthdataSrtmFileDownloader();
                 // TODO: If auto-downloading was (re-)enabled, try to download all SRTM tiles
                 // that are missing or previously failed to download.
             }
@@ -523,7 +523,7 @@ public class SrtmTileCache {
      * @return The SRTM file downloader or {@code null} if auto-download is not
      *         enabled.
      */
-    public SrtmFileDownloader getSRTMFileDownloader() {
+    public EarthdataSrtmFileDownloader getSRTMFileDownloader() {
         return srtmFileDownloader;
     }
 

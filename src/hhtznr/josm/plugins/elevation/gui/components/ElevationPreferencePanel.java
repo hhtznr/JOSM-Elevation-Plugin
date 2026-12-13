@@ -45,7 +45,7 @@ import org.openstreetmap.josm.tools.OpenBrowser;
 import hhtznr.josm.plugins.elevation.ElevationPluginTexts;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
-import hhtznr.josm.plugins.elevation.io.SrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 import hhtznr.josm.plugins.elevation.util.DrawUtils;
 
@@ -820,7 +820,7 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         cbSrtmContourLineColoring.setSelectedItem(ElevationPreferences.getSrtmContourLineColoringScheme());
         cbSrtmEnableAutoDownload.setSelected(ElevationPreferences.getSrtmAutoDownloadEnabled());
 
-        if (ElevationPreferences.getSrtmServerAuthType() == SrtmFileDownloader.AuthType.BEARER_TOKEN) {
+        if (ElevationPreferences.getSrtmServerAuthType() == EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN) {
             rbSrtmAuthBearer.setSelected(true);
         } else {
             rbSrtmPasswordAuth.setSelected(true);
@@ -945,10 +945,10 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
             String userName = tfSrtmUserName.getText();
             char[] password = tfSrtmPassword.getPassword();
             ElevationPreferences.storeEarthdataCredentials(userName, password);
-            ElevationPreferences.setSrtmServerAuthType(SrtmFileDownloader.AuthType.BASIC);
+            ElevationPreferences.setSrtmServerAuthType(EarthdataSrtmFileDownloader.AuthType.BASIC);
         } else if (rbSrtmAuthBearer.isSelected()) {
             ElevationPreferences.storeEarthdataOAuthToken(tfSrtmAuthBearer.getText());
-            ElevationPreferences.setSrtmServerAuthType(SrtmFileDownloader.AuthType.BEARER_TOKEN);
+            ElevationPreferences.setSrtmServerAuthType(EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN);
         }
 
         // GeoTIFF Overview Layer

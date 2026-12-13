@@ -20,7 +20,7 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.io.InvalidSrtmDataException;
-import hhtznr.josm.plugins.elevation.io.SrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
 /**
@@ -422,7 +422,7 @@ public class SrtmTileCacheEntry {
                     // If auto-downloading of SRTM files is enabled, try to download the missing
                     // file
                     else if (cache.isAutoDownloadEnabled() && dataSource.canAutoDownload()) {
-                        SrtmFileDownloader downloader = cache.getSRTMFileDownloader();
+                        EarthdataSrtmFileDownloader downloader = cache.getSRTMFileDownloader();
                         if (downloader == null) {
                             continue;
                         }
@@ -527,7 +527,7 @@ public class SrtmTileCacheEntry {
     }
 
     private Future<Optional<Path>> downloadSrtmFile(SrtmDataSource elevationDataSource,
-            SrtmFileDownloader srtmFileDownloader) throws InterruptedException, RejectedExecutionException {
+            EarthdataSrtmFileDownloader srtmFileDownloader) throws InterruptedException, RejectedExecutionException {
         Callable<Optional<Path>> downloadTask = () -> {
             status = SrtmTileCacheEntry.Status.DOWNLOADING;
             return srtmFileDownloader.download(srtmTileID, elevationDataSource);

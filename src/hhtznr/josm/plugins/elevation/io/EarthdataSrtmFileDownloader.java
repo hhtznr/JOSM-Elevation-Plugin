@@ -30,7 +30,7 @@ import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
  *
  * @author Harald Hetzner
  */
-public class SrtmFileDownloader {
+public class EarthdataSrtmFileDownloader {
 
     private String authRedirectLocation = null;
 
@@ -90,7 +90,7 @@ public class SrtmFileDownloader {
      * Creates a new SRTM file downloader.
      *
      */
-    public SrtmFileDownloader() {
+    public EarthdataSrtmFileDownloader() {
     }
 
     /**

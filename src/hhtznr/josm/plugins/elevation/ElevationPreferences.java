@@ -101,6 +101,24 @@ public class ElevationPreferences {
             "DTM3");
 
     /**
+     * Default path, where GeoTIFF files from Copernicus DEM are stored in separate directories for GLO-30 and GLO-90.
+     */
+    public static final Path DEFAULT_COPERNICUS_DEM_DIRECTORY = Paths.get(DEFAULT_ELEVATION_DIRECTORY.toString(),
+            "Copernicus DEM");
+
+    /**
+     * Default path, where GLO-30 files from Copernicus DEM are stored locally.
+     */
+    public static final Path DEFAULT_COPERNICUS_DEM_GLO30_DIRECTORY = Paths.get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(),
+            "GLO-30");
+
+    /**
+     * Default path, where GLO-90 files from Copernicus DEM are stored locally.
+     */
+    public static final Path DEFAULT_COPERNICUS_DEM_GLO90_DIRECTORY = Paths.get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(),
+            "GLO-90");
+
+    /**
      * Property key for SRTM type.
      */
     public static final String SRTM_TYPE = "elevation.srtm.type.preferred";

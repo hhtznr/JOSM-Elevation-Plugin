@@ -10,8 +10,9 @@ import org.openstreetmap.josm.tools.Utils;
 
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
-import hhtznr.josm.plugins.elevation.io.SrtmFileDownloadListener;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
+import hhtznr.josm.plugins.elevation.io.SrtmFileDownloadListener;
 
 /**
  * This class implements an option dialog that pops up if an errors occurs when
@@ -58,8 +59,8 @@ public class SrtmFileDownloadErrorDialog implements SrtmFileDownloadListener {
 
         String title = "Error downloading SRTM tile " + srtmTileID;
         String message = exception.getMessage();
-        if (exception instanceof EarthdataSrtmFileDownloader.HTTPException) {
-            EarthdataSrtmFileDownloader.HTTPException httpException = (EarthdataSrtmFileDownloader.HTTPException) exception;
+        if (exception instanceof ElevationFileDownloader.HTTPException) {
+            ElevationFileDownloader.HTTPException httpException = (ElevationFileDownloader.HTTPException) exception;
             String advice = httpException.getAdvice();
             if (advice != null) {
                 message = "<html>" + Utils.escapeReservedCharactersHTML(message) + "<br><br>"

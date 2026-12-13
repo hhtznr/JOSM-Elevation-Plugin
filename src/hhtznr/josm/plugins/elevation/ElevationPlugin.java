@@ -45,7 +45,7 @@ import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffElevationLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.gui.layers.SrtmElevationLayer;
-import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 
 /**
@@ -344,11 +344,11 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         elevationDataProvider.setCacheSizeLimit(cacheSizeLimit);
         elevationDataProvider.setAutoDownloadEnabled(elevationAutoDownloadEnabled);
         if (elevationAutoDownloadEnabled) {
-            EarthdataSrtmFileDownloader.AuthType authType = ElevationPreferences.getSrtmServerAuthType();
-            if (authType == EarthdataSrtmFileDownloader.AuthType.BASIC) {
+            ElevationFileDownloader.AuthType authType = ElevationPreferences.getSrtmServerAuthType();
+            if (authType == ElevationFileDownloader.AuthType.BASIC) {
                 elevationDataProvider.getSRTMFileDownloader().setPasswordAuthentication(
                         ElevationPreferences.lookupEarthdataCredentials(), ElevationPreferences.EARTHDATA_SSO_HOST);
-            } else if (authType == EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN) {
+            } else if (authType == ElevationFileDownloader.AuthType.BEARER_TOKEN) {
                 elevationDataProvider.getSRTMFileDownloader()
                         .setOAuthToken(ElevationPreferences.lookupEarthdataOAuthToken());
             }

@@ -4,14 +4,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
-import java.net.PasswordAuthentication;
 import java.net.URL;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.Base64;
 import java.util.LinkedList;
 import java.util.Optional;
 
@@ -24,116 +21,22 @@ import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 
 /**
- * Class {@code SRTMFileDownloader} downloads files with elevation data from
- * SRTM (Shuttle Radar Topography Mission Height) from NASA's servers. It can
+ * An instance of this class downloads files with elevation data from SRTM
+ * (Shuttle Radar Topography Mission Height) from NASA's servers. It can
  * download SRTM1 and SRTM3 files.
  *
  * @author Harald Hetzner
  */
-public class EarthdataSrtmFileDownloader {
-
-    private String authRedirectLocation = null;
-
-    private String basicAuthHeader = null;
-    private OAuth20Token oAuthToken = null;
+public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
 
     private final LinkedList<SrtmFileDownloadListener> downloadListeners = new LinkedList<>();
 
     /**
-     * Type of authentication at the elevation data download server.
-     */
-    public static enum AuthType {
-        /**
-         * Basic authentication.
-         */
-        BASIC("Basic authentication"),
-
-        /**
-         * Authorization bearer token.
-         */
-        BEARER_TOKEN("Authorization bearer token");
-
-        private final String typeName;
-
-        AuthType(String typeName) {
-            this.typeName = typeName;
-        }
-
-        /**
-         * Returns the name associated with this interpolation type.
-         *
-         * @return The name of the type.
-         */
-        @Override
-        public String toString() {
-            return typeName;
-        }
-
-        /**
-         * Returns the authentication type associated with a given name.
-         *
-         * @param name The name associated with the authentication type.
-         * @return The authentication type associated with the name or {@code BASIC} if
-         *         the name does not match a defined type.
-         */
-        public static AuthType fromString(String name) {
-            for (AuthType type : AuthType.values()) {
-                if (type.toString().equals(name)) {
-                    return type;
-                }
-            }
-            return BASIC;
-        }
-    }
-
-    /**
-     * Creates a new SRTM file downloader.
+     * Creates a new Earthdata SRTM file downloader.
      *
      */
     public EarthdataSrtmFileDownloader() {
-    }
-
-    /**
-     * Sets new Earthdata credentials for authorization at the download server. At
-     * the same time disables authentication based on an authorization bearer token
-     * if it was enabled.
-     *
-     * @param passwordAuth         The new Earthdata credentials.
-     * @param authRedirectLocation The location where we will be redirected for
-     *                             authentication.
-     */
-    public void setPasswordAuthentication(PasswordAuthentication passwordAuth, String authRedirectLocation) {
-        String userName = passwordAuth.getUserName();
-        String password = "";
-        if (passwordAuth.getPassword() != null) {
-            password = String.valueOf(passwordAuth.getPassword());
-        }
-        if (userName != null) {
-            basicAuthHeader = "Basic "
-                    + Base64.getEncoder().encodeToString((userName + ":" + password).getBytes(StandardCharsets.UTF_8));
-        } else {
-            basicAuthHeader = null;
-        }
-        this.authRedirectLocation = authRedirectLocation;
-        oAuthToken = null;
-    }
-
-    /**
-     * Sets the JOSM {@code OAuth20Token} holding the Earthdata authorization bearer
-     * token to a new token. At the same time disables password authentication if it
-     * was enabled.
-     *
-     * @param oAuthToken JOSM {@code OAuth20Token} holding the Earthdata
-     *                   authorization bearer token to use for authentication. The
-     *                   bearer token can be obtained in the {@code Generate Token}
-     *                   tab at
-     *                   <a href="https://urs.earthdata.nasa.gov/home">Earthdata
-     *                   Login</a>.
-     */
-    public void setOAuthToken(OAuth20Token oAuthToken) {
-        this.oAuthToken = oAuthToken;
-        basicAuthHeader = null;
-        authRedirectLocation = null;
+        super();
     }
 
     /**
@@ -172,8 +75,7 @@ public class EarthdataSrtmFileDownloader {
      *         if download succeeded or being empty if it failed.
      * @throws InterruptedException if the thread was interrupted while downloading.
      */
-    public Optional<Path> download(String srtmTileID, SrtmDataSource elevationDataSource)
-            throws InterruptedException {
+    public Optional<Path> download(String srtmTileID, SrtmDataSource elevationDataSource) throws InterruptedException {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException(
                     "Download of SRTM tile " + srtmTileID + " from source " + elevationDataSource + " interrupted.");
@@ -184,6 +86,9 @@ public class EarthdataSrtmFileDownloader {
         String srtmFileBaseName = SrtmFiles.getEarthdataSRTMFileName(srtmTileID, srtmType);
         String srtmFileName = srtmFileBaseName + ".zip";
         String urlComponent = String.join("/", srtmFileBaseName, srtmFileName);
+
+        String basicAuthHeader = getBasicAuthHeader();
+        OAuth20Token oAuthToken = getOAuthToken();
 
         if (basicAuthHeader != null) {
             Logging.info("Elevation: Trying to download SRTM file " + srtmFileName + " using password authentication.");
@@ -219,8 +124,9 @@ public class EarthdataSrtmFileDownloader {
                 throw new InterruptedException("Download of SRTM tile " + srtmTileID + " from source "
                         + elevationDataSource + " interrupted.");
             }
+
             if (basicAuthHeader != null) {
-                httpClient.connect(null, authRedirectLocation, basicAuthHeader);
+                httpClient.connect(null, getAuthRedirectLocation(), basicAuthHeader);
             } else {
                 httpClient.connect();
             }
@@ -293,8 +199,7 @@ public class EarthdataSrtmFileDownloader {
         }
     }
 
-    private void downloadFailed(String srtmTileID, SrtmTile.Type type, SrtmDataSource dataSource,
-            Exception exception) {
+    private void downloadFailed(String srtmTileID, SrtmTile.Type type, SrtmDataSource dataSource, Exception exception) {
         synchronized (downloadListeners) {
             for (SrtmFileDownloadListener listener : downloadListeners) {
                 listener.srtmFileDownloadFailed(srtmTileID, type, dataSource, exception);
@@ -307,59 +212,6 @@ public class EarthdataSrtmFileDownloader {
             for (SrtmFileDownloadListener listener : downloadListeners) {
                 listener.srtmFileDownloadSucceeded(srtmFile, type, dataSource);
             }
-        }
-    }
-
-    /**
-     * Exception class for treating HTTP errors as exceptions.
-     */
-    public static class HTTPException extends Exception {
-
-        private static final long serialVersionUID = 1L;
-        private final URL url;
-        private final HttpClient.Response response;
-        private final String advice;
-
-        /**
-         * Creates a new HTTP exception.
-         *
-         * @param url      The URL for which the exception occurred.
-         * @param response The HTTP error response of the host.
-         * @param advice   Advice how to resolve the error.
-         */
-        public HTTPException(URL url, HttpClient.Response response, String advice) {
-            super("Host " + url.getHost() + " responded: " + response.getResponseCode() + " - "
-                    + response.getResponseMessage());
-            this.url = url;
-            this.response = response;
-            this.advice = advice;
-        }
-
-        /**
-         * Returns the URL for which the exception occurred.
-         *
-         * @return The URL.
-         */
-        public URL getURL() {
-            return url;
-        }
-
-        /**
-         * Returns the HTTP error response of the host.
-         *
-         * @return The HTTP error response.
-         */
-        public HttpClient.Response getResponse() {
-            return response;
-        }
-
-        /**
-         * Returns advice how to resolve the HTTP error.
-         *
-         * @return The advice or {@code null} if no advice is available.
-         */
-        public String getAdvice() {
-            return advice;
         }
     }
 }

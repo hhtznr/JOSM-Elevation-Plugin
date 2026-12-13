@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import org.openstreetmap.josm.data.coor.ILatLon;
 import org.openstreetmap.josm.data.coor.LatLon;
 
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
 
@@ -57,7 +58,7 @@ import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
  *
  * @author Harald Hetzner
  */
-public class SrtmTile {
+public class SrtmTile extends LatLonElevationGridTile {
 
     /**
      * Value indicating voids in SRTM data. It would only be needed for version 1.0
@@ -84,12 +85,6 @@ public class SrtmTile {
     public static final int SRTM3_TILE_LENGTH = 1201;
 
     /**
-     * Value indicating that the data point length of the tile is not known due to
-     * inappropriate information on the SRTM type.
-     */
-    public static final int INVALID_TILE_LENGTH = 0;
-
-    /**
      * The geographic vertical and horizontal dimensions of an SRTM tile: 1°.
      */
     public static final double SRTM_TILE_ARC_DEGREES = 1.0;
@@ -112,14 +107,10 @@ public class SrtmTile {
      */
     public static final Pattern SRTM_TILE_ID_PATTERN = Pattern.compile("^(([NS])(\\d{2})([EW])(\\d{3}))");
 
-    private final String id;
-    private final int idLat;
-    private final int idLon;
     private final Type type;
-    private final int tileLength;
     private short[] elevationData = null;
-    private final SrtmDataSource dataSource;
     private volatile boolean valid = false;
+    private final Object lifeCycleLock = new Object();
 
     /**
      * SRTM file types (SRTM1, SRTM3).
@@ -224,18 +215,9 @@ public class SrtmTile {
      * @param dataSource    The original source of this SRTM tile.
      */
     public SrtmTile(String id, Type type, short[] elevationData, SrtmDataSource dataSource) {
-        this.id = id;
+        super(id, dataSource, getTileLength(type));
         this.type = type;
-        if (type == Type.SRTM1) {
-            tileLength = SRTM1_TILE_LENGTH;
-        } else {
-            tileLength = SRTM3_TILE_LENGTH;
-        }
-        int[] latLon = parseLatLonFromTileID(id);
-        idLat = latLon[0];
-        idLon = latLon[1];
         this.elevationData = elevationData;
-        this.dataSource = dataSource;
 
         if (elevationData == null) {
             valid = false;
@@ -244,6 +226,21 @@ public class SrtmTile {
         } else {
             valid = elevationData.length == SRTM3_TILE_LENGTH * SRTM3_TILE_LENGTH;
         }
+    }
+
+    @Override
+    protected int[] toLatLonID(String id) {
+        return parseLatLonFromTileID(id);
+    }
+
+    private static int getTileLength(Type type) {
+        if (type == Type.SRTM1) {
+            return SRTM1_TILE_LENGTH;
+        }
+        if (type == Type.SRTM3) {
+            return SRTM3_TILE_LENGTH;
+        }
+        throw new IllegalArgumentException("Unhandled SRTM type: " + type.toString());
     }
 
     /**
@@ -258,33 +255,6 @@ public class SrtmTile {
     }
 
     /**
-     * Returns the tile ID.
-     *
-     * @return The tile ID.
-     */
-    public String getID() {
-        return id;
-    }
-
-    /**
-     * Returns the signed integer latitude of the tile ID.
-     *
-     * @return The latitude of the tile ID.
-     */
-    public int getLatID() {
-        return idLat;
-    }
-
-    /**
-     * Returns the signed integer longitude of the tile ID.
-     *
-     * @return The longitude of the tile ID.
-     */
-    public int getLonID() {
-        return idLon;
-    }
-
-    /**
      * Returns the tile type.
      *
      * @return The type of the tile.
@@ -294,24 +264,17 @@ public class SrtmTile {
     }
 
     /**
-     * Returns the original source of this SRTM tile.
-     *
-     * @return The original source of this SRTM tile or {@code null} if the tile is
-     *         invalid.
-     */
-    public SrtmDataSource getDataSource() {
-        return dataSource;
-    }
-
-    /**
      * Returns whether this SRTM tile actually contains elevation data of the
      * expected data length.
      *
      * @return {@code true} if elevation data is present and the data size
      *         corresponds to the expected size.
      */
+    @Override
     public boolean isValid() {
-        return valid;
+        synchronized (lifeCycleLock) {
+            return valid;
+        }
     }
 
     /**
@@ -332,7 +295,7 @@ public class SrtmTile {
         if (elevationData == null) {
             return SRTM_DATA_VOID;
         }
-        return elevationData[latIndex * tileLength + lonIndex];
+        return elevationData[latIndex * getTileLength() + lonIndex];
     }
 
     /**
@@ -346,17 +309,6 @@ public class SrtmTile {
         }
         // Data size in bytes
         return elevationData.length * Short.BYTES;
-    }
-
-    /**
-     * Returns the number of data points in latitude respectively longitude
-     * dimension of the tile.
-     *
-     * @return The number of data points in one tile dimension or
-     *         {@code INVALID_TILE_LENGTH} if the SRTM type is inappropriate.
-     */
-    public int getTileLength() {
-        return tileLength;
     }
 
     /**
@@ -418,13 +370,13 @@ public class SrtmTile {
      *         data is available.
      */
     public LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation) {
-        if (!valid) {
+        if (!isValid()) {
             // Return a LatLonEle without valid elevation
             return new LatLonEle(latLon);
         }
 
-        double idLat = this.idLat;
-        double idLon = this.idLon;
+        double idLat = getLatID();
+        double idLon = getLonID();
 
         // Determine the array index at which to retrieve the elevation at the given
         // location
@@ -443,7 +395,7 @@ public class SrtmTile {
                     + " is not within longitude range of SRTM tile from " + idLon + " to " + (idLon + 1));
         }
 
-        int maxLatLonIndex = tileLength - 1;
+        int maxLatLonIndex = getTileLength() - 1;
         double latEleIndexD = (lat - idLat) * maxLatLonIndex;
         double lonEleIndexD = (lon - idLon) * maxLatLonIndex;
         int latEleIndex = (int) Math.round(latEleIndexD);
@@ -507,7 +459,7 @@ public class SrtmTile {
      * @return The latitude that corresponds with the given raster index.
      */
     public double getRasterLat(int latIndex) {
-        return idLat + ((double) latIndex / (double) (tileLength - 1)); // * SRTM_TILE_ARC_DEGREES
+        return getLatID() + (latIndex / (double) (getTileLength() - 1)); // * SRTM_TILE_ARC_DEGREES
     }
 
     /**
@@ -517,7 +469,7 @@ public class SrtmTile {
      * @return The longitude that corresponds with the given raster index.
      */
     public double getRasterLon(int lonIndex) {
-        return idLon + ((double) lonIndex / (double) (tileLength - 1)); // * SRTM_TILE_ARC_DEGREES
+        return getLonID() + (lonIndex / (double) (getTileLength() - 1)); // * SRTM_TILE_ARC_DEGREES
     }
 
     /**
@@ -532,55 +484,6 @@ public class SrtmTile {
         return new LatLon(getRasterLat(latIndex), getRasterLon(lonIndex));
     }
 
-    /**
-     * Returns the indices of the elevation value at the tile raster coordinate that
-     * is closest to the given coordinate.
-     *
-     * @param latLon The coordinate for which to determine the indices of the
-     *               elevation value at the closest raster position.
-     * @return An array of {@code length = 2} which contains the indices of the
-     *         elevation value of interest. The value's index in latitude dimension
-     *         is stored at array index {@code 0}. The value's index in longitude
-     *         dimension is stored at array index {@code 1}.
-     */
-    protected int[] getClosestIndices(ILatLon latLon) {
-        return getClosestIndices(latLon.lat(), latLon.lon());
-    }
-
-    /**
-     * Returns the indices of the elevation value at the tile raster coordinate that
-     * is closest to the given coordinate.
-     *
-     * @param lat The latitude.
-     * @param lon The longitude.
-     * @return An array of {@code length = 2} which contains the indices of the
-     *         elevation value of interest. The value's index in latitude dimension
-     *         is stored at array index {@code 0}. The value's index in longitude
-     *         dimension is stored at array index {@code 1}.
-     */
-    protected int[] getClosestIndices(double lat, double lon) {
-        // Determine the array index at which to retrieve the elevation at the given
-        // location
-        // Accept idLat <= lat <= idLat + 1
-        // For idLat + 1 next tile to the north is used
-        if (lat < idLat || lat > idLat + 1) {
-            throw new IllegalArgumentException("Given latitude " + lat
-                    + " is not within latitude range of SRTM tile from " + idLat + " to " + (idLat + 1));
-        }
-        // Accept idLon <= lon <= idLon + 1
-        // For idLon + 1 next tile to the east is used
-        if (lon < idLon || lon > idLon + 1) {
-            throw new IllegalArgumentException("Given longitude " + lon
-                    + " is not within longitude range of SRTM tile from " + idLon + " to " + (idLon + 1));
-        }
-
-        // Map lat and lon decimal parts = [0, 1] to lat and lon indices = [0,
-        // tileLength - 1]
-        int maxLatLonIndex = tileLength - 1;
-        int latIndex = (int) Math.round((lat - idLat) * maxLatLonIndex);
-        int lonIndex = (int) Math.round((lon - idLon) * maxLatLonIndex);
-        return new int[] { latIndex, lonIndex };
-    }
 
     /**
      * Computes the indices of the elevation value at the tile raster coordinate
@@ -743,8 +646,12 @@ public class SrtmTile {
      * Disposes the SRTM tile by setting its data to {@code null} and flagging it as
      * invalid.
      */
+    @Override
     protected void dispose() {
-        valid = false;
-        elevationData = null;
+        synchronized (lifeCycleLock) {
+            valid = false;
+            elevationData = null;
+            super.dispose();
+        }
     }
 }

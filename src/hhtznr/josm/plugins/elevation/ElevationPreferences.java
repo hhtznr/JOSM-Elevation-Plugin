@@ -22,6 +22,7 @@ import org.openstreetmap.josm.spi.preferences.Config;
 import org.openstreetmap.josm.tools.ColorHelper;
 import org.openstreetmap.josm.tools.Logging;
 
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
@@ -101,7 +102,8 @@ public class ElevationPreferences {
             "DTM3");
 
     /**
-     * Default path, where GeoTIFF files from Copernicus DEM are stored in separate directories for GLO-30 and GLO-90.
+     * Default path, where GeoTIFF files from Copernicus DEM are stored in separate
+     * directories for GLO-30 and GLO-90.
      */
     public static final Path DEFAULT_COPERNICUS_DEM_DIRECTORY = Paths.get(DEFAULT_ELEVATION_DIRECTORY.toString(),
             "Copernicus DEM");
@@ -109,14 +111,14 @@ public class ElevationPreferences {
     /**
      * Default path, where GLO-30 files from Copernicus DEM are stored locally.
      */
-    public static final Path DEFAULT_COPERNICUS_DEM_GLO30_DIRECTORY = Paths.get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(),
-            "GLO-30");
+    public static final Path DEFAULT_COPERNICUS_DEM_GLO30_DIRECTORY = Paths
+            .get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(), "GLO-30");
 
     /**
      * Default path, where GLO-90 files from Copernicus DEM are stored locally.
      */
-    public static final Path DEFAULT_COPERNICUS_DEM_GLO90_DIRECTORY = Paths.get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(),
-            "GLO-90");
+    public static final Path DEFAULT_COPERNICUS_DEM_GLO90_DIRECTORY = Paths
+            .get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(), "GLO-90");
 
     /**
      * Property key for SRTM type.
@@ -136,7 +138,7 @@ public class ElevationPreferences {
     /**
      * Default property value of the elevation interpolation method.
      */
-    private static final SrtmTile.Interpolation DEFAULT_SRTM_ELEVATION_INTERPOLATION = SrtmTile.Interpolation.BILINEAR;
+    private static final LatLonElevationGridTile.Interpolation DEFAULT_SRTM_ELEVATION_INTERPOLATION = LatLonElevationGridTile.Interpolation.BILINEAR;
 
     /**
      * Property key for size limit of the in-memory SRTM tile cache.
@@ -773,8 +775,8 @@ public class ElevationPreferences {
      *
      * @return The method for interpolation of SRTM elevation values.
      */
-    public static SrtmTile.Interpolation getSrtmElevationInterpolation() {
-        return SrtmTile.Interpolation.fromString(
+    public static LatLonElevationGridTile.Interpolation getSrtmElevationInterpolation() {
+        return LatLonElevationGridTile.Interpolation.fromString(
                 Config.getPref().get(SRTM_ELEVATION_INTERPOLATION, DEFAULT_SRTM_ELEVATION_INTERPOLATION.toString()));
     }
 
@@ -784,7 +786,7 @@ public class ElevationPreferences {
      * @param interpolation The interpolation type.
      * @return {@code true} if the interpolation type has changed.
      */
-    public static boolean setSrtmElevationInterpolation(SrtmTile.Interpolation interpolation) {
+    public static boolean setSrtmElevationInterpolation(LatLonElevationGridTile.Interpolation interpolation) {
         return Config.getPref().put(SRTM_ELEVATION_INTERPOLATION, interpolation.toString());
     }
 

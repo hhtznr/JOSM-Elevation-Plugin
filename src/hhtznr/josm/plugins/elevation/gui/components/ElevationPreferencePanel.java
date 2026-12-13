@@ -44,6 +44,7 @@ import org.openstreetmap.josm.tools.OpenBrowser;
 
 import hhtznr.josm.plugins.elevation.ElevationPluginTexts;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
@@ -77,8 +78,8 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
     private final JosmComboBox<SrtmTile.Type> cbSrtmType = new JosmComboBox<>(
             new SrtmTile.Type[] { SrtmTile.Type.SRTM1, SrtmTile.Type.SRTM3 });
 
-    private final JosmComboBox<SrtmTile.Interpolation> cbSrtmInterpolation = new JosmComboBox<>(
-            SrtmTile.Interpolation.values());
+    private final JosmComboBox<LatLonElevationGridTile.Interpolation> cbSrtmInterpolation = new JosmComboBox<>(
+            LatLonElevationGridTile.Interpolation.values());
 
     private final JLabel lblSrtmCacheSize = new JLabel("Target Size of In-Memory SRTM Tile Cache:");
     private final JSpinner spSrtmCacheSize = UIFactory.createSpinner(ElevationPreferences.getSrtmCacheSizeLimit(),
@@ -928,7 +929,7 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         // SRTM Elevation Layer
         ElevationPreferences.setSrtmType((SrtmTile.Type) cbSrtmType.getSelectedItem());
         ElevationPreferences
-                .setSrtmElevationInterpolation((SrtmTile.Interpolation) cbSrtmInterpolation.getSelectedItem());
+                .setSrtmElevationInterpolation((LatLonElevationGridTile.Interpolation) cbSrtmInterpolation.getSelectedItem());
         ElevationPreferences.setSrtmCacheSizeLimit((Integer) spSrtmCacheSize.getValue());
         ElevationPreferences.setSrtmElevationLayerEnabled(cbEnableSrtmElevationLayer.isSelected());
         ElevationPreferences.setSrtmElevationLayerRenderingLimit((Double) spSrtmRenderingLimit.getValue());

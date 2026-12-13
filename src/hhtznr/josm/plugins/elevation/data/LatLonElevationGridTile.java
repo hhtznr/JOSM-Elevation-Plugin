@@ -1,6 +1,9 @@
 package hhtznr.josm.plugins.elevation.data;
 
 import org.openstreetmap.josm.data.coor.ILatLon;
+import org.openstreetmap.josm.data.coor.LatLon;
+
+import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 
 /**
  * Abstract super class for elevation tiles aligned with latitude-longitude
@@ -11,6 +14,53 @@ import org.openstreetmap.josm.data.coor.ILatLon;
 public abstract class LatLonElevationGridTile {
 
     /**
+     * Type of elevation data interpolation.
+     */
+    public static enum Interpolation {
+        /**
+         * No interpolation.
+         */
+        NONE("None"),
+
+        /**
+         * Bilinear interpolation
+         */
+        BILINEAR("Bilinear");
+
+        private final String typeName;
+
+        Interpolation(String typeName) {
+            this.typeName = typeName;
+        }
+
+        /**
+         * Returns the name associated with this interpolation type.
+         *
+         * @return The name of the type.
+         */
+        @Override
+        public String toString() {
+            return typeName;
+        }
+
+        /**
+         * Returns the interpolation type associated with a given name.
+         *
+         * @param name The name associated with the interpolation type.
+         * @return The interpolation type associated with the name or {@code NONE}
+         *         otherwise.
+         */
+        public static Interpolation fromString(String name) {
+            for (Interpolation type : Interpolation.values()) {
+                if (type.toString().equals(name)) {
+                    return type;
+                }
+            }
+            return NONE;
+        }
+    }
+
+    /**
      * Value indicating that the data point length of the tile is not valid.
      */
     public static final int INVALID_TILE_LENGTH = 0;
@@ -18,7 +68,8 @@ public abstract class LatLonElevationGridTile {
     private final String id;
     private final int idLat;
     private final int idLon;
-    private final int tileLength;
+    private final int tileWidth;
+    private final int tileHeight;
     private final ElevationDataSource dataSource;
     private volatile boolean disposed = false;
 
@@ -28,12 +79,14 @@ public abstract class LatLonElevationGridTile {
      *
      * @param id         The identifier of the tile.
      * @param dataSource The original data source of the tile.
-     * @param tileLength The number of data points in one tile dimension.
+     * @param tileWidth  The number of data points in longitude direction.
+     * @param tileHeight The number of data points in latitude direction.
      */
-    public LatLonElevationGridTile(String id, ElevationDataSource dataSource, int tileLength) {
+    public LatLonElevationGridTile(String id, ElevationDataSource dataSource, int tileWidth, int tileHeight) {
         this.id = id;
         this.dataSource = dataSource;
-        this.tileLength = tileLength;
+        this.tileWidth = tileWidth;
+        this.tileHeight = tileHeight;
 
         int[] latLonID = toLatLonID(id);
         if (latLonID == null) {
@@ -97,17 +150,39 @@ public abstract class LatLonElevationGridTile {
     }
 
     /**
-     * Returns the number of data points in latitude respectively longitude
-     * dimension of the tile. For implementing subclasses, it is assumed that the
-     * tile length is identical in both dimensions.
+     * Returns the number of data points longitude dimension of the tile.
      *
-     * @return The number of data points in one tile dimension or
-     *         {@code INVALID_TILE_LENGTH} if the tile length determined from the
+     * @return The number of data points in longitude tile dimension or
+     *         {@link #INVALID_TILE_LENGTH} if the tile length determined from the
      *         source data is inappropriate for the respective tile type.
      */
-    public int getTileLength() {
-        return tileLength;
+    public int getTileWidth() {
+        return tileWidth;
     }
+
+    /**
+     * Returns the number of data points latitude dimension of the tile.
+     *
+     * @return The number of data points in latitude tile dimension or
+     *         {@link #INVALID_TILE_LENGTH} if the tile length determined from the
+     *         source data is inappropriate for the respective tile type.
+     */
+    public int getTileHeight() {
+        return tileHeight;
+    }
+
+    /**
+     * Returns an interpolated elevation value ({@link Interpolation#BILINEAR}) or
+     * the elevation value of the tile raster location that is closest to the given
+     * location ({@link Interpolation#NONE}) along with the coordinate the
+     * corresponds to the interpolation coordinate or the raster coordinate where
+     * the elevation value was obtained.
+     *
+     * @param latLon        The coordinate for which to obtain the elevation.
+     * @param interpolation The type of interpolation to use.
+     * @return The elevation for the given location added to the coordinate.
+     */
+    public abstract LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation);
 
     /**
      * Returns whether this tile is valid, i.e. the layout and the data size meet
@@ -116,6 +191,53 @@ public abstract class LatLonElevationGridTile {
      * @return {@code true} if this tile is valid, {@code false} otherwise.
      */
     public abstract boolean isValid();
+
+    /**
+     * Returns the elevation at the provided raster indices in latitude and
+     * longitude coordinate direction.
+     *
+     * @param latIndex The index in latitude direction. Range {@code 0} to
+     *                 {@link #getTileHeight}{@code - 1}.
+     * @param lonIndex The index in longitude direction. Range {@code 0} to
+     *                 {@link #getTileWidth}{@code - 1}.
+     * @return The elevation value stored at the indices.
+     */
+    public abstract double getElevation(int latIndex, int lonIndex);
+
+    /**
+     * Returns the size of the tile's elevation data.
+     *
+     * @return Size of the elevation data in bytes.
+     */
+    public abstract int getDataSize();
+
+    /**
+     * Computes the latitude of a tile raster location specified by its index.
+     *
+     * @param latIndex The index in latitude dimension.
+     * @return The latitude that corresponds with the given raster index.
+     */
+    public abstract double getRasterLat(int latIndex);
+
+    /**
+     * Computes the longitude of a tile raster location specified by its index.
+     *
+     * @param lonIndex The index in longitude dimension.
+     * @return The longitude that corresponds with the given raster index.
+     */
+    public abstract double getRasterLon(int lonIndex);
+
+    /**
+     * Computes the coordinate of a tile raster location specified by its indices.
+     *
+     * @param latIndex The index in latitude dimension.
+     * @param lonIndex The index in longitude dimension.
+     * @return The latitude-longitude coordinate that corresponds with the given
+     *         raster indices.
+     */
+    public LatLon getRasterLatLon(int latIndex, int lonIndex) {
+        return new LatLon(getRasterLat(latIndex), getRasterLon(lonIndex));
+    }
 
     /**
      * Returns the indices of the elevation value at the tile raster coordinate that
@@ -161,9 +283,10 @@ public abstract class LatLonElevationGridTile {
 
         // Map lat and lon decimal parts = [0, 1] to lat and lon indices = [0,
         // tileLength - 1]
-        int maxLatLonIndex = tileLength - 1;
-        int latIndex = (int) Math.round((lat - idLat) * maxLatLonIndex);
-        int lonIndex = (int) Math.round((lon - idLon) * maxLatLonIndex);
+        int maxLatIndex = tileHeight - 1;
+        int maxLonIndex = tileWidth - 1;
+        int latIndex = (int) Math.round((lat - idLat) * maxLatIndex);
+        int lonIndex = (int) Math.round((lon - idLon) * maxLonIndex);
         return new int[] { latIndex, lonIndex };
     }
 

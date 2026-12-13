@@ -424,7 +424,7 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
         }
 
         SrtmTile tile = srtmTiles[gridLatIndex * gridWidth + gridLonIndex];
-        return tile.getElevation(tileLatIndex, tileLonIndex);
+        return tile.getElevationAsShort(tileLatIndex, tileLonIndex);
     }
 
     @Override

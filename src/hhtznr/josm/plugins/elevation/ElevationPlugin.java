@@ -28,6 +28,7 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.concurrent.ParallelExecutorService;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.gui.actions.AddGeoTiffEnvelopeLayerAction;
@@ -317,7 +318,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         // SRTM file type to read and download
         SrtmTile.Type srtmType = ElevationPreferences.getSrtmType();
         // Elevation interpolation method
-        SrtmTile.Interpolation elevationInterpolation = ElevationPreferences.getSrtmElevationInterpolation();
+        LatLonElevationGridTile.Interpolation elevationInterpolation = ElevationPreferences.getSrtmElevationInterpolation();
         // Maximum size of the SRTM tile cache
         int cacheSizeLimit = ElevationPreferences.getSrtmCacheSizeLimit();
         // Auto-download of SRTM files

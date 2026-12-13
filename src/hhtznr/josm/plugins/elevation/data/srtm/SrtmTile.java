@@ -4,7 +4,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.openstreetmap.josm.data.coor.ILatLon;
-import org.openstreetmap.josm.data.coor.LatLon;
 
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
@@ -159,53 +158,6 @@ public class SrtmTile extends LatLonElevationGridTile {
     }
 
     /**
-     * Type of elevation data interpolation.
-     */
-    public static enum Interpolation {
-        /**
-         * No interpolation.
-         */
-        NONE("None"),
-
-        /**
-         * Bilinear interpolation
-         */
-        BILINEAR("Bilinear");
-
-        private final String typeName;
-
-        Interpolation(String typeName) {
-            this.typeName = typeName;
-        }
-
-        /**
-         * Returns the name associated with this interpolation type.
-         *
-         * @return The name of the type.
-         */
-        @Override
-        public String toString() {
-            return typeName;
-        }
-
-        /**
-         * Returns the interpolation type associated with a given name.
-         *
-         * @param name The name associated with the interpolation type.
-         * @return The interpolation type associated with the name or {@code NONE}
-         *         otherwise.
-         */
-        public static Interpolation fromString(String name) {
-            for (Interpolation type : Interpolation.values()) {
-                if (type.toString().equals(name)) {
-                    return type;
-                }
-            }
-            return NONE;
-        }
-    }
-
-    /**
      * Creates a new SRTM tile.
      *
      * @param id            The ID of the SRTM tile.
@@ -215,7 +167,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @param dataSource    The original source of this SRTM tile.
      */
     public SrtmTile(String id, Type type, short[] elevationData, SrtmDataSource dataSource) {
-        super(id, dataSource, getTileLength(type));
+        super(id, dataSource, getTileLength(type), getTileLength(type));
         this.type = type;
         this.elevationData = elevationData;
 
@@ -277,32 +229,32 @@ public class SrtmTile extends LatLonElevationGridTile {
         }
     }
 
+    @Override
+    public double getElevation(int latIndex, int lonIndex) {
+        return getElevationAsShort(latIndex, lonIndex);
+    }
+
     /**
      * Returns the elevation at the provided raster indices in latitude and
      * longitude coordinate direction. The indices are translated into the
      * corresponding index of the elevation value array provided by
      * {@link hhtznr.josm.plugins.elevation.io.SrtmFileReader#readSRTMFile(Path, SrtmDataSource)}
      *
-     * @param latIndex The index in latitude direction. Range <code>0</code> to
-     *                 <code>tileLength - 1</code>.
-     * @param lonIndex The index in longitude direction. Range <code>0</code> to
-     *                 <code>tileLength - 1</code>.
-     * @return The elevation value stored at the indices or
-     *         <code>SRTM_DATA_VOID</code> if this SRTM tile does not hold data
-     *         (yet).
+     * @param latIndex The index in latitude direction. Range {@code 0} to
+     *                 {@link #getTileHeight}{@code - 1}.
+     * @param lonIndex The index in longitude direction. Range {@code 0} to
+     *                 {@link #getTileWidth}{@code - 1}.
+     * @return The elevation value stored at the indices or {@link #SRTM_DATA_VOID}
+     *         if this SRTM tile does not hold data (yet).
      */
-    public short getElevation(int latIndex, int lonIndex) {
+    public short getElevationAsShort(int latIndex, int lonIndex) {
         if (elevationData == null) {
             return SRTM_DATA_VOID;
         }
-        return elevationData[latIndex * getTileLength() + lonIndex];
+        return elevationData[latIndex * getTileWidth() + lonIndex];
     }
 
-    /**
-     * Returns the size of the tile's elevation data.
-     *
-     * @return Size of the elevation data in bytes.
-     */
+    @Override
     public int getDataSize() {
         if (elevationData == null) {
             return 0;
@@ -369,6 +321,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @return The elevation for the given location or {@code SRTM_DATA_VOID} if no
      *         data is available.
      */
+    @Override
     public LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation) {
         if (!isValid()) {
             // Return a LatLonEle without valid elevation
@@ -395,9 +348,10 @@ public class SrtmTile extends LatLonElevationGridTile {
                     + " is not within longitude range of SRTM tile from " + idLon + " to " + (idLon + 1));
         }
 
-        int maxLatLonIndex = getTileLength() - 1;
-        double latEleIndexD = (lat - idLat) * maxLatLonIndex;
-        double lonEleIndexD = (lon - idLon) * maxLatLonIndex;
+        int maxLatIndex = getTileHeight() - 1;
+        int maxLonIndex = getTileWidth() - 1;
+        double latEleIndexD = (lat - idLat) * maxLatIndex;
+        double lonEleIndexD = (lon - idLon) * maxLonIndex;
         int latEleIndex = (int) Math.round(latEleIndexD);
         int lonEleIndex = (int) Math.round(lonEleIndexD);
 
@@ -405,7 +359,7 @@ public class SrtmTile extends LatLonElevationGridTile {
         if (interpolation == Interpolation.NONE) {
             lat = getRasterLat(latEleIndex);
             lon = getRasterLon(lonEleIndex);
-            short ele = getElevation(latEleIndex, lonEleIndex);
+            short ele = getElevationAsShort(latEleIndex, lonEleIndex);
             return new LatLonEle(lat, lon, ele);
         }
 
@@ -440,50 +394,27 @@ public class SrtmTile extends LatLonElevationGridTile {
         }
 
         LatLonEle southWest = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexWest),
-                getElevation(indexSouth, indexWest));
+                getElevationAsShort(indexSouth, indexWest));
         LatLonEle northWest = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexWest),
-                getElevation(indexNorth, indexWest));
+                getElevationAsShort(indexNorth, indexWest));
         LatLonEle southEast = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexEast),
-                getElevation(indexSouth, indexEast));
+                getElevationAsShort(indexSouth, indexEast));
         LatLonEle northEast = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexEast),
-                getElevation(indexNorth, indexEast));
+                getElevationAsShort(indexNorth, indexEast));
 
         double ele = BiLinearInterpolation.interpolate(southWest, northWest, southEast, northEast, latLon);
         return new LatLonEle(lat, lon, ele);
     }
 
-    /**
-     * Computes the latitude of a tile raster location specified by its index.
-     *
-     * @param latIndex The index in latitude dimension.
-     * @return The latitude that corresponds with the given raster index.
-     */
+    @Override
     public double getRasterLat(int latIndex) {
-        return getLatID() + (latIndex / (double) (getTileLength() - 1)); // * SRTM_TILE_ARC_DEGREES
+        return getLatID() + (latIndex / (double) (getTileHeight() - 1)); // * SRTM_TILE_ARC_DEGREES
     }
 
-    /**
-     * Computes the longitude of a tile raster location specified by its index.
-     *
-     * @param lonIndex The index in longitude dimension.
-     * @return The longitude that corresponds with the given raster index.
-     */
+    @Override
     public double getRasterLon(int lonIndex) {
-        return getLonID() + (lonIndex / (double) (getTileLength() - 1)); // * SRTM_TILE_ARC_DEGREES
+        return getLonID() + (lonIndex / (double) (getTileWidth() - 1)); // * SRTM_TILE_ARC_DEGREES
     }
-
-    /**
-     * Computes the coordinate of a tile raster location specified by its indices.
-     *
-     * @param latIndex The index in latitude dimension.
-     * @param lonIndex The index in longitude dimension.
-     * @return The latitude-longitude coordinate that corresponds with the given
-     *         raster indices.
-     */
-    public LatLon getRasterLatLon(int latIndex, int lonIndex) {
-        return new LatLon(getRasterLat(latIndex), getRasterLon(lonIndex));
-    }
-
 
     /**
      * Computes the indices of the elevation value at the tile raster coordinate

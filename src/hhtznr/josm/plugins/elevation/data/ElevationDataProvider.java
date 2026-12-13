@@ -60,7 +60,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
 
     private final Set<SrtmTileGrid> activeTileGrids = ConcurrentHashMap.newKeySet();
 
-    private SrtmTile.Interpolation eleInterpolation;
+    private LatLonElevationGridTile.Interpolation eleInterpolation;
 
     private final LinkedList<SrtmElevationDataProviderListener> srtmListeners = new LinkedList<>();
     private final LinkedList<GeoTiffElevationDataProviderListener> geotiffListeners = new LinkedList<>();
@@ -93,7 +93,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *                                  searching for GeoTIFF files.
      */
     public ElevationDataProvider(List<SrtmDataSource> elevationDataSources, int ramCacheMaxSize, SrtmTile.Type srtmType,
-            SrtmTile.Interpolation eleInterpolation, boolean autoDownloadEnabled, Path geoTiffDirectory,
+            LatLonElevationGridTile.Interpolation eleInterpolation, boolean autoDownloadEnabled, Path geoTiffDirectory,
             boolean geoTiffDirectoryRecursive) {
         tileCache = new SrtmTileCache(elevationDataSources, ramCacheMaxSize);
         tileCache.addSRTMTileCacheListener(this);
@@ -204,7 +204,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *
      * @return The type of elevation interpolation.
      */
-    public SrtmTile.Interpolation getElevationInterpolation() {
+    public LatLonElevationGridTile.Interpolation getElevationInterpolation() {
         return eleInterpolation;
     }
 
@@ -213,7 +213,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *
      * @param eleInterpolation The type of elevation interpolation to set.
      */
-    public void setElevationInterpolation(SrtmTile.Interpolation eleInterpolation) {
+    public void setElevationInterpolation(LatLonElevationGridTile.Interpolation eleInterpolation) {
         this.eleInterpolation = eleInterpolation;
     }
 

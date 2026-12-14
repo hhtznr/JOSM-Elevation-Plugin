@@ -363,20 +363,8 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
 
     @Override
     public double getElevation(int latIndex, int lonIndex) {
-        return getElevationAsShort(latIndex, lonIndex);
-    }
-
-    /**
-     * Returns elevation based on global raster indices.
-     *
-     * @param latIndex The global raster index in latitude direction.
-     * @param lonIndex The global raster index in longitude direction.
-     * @return The elevation at the provided global raster indices or
-     *         {@link SrtmTile#SRTM_DATA_VOID} if no elevation data is cached yet.
-     */
-    public short getElevationAsShort(int latIndex, int lonIndex) {
         if (elevationTiles == null) {
-            return SrtmTile.SRTM_DATA_VOID;
+            return LatLonEle.NO_VALID_ELEVATION;
         }
         if (latIndex < 0) {
             throw new IllegalArgumentException("Latitude index " + latIndex + " < min.index = 0");
@@ -396,7 +384,7 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
         return getElevationNoCheck(latIndex, lonIndex);
     }
 
-    private short getElevationNoCheck(int latIndex, int lonIndex) {
+    private double getElevationNoCheck(int latIndex, int lonIndex) {
         // Add the offsets into the first tiles to the south and to the west
 
         // Tiles overlap by one row or column
@@ -426,26 +414,21 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
         }
 
         if (elevationTiles == null) {
-            return SrtmTile.SRTM_DATA_VOID;
+            return LatLonEle.NO_VALID_ELEVATION;
         }
 
         LatLonElevationGridTile tile = elevationTiles[gridLatIndex * gridWidth + gridLonIndex];
-        // TODO: Resolve legacy compatibility workaround
-        if (tile instanceof SrtmTile) {
-            SrtmTile srtmTile = (SrtmTile) tile;
-            return srtmTile.getElevationAsShort(tileLatIndex, tileLonIndex);
-        }
         double elevation = tile.getElevation(tileLatIndex, tileLonIndex);
         if (isNoDataValue(elevation)) {
-            return SrtmTile.SRTM_DATA_VOID;
+            return LatLonEle.NO_VALID_ELEVATION;
         }
-        return (short) Math.round(elevation);
+        return elevation;
     }
 
     @Override
     public boolean isNoDataValue(int latIndex, int lonIndex) {
-        short ele = getElevationAsShort(latIndex, lonIndex);
-        return ele == SrtmTile.SRTM_DATA_VOID;
+        double ele = getElevation(latIndex, lonIndex);
+        return isNoDataValue(ele);
     }
 
     @Override
@@ -488,7 +471,7 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     @Override
     public LatLonEle toLatLonEle(int latIndex, int lonIndex) {
         LatLon latLon = toLatLon(latIndex, lonIndex);
-        short ele = getElevationNoCheck(latIndex, lonIndex);
+        double ele = getElevationNoCheck(latIndex, lonIndex);
         return new LatLonEle(latLon.lat(), latLon.lon(), ele);
     }
 

@@ -251,7 +251,11 @@ public class SrtmTile extends LatLonElevationGridTile {
 
     @Override
     public double getElevation(int latIndex, int lonIndex) {
-        return getElevationAsShort(latIndex, lonIndex);
+        short elevation = getElevationAsShort(latIndex, lonIndex);
+        if (elevation == SRTM_DATA_VOID) {
+            return LatLonEle.NO_VALID_ELEVATION;
+        }
+        return elevation;
     }
 
     /**
@@ -267,7 +271,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @return The elevation value stored at the indices or {@link #SRTM_DATA_VOID}
      *         if this SRTM tile does not hold data (yet).
      */
-    public short getElevationAsShort(int latIndex, int lonIndex) {
+    private short getElevationAsShort(int latIndex, int lonIndex) {
         if (elevationData == null) {
             return SRTM_DATA_VOID;
         }

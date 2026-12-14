@@ -79,20 +79,6 @@ public class SrtmTileGridView implements ElevationGridView {
     }
 
     /**
-     * Returns elevation based on view raster indices as {@code short}.
-     *
-     * @param latIndex The view raster index in latitude direction.
-     * @param lonIndex The view raster index in longitude direction.
-     * @return The elevation at the provided view raster indices or
-     *         {@link SrtmTile#SRTM_DATA_VOID} if no elevation data is cached yet.
-     */
-    public short getElevationAsShort(int latIndex, int lonIndex) {
-        int gridRasterLatIndex = gridRasterLatIndexSouth + latIndex;
-        int gridRasterLonIndex = gridRasterLonIndexWest + lonIndex;
-        return tileGrid.getElevationAsShort(gridRasterLatIndex, gridRasterLonIndex);
-    }
-
-    /**
      * Returns the raster height of this SRTM tile grid view.
      *
      * @return The raster height, i.e. the difference between northernmost and
@@ -116,12 +102,15 @@ public class SrtmTileGridView implements ElevationGridView {
 
     @Override
     public double getElevation(int latIndex, int lonIndex) {
-        return getElevationAsShort(latIndex, lonIndex);
+        int gridRasterLatIndex = gridRasterLatIndexSouth + latIndex;
+        int gridRasterLonIndex = gridRasterLonIndexWest + lonIndex;
+        return tileGrid.getElevation(gridRasterLatIndex, gridRasterLonIndex);
     }
 
     @Override
     public boolean isNoDataValue(int latIndex, int lonIndex) {
-        return getElevationAsShort(latIndex, lonIndex) == SrtmTile.SRTM_DATA_VOID;
+        double elevation = getElevation(latIndex, lonIndex);
+        return isNoDataValue(elevation);
     }
 
     @Override

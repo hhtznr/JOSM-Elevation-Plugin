@@ -65,9 +65,7 @@ public abstract class LatLonElevationGridTile {
      */
     public static final int INVALID_TILE_LENGTH = 0;
 
-    private final String id;
-    private final int idLat;
-    private final int idLon;
+    private final LatLonElevationGridTileId id;
     private final int tileWidth;
     private final int tileHeight;
     private final ElevationDataSource dataSource;
@@ -82,23 +80,12 @@ public abstract class LatLonElevationGridTile {
      * @param tileWidth  The number of data points in longitude direction.
      * @param tileHeight The number of data points in latitude direction.
      */
-    public LatLonElevationGridTile(String id, ElevationDataSource dataSource, int tileWidth, int tileHeight) {
+    public LatLonElevationGridTile(LatLonElevationGridTileId id, ElevationDataSource dataSource, int tileWidth,
+            int tileHeight) {
         this.id = id;
         this.dataSource = dataSource;
         this.tileWidth = tileWidth;
         this.tileHeight = tileHeight;
-
-        int[] latLonID = toLatLonID(id);
-        if (latLonID == null) {
-            throw new IllegalStateException("toLatLonID() must not return null");
-        }
-        if (latLonID.length != 2) {
-            throw new IllegalStateException(
-                    "toLatLonID() must return an array with exactly 2 integers, but is has length = "
-                            + latLonID.length);
-        }
-        idLat = latLonID[0];
-        idLon = latLonID[1];
     }
 
     /**
@@ -106,38 +93,18 @@ public abstract class LatLonElevationGridTile {
      *
      * @return The tile ID.
      */
-    public String getID() {
+    public LatLonElevationGridTileId getId() {
         return id;
     }
 
     /**
-     * Returns the signed integer latitude of the tile ID used to identify the tile.
+     * Returns a string representation of the ID.
      *
-     * @return The identifier latitude of the tile ID.
+     * @return A string representation of the ID.
      */
-    public int getLatID() {
-        return idLat;
+    public String getIdString() {
+        return id.toString();
     }
-
-    /**
-     * Returns the signed integer longitude of the tile ID used to identify the
-     * tile.
-     *
-     * @return The identifier longitude of the tile ID.
-     */
-    public int getLonID() {
-        return idLon;
-    }
-
-    /**
-     * This method converts an elevation tile ID into a latitude and a longitude
-     * identifying this tile.
-     *
-     * @param id The identifier string.
-     * @return An array of length 2, with the identifying integer latitude at index
-     *         0 and the identifying integer longitude at index 1.
-     */
-    protected abstract int[] toLatLonID(String id);
 
     /**
      * Returns the original source of this elevation tile.
@@ -266,6 +233,7 @@ public abstract class LatLonElevationGridTile {
      *         dimension is stored at array index {@code 1}.
      */
     protected int[] getClosestIndices(double lat, double lon) {
+        int idLat = id.getLatitude();
         // Determine the array index at which to retrieve the elevation at the given
         // location
         // Accept idLat <= lat <= idLat + 1
@@ -274,6 +242,7 @@ public abstract class LatLonElevationGridTile {
             throw new IllegalArgumentException("Given latitude " + lat
                     + " is not within latitude range of SRTM tile from " + idLat + " to " + (idLat + 1));
         }
+        int idLon = id.getLongitude();
         // Accept idLon <= lon <= idLon + 1
         // For idLon + 1 next tile to the east is used
         if (lon < idLon || lon > idLon + 1) {

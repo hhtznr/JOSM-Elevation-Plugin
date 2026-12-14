@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 
 /**
  * Class for elevation data sources providing SRTM elevation data.
@@ -107,7 +108,12 @@ public class SrtmDataSource extends ElevationDataSource {
     }
 
     @Override
-    public boolean isValidElevationTileID(String tileID) {
-        return SrtmTile.isValidSRTMTileID(tileID);
+    public boolean isValidElevationTileId(String tileId) {
+        return SrtmTile.isValidSrtmTileId(tileId);
+    }
+
+    @Override
+    public String toSourceFormatString(LatLonElevationGridTileId tileId) {
+        return tileId.toSrtmId();
     }
 }

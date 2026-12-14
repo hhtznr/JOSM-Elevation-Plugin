@@ -231,8 +231,8 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *         coordinate (interpolation disabled) and the corresponding elevation.
      */
     public LatLonEle getLatLonEleNoWait(ILatLon latLon) {
-        String tileID = SrtmTile.getTileID(latLon);
-        Optional<SrtmTile> optionalTile = tileCache.getTileIfPresent(tileID);
+        LatLonElevationGridTileId tileId = LatLonElevationGridTileId.fromCoordinates(latLon);
+        Optional<SrtmTile> optionalTile = tileCache.getTileIfPresent(tileId);
         return optionalTile.map(srtmTile -> srtmTile.getLatLonEle(latLon, eleInterpolation))
                 .orElse(new LatLonEle(latLon));
     }
@@ -543,32 +543,48 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      * Caching can involve downloading. Blocks the executing thread for as long as
      * it takes and as long as loading is not interrupted.
      *
-     * @param srtmTileID The ID of the SRTM tile to retrieve.
+     * @param tileId   The ID of the SRTM tile to retrieve.
+     * @param consumer The elevation tile consumer for which the tiles are to be
+     *                 cached.
      * @return The SRTM tile as a valid tile with data if the tile exists and the
      *         data is valid or otherwise as an invalid tile without data.
      * @throws AsyncOperationException if the {@code CompletableFuture} was
      *                                 completed exceptionally or canceled.
      * @throws InterruptedException    if the thread was interrupted.
      */
-    public SrtmTile getSRTMTileOrWait(String srtmTileID, SrtmTileConsumer consumer)
+    public SrtmTile getSRTMTileOrWait(LatLonElevationGridTileId tileId, SrtmTileConsumer consumer)
             throws AsyncOperationException, InterruptedException {
-        return tileCache.getTileOrWait(srtmTileID, consumer);
+        return tileCache.getTileOrWait(tileId, consumer);
     }
 
     /**
      * Returns the SRTM tile with the respective ID or being empty if the tile is
      * not cached (or cannot be cached, e.g. because it does not exist).
      *
-     * @param srtmTileID The ID of the SRTM tile to retrieve.
+     * @param tileId The ID of the SRTM tile to retrieve.
      * @return An {@code Optional} holding the SRTM tile or being empty.
      */
-    public Optional<SrtmTile> getSRTMTileIfPresent(String srtmTileID) {
-        return tileCache.getTileIfPresent(srtmTileID);
+    public Optional<SrtmTile> getSRTMTileIfPresent(LatLonElevationGridTileId tileId) {
+        return tileCache.getTileIfPresent(tileId);
     }
 
-    public SrtmTileCacheEntry getSRTMTileCacheEntryFor(String srtmTileID, SrtmTileConsumer consumer)
+    /**
+     * Returns an elevation tile cache entry enabling access to the requested
+     * elevation tile as soon as it is loaded. Asynchronously loads the elevation
+     * tile if it is not cached yet. Registers the provided elevation tile consumer
+     * with the cache entry. This ensures that the cache entry is not cleaned up as
+     * long as the consumer is registered.
+     *
+     * @param tileId   The generic ID of the elevation tile to retrieve.
+     * @param consumer The elevation tile consumer for which the tiles are to be
+     *                 cached.
+     * @return An elevation tile cache entry that enables access to the elevation
+     *         tile as soon as it is loaded.
+     * @throws CancellationException if loading of the elevation tile was canceled.
+     */
+    public SrtmTileCacheEntry getSRTMTileCacheEntryFor(LatLonElevationGridTileId tileId, SrtmTileConsumer consumer)
             throws CancellationException {
-        return tileCache.getTileCacheEntryFor(srtmTileID, consumer);
+        return tileCache.getTileCacheEntryFor(tileId, consumer);
     }
 
     /**

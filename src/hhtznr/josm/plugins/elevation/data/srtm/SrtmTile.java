@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 import org.openstreetmap.josm.data.coor.ILatLon;
 
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
 
@@ -167,7 +168,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @param dataSource    The original source of this SRTM tile.
      */
     public SrtmTile(String id, Type type, short[] elevationData, SrtmDataSource dataSource) {
-        super(id, dataSource, getTileLength(type), getTileLength(type));
+        super(parseLatLonFromTileId(id), dataSource, getTileLength(type), getTileLength(type));
         this.type = type;
         this.elevationData = elevationData;
 
@@ -178,11 +179,6 @@ public class SrtmTile extends LatLonElevationGridTile {
         } else {
             valid = elevationData.length == SRTM3_TILE_LENGTH * SRTM3_TILE_LENGTH;
         }
-    }
-
-    @Override
-    protected int[] toLatLonID(String id) {
-        return parseLatLonFromTileID(id);
     }
 
     private static int getTileLength(Type type) {
@@ -328,8 +324,8 @@ public class SrtmTile extends LatLonElevationGridTile {
             return new LatLonEle(latLon);
         }
 
-        double idLat = getLatID();
-        double idLon = getLonID();
+        double idLat = getId().getLatitude();
+        double idLon = getId().getLongitude();
 
         // Determine the array index at which to retrieve the elevation at the given
         // location
@@ -408,12 +404,12 @@ public class SrtmTile extends LatLonElevationGridTile {
 
     @Override
     public double getRasterLat(int latIndex) {
-        return getLatID() + (latIndex / (double) (getTileHeight() - 1)); // * SRTM_TILE_ARC_DEGREES
+        return getId().getLatitude() + (latIndex / (double) (getTileHeight() - 1)); // * SRTM_TILE_ARC_DEGREES
     }
 
     @Override
     public double getRasterLon(int lonIndex) {
-        return getLonID() + (lonIndex / (double) (getTileWidth() - 1)); // * SRTM_TILE_ARC_DEGREES
+        return getId().getLongitude() + (lonIndex / (double) (getTileWidth() - 1)); // * SRTM_TILE_ARC_DEGREES
     }
 
     /**
@@ -472,13 +468,13 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @param latLon The coordinate to get the SRTM tile ID for.
      * @return The ID of the SRTM tile.
      */
-    public static String getTileID(ILatLon latLon) {
+    public static String getTileId(ILatLon latLon) {
         // Integer part of latitude and longitude
         // https://stackoverflow.com/questions/54629033/cast-to-int-vs-math-floor
         int integerLat = (int) Math.floor(latLon.lat());
         int integerLon = (int) Math.floor(latLon.lon());
 
-        return getTileID(integerLat, integerLon);
+        return getTileId(integerLat, integerLon);
     }
 
     /**
@@ -490,7 +486,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @param lon The integer longitude of the lower left corner of the SRTM tile.
      * @return The ID of the SRTM tile.
      */
-    public static String getTileID(int lat, int lon) {
+    public static String getTileId(int lat, int lon) {
         String latPrefix = "N";
         // Negative latitudes are south of the equator
         if (lat < 0) {
@@ -508,14 +504,19 @@ public class SrtmTile extends LatLonElevationGridTile {
         return String.format("%s%02d%s%03d", latPrefix, lat, lonPrefix, lon);
     }
 
+    @Override
+    public String getIdString() {
+        return getId().toSrtmId();
+    }
+
     /**
      * Parses the latitude and longitude values from an SRTM tile ID.
      *
      * @param tileID The SRTM tile ID to parse.
-     * @return An array of length 2 with the latitude at index 0 and the longitude
-     *         at index 1.
+     * @return The latitude-longitude elevation grid tile ID that corresponds to the
+     *         SRTM tile ID.
      */
-    public static int[] parseLatLonFromTileID(String tileID) {
+    public static LatLonElevationGridTileId parseLatLonFromTileId(String tileID) {
         Matcher matcher = SRTM_TILE_ID_PATTERN.matcher(tileID);
         if (!matcher.matches()) {
             throw new IllegalArgumentException("SRTM tile ID '" + tileID + "' is malformed");
@@ -534,7 +535,7 @@ public class SrtmTile extends LatLonElevationGridTile {
             throw new IllegalArgumentException("Latitude or longitude of SRTM tile ID '" + tileID
                     + "' are outside bounds -90 <= lat < 90, -180 <= lon < 180.");
         }
-        return new int[] { lat, lon };
+        return new LatLonElevationGridTileId(lat, lon);
     }
 
     /**
@@ -543,9 +544,9 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @param text The text to check.
      * @return {@code true} if the text is a valid SRTM tile ID.
      */
-    public static boolean isValidSRTMTileID(String text) {
+    public static boolean isValidSrtmTileId(String text) {
         try {
-            SrtmTile.parseLatLonFromTileID(text);
+            SrtmTile.parseLatLonFromTileId(text);
         } catch (IllegalArgumentException e) {
             return false;
         }

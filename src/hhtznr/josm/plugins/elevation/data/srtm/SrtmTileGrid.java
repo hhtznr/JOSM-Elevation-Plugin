@@ -13,6 +13,7 @@ import hhtznr.josm.plugins.elevation.data.DummyElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationGrid;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
@@ -92,9 +93,9 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
         if (gridIntLonWest < gridIntLonEast) {
             for (int gridLat = gridIntLatSouth; gridLat < gridIntLatNorth; gridLat++) {
                 for (int gridLon = gridIntLonWest; gridLon < gridIntLonEast; gridLon++) {
-                    String srtmTileID = SrtmTile.getTileID(gridLat, gridLon);
+                    LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(srtmTileID, this);
+                    SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
                     addCacheEntry(entry);
                 }
             }
@@ -103,17 +104,17 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
         else {
             for (int gridLat = gridIntLatSouth; gridLat < gridIntLatNorth; gridLat++) {
                 for (int gridLon = gridIntLonWest; gridLon <= 179; gridLon++) {
-                    String srtmTileID = SrtmTile.getTileID(gridLat, gridLon);
+                    LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(srtmTileID, this);
+                    SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
                     addCacheEntry(entry);
                 }
             }
             for (int gridLat = gridIntLatSouth; gridLat < gridIntLatNorth; gridLat++) {
                 for (int gridLon = -180; gridLon < gridIntLonEast; gridLon++) {
-                    String srtmTileID = SrtmTile.getTileID(gridLat, gridLon);
+                    LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(srtmTileID, this);
+                    SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
                     addCacheEntry(entry);
                 }
             }
@@ -543,8 +544,8 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
      *         SRTM type.
      */
     public boolean contains(SrtmTile tile) {
-        int idLat = tile.getLatID();
-        int idLon = tile.getLonID();
+        int idLat = tile.getId().getLatitude();
+        int idLon = tile.getId().getLongitude();
         SrtmTile.Type type = tile.getType();
         return idLat >= gridIntLatSouth && idLat < gridIntLatNorth && idLon >= gridIntLonWest && idLon < gridIntLonEast
                 && type == srtmType;

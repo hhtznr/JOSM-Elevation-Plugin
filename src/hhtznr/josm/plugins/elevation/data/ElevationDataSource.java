@@ -84,13 +84,13 @@ public abstract class ElevationDataSource {
      * located entirely over the sea are typically missing from elevation data
      * sources).
      *
-     * @param tileID The ID of the elevation tile of interest.
+     * @param tileId The ID of the elevation tile of interest.
      * @return {@code true} if the elevation tile is known to be permanently missing
      *         from this source.
      */
-    public boolean isTilePermanentlyMissing(String tileID) {
+    public boolean isTilePermanentlyMissing(LatLonElevationGridTileId tileId) {
         synchronized (missingTilesIDs) {
-            int index = Collections.binarySearch(missingTilesIDs, tileID);
+            int index = Collections.binarySearch(missingTilesIDs, toSourceFormatString(tileId));
             // Binary search returns an index >= 0 if the ID is on the list
             // Binary search returns an index < 0 if the ID is not on the list
             return index >= 0;
@@ -102,31 +102,31 @@ public abstract class ElevationDataSource {
      * elevation tiles of this source and saves the list to the file of missing
      * tiles in the source's data directory.
      *
-     * @param tileID The ID of the missing elevation tile.
+     * @param tileId The ID of the missing elevation tile.
      */
-    public void addPermanentlyMissingTile(String tileID) {
-        if (!isValidElevationTileID(tileID)) {
-            Logging.warn("Elevation: Elevation tile " + tileID
+    public void addPermanentlyMissingTile(String tileId) {
+        if (!isValidElevationTileId(tileId)) {
+            Logging.warn("Elevation: Elevation tile " + tileId
                     + " is invalid and therefore cannot be added to list of permanently missing tiles of source "
                     + getName());
             return;
         }
         synchronized (missingTilesIDs) {
-            int index = Collections.binarySearch(missingTilesIDs, tileID);
+            int index = Collections.binarySearch(missingTilesIDs, tileId);
             // Binary search returns a negative index if the ID is not on the list
             if (index < 0) {
                 // Get the insertion point and add to the list
                 index = -(index + 1);
-                missingTilesIDs.add(index, tileID);
+                missingTilesIDs.add(index, tileId);
                 Logging.info(
-                        "Elevation: Added permanently missing elevation tile " + tileID + " for source " + getName());
+                        "Elevation: Added permanently missing elevation tile " + tileId + " for source " + getName());
                 // Save to file
                 saveMissingTiles();
                 return;
             }
         }
         Logging.info(
-                "Elevation: Elevation tile " + tileID + " is known to be permanently missing for source " + getName());
+                "Elevation: Elevation tile " + tileId + " is known to be permanently missing for source " + getName());
     }
 
     private List<String> loadMissingTiles() {
@@ -140,7 +140,7 @@ public abstract class ElevationDataSource {
         ElevationDataSource source = this;
 
         try (Stream<String> lineStream = Files.lines(filePath)) {
-            List<String> missingTiles = lineStream.filter(tileID -> source.isValidElevationTileID(tileID))
+            List<String> missingTiles = lineStream.filter(tileId -> source.isValidElevationTileId(tileId))
                     .collect(Collectors.toCollection(ArrayList::new));
             // Sort the list
             Collections.sort(missingTiles);
@@ -174,9 +174,19 @@ public abstract class ElevationDataSource {
      * pattern and other conventions. It does not need to guarantee that a tile by
      * the provided ID is available from the source.
      *
-     * @param tileID The tile ID to check.
+     * @param tileId The tile ID to check.
      * @return {@code true} if the elevation tile ID is valid. {@code false}
      *         otherwise.
      */
-    public abstract boolean isValidElevationTileID(String tileID);
+    public abstract boolean isValidElevationTileId(String tileId);
+
+    /**
+     * Converts the provided generic tile ID to a string representation using the
+     * format of the data source.
+     *
+     * @param tileId The generic tile ID.
+     * @return A string representation of the provided tile ID using the format of
+     *         the data source.
+     */
+    public abstract String toSourceFormatString(LatLonElevationGridTileId tileId);
 }

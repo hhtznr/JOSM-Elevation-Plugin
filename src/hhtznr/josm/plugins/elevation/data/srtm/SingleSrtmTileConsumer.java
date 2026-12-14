@@ -1,9 +1,11 @@
 package hhtznr.josm.plugins.elevation.data.srtm;
 
 import java.util.concurrent.CancellationException;
+
 import org.openstreetmap.josm.data.coor.ILatLon;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
@@ -30,9 +32,9 @@ public class SingleSrtmTileConsumer extends SrtmTileConsumer {
     public SingleSrtmTileConsumer(ElevationDataProvider elevationDataProvider, ILatLon latLon)
             throws CancellationException {
         super(namer.nextName(), elevationDataProvider);
-        String srtmTileID = SrtmTile.getTileID(latLon);
+        LatLonElevationGridTileId tileId = LatLonElevationGridTileId.fromCoordinates(latLon);
         // May throw CancellationException
-        SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(srtmTileID, this);
+        SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
         synchronized (entry) {
             addCacheEntry(entry);
         }

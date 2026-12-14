@@ -17,6 +17,7 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
@@ -29,7 +30,7 @@ import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
  */
 public class SrtmTileCache {
 
-    private final ConcurrentHashMap<String, SrtmTileCacheEntry> cache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<LatLonElevationGridTileId, SrtmTileCacheEntry> cache = new ConcurrentHashMap<>();
 
     private final Object previousTileLock = new Object();
     private SrtmTile previousTile = null;
@@ -169,7 +170,7 @@ public class SrtmTileCache {
     public synchronized Map<String, String> getCachedTilesInfo() {
         Map<String, String> tileInfo = new TreeMap<>();
         synchronized (cache) {
-            for (Entry<String, SrtmTileCacheEntry> entry : cache.entrySet()) {
+            for (Entry<LatLonElevationGridTileId, SrtmTileCacheEntry> entry : cache.entrySet()) {
                 SrtmTileCacheEntry cacheEntry = entry.getValue();
                 Optional<SrtmTile> optionalTile = cacheEntry.getTileIfLoaded();
                 if (optionalTile.isPresent()) {
@@ -179,7 +180,7 @@ public class SrtmTileCache {
                         info += ", status: " + cacheEntry.getStatus().toString();
                         info += ", size: " + getSizeString(tile.getDataSize());
                         info += ", source: " + (tile.getDataSource() == null ? "none" : tile.getDataSource().getName());
-                        tileInfo.put("SRTM tile " + tile.getID(), info);
+                        tileInfo.put("SRTM tile " + tile.getIdString(), info);
                     }
                 }
             }
@@ -233,7 +234,7 @@ public class SrtmTileCache {
                 for (int lat = intLatSouth; lat <= intLatNorth; lat++) {
                     // Calling the getter method will ensure that tiles are being read or downloaded
                     try {
-                        getTileCacheEntryFor(SrtmTile.getTileID(lat, lon), consumer);
+                        getTileCacheEntryFor(LatLonElevationGridTileId.fromCoordinates(lat, lon), consumer);
                     } catch (CancellationException e) {
                         continue;
                     }
@@ -245,7 +246,7 @@ public class SrtmTileCache {
             for (int lon = intLonWest; lon <= 179; lon++) {
                 for (int lat = intLatSouth; lat <= intLatNorth; lat++) {
                     try {
-                        getTileCacheEntryFor(SrtmTile.getTileID(lat, lon), consumer);
+                        getTileCacheEntryFor(LatLonElevationGridTileId.fromCoordinates(lat, lon), consumer);
                     } catch (CancellationException e) {
                         continue;
                     }
@@ -254,7 +255,7 @@ public class SrtmTileCache {
             for (int lon = -180; lon <= intLonEast; lon++) {
                 for (int lat = intLatSouth; lat <= intLatNorth; lat++) {
                     try {
-                        getTileCacheEntryFor(SrtmTile.getTileID(lat, lon), consumer);
+                        getTileCacheEntryFor(LatLonElevationGridTileId.fromCoordinates(lat, lon), consumer);
                     } catch (CancellationException e) {
                         continue;
                     }
@@ -268,25 +269,25 @@ public class SrtmTileCache {
      * Caching can involve downloading. Blocks the executing thread for as long as
      * it takes and as long as loading is not interrupted.
      *
-     * @param srtmTileID The ID of the SRTM tile to retrieve.
+     * @param tileId The ID of the SRTM tile to retrieve.
      * @return The SRTM tile as a valid tile with data if the tile exists and the
      *         data is valid or otherwise as an invalid tile without data.
      * @throws AsyncOperationException if the {@code CompletableFuture} was
      *                                 completed exceptionally or canceled.
      * @throws InterruptedException    if the thread was interrupted.
      */
-    public SrtmTile getTileOrWait(String srtmTileID, SrtmTileConsumer consumer)
+    public SrtmTile getTileOrWait(LatLonElevationGridTileId tileId, SrtmTileConsumer consumer)
             throws AsyncOperationException, InterruptedException {
         // Map editing is often done in the very same place for a while.
         // Therefore consider the previous tile first of all.
         synchronized (previousTileLock) {
-            if (previousTile != null && previousTile.getID().equals(srtmTileID)) {
+            if (previousTile != null && previousTile.getId().equals(tileId)) {
                 return previousTile;
             }
         }
         // Otherwise wait for the tile to be available with data
         // May throw CancellationException
-        SrtmTileCacheEntry entry = getTileCacheEntryFor(srtmTileID, consumer);
+        SrtmTileCacheEntry entry = getTileCacheEntryFor(tileId, consumer);
         // May throw AsyncOperationException
         SrtmTile tile = entry.getTileOrWait();
         synchronized (previousTileLock) {
@@ -299,19 +300,19 @@ public class SrtmTileCache {
      * Returns the SRTM tile with the respective ID or being empty if the tile is
      * not cached (or cannot be cached, e.g. because it does not exist).
      *
-     * @param srtmTileID The ID of the SRTM tile to retrieve.
+     * @param tileId The ID of the SRTM tile to retrieve.
      * @return An {@code Optional} holding the SRTM tile or being empty.
      */
-    public Optional<SrtmTile> getTileIfPresent(String srtmTileID) {
+    public Optional<SrtmTile> getTileIfPresent(LatLonElevationGridTileId tileId) {
         // Map editing is often done in the very same place for a while.
         // Therefore consider the previous tile first of all.
         synchronized (previousTileLock) {
-            if (previousTile != null && previousTile.getID().equals(srtmTileID)) {
+            if (previousTile != null && previousTile.getId().equals(tileId)) {
                 return Optional.of(previousTile);
             }
         }
 
-        SrtmTileCacheEntry entry = cache.get(srtmTileID);
+        SrtmTileCacheEntry entry = cache.get(tileId);
         if (entry != null) {
             return entry.getTileIfLoaded();
         }
@@ -326,29 +327,29 @@ public class SrtmTileCache {
      * This ensures that the cache entry is not cleaned up as long as the consumer
      * is registered.
      *
-     * @param srtmTileID The ID of the requested SRTM tile.
-     * @param consumer   The SRTM tile consumer to register with the cache entry of
-     *                   the requested SRTM tile.
+     * @param tileId   The ID of the requested SRTM tile.
+     * @param consumer The SRTM tile consumer to register with the cache entry of
+     *                 the requested SRTM tile.
      * @return An SRTM tile cache entry that enables access to the SRTM tile as soon
      *         as it is loaded.
      * @throws CancellationException if loading of the SRTM tile was canceled.
      */
-    public synchronized SrtmTileCacheEntry getTileCacheEntryFor(String srtmTileID, SrtmTileConsumer consumer)
-            throws CancellationException {
+    public synchronized SrtmTileCacheEntry getTileCacheEntryFor(LatLonElevationGridTileId tileId,
+            SrtmTileConsumer consumer) throws CancellationException {
         synchronized (cache) {
-            SrtmTileCacheEntry entry = cache.get(srtmTileID);
+            SrtmTileCacheEntry entry = cache.get(tileId);
             if (entry != null) {
                 synchronized (entry) {
                     if (entry.getStatus() == SrtmTileCacheEntry.Status.LOADING_CANCELED) {
-                        cache.remove(srtmTileID);
-                        throw new CancellationException("Loading of SRTM tile " + srtmTileID + " was canceled.");
+                        cache.remove(tileId);
+                        throw new CancellationException("Loading of SRTM tile " + tileId.toString() + " was canceled.");
                     } else {
                         entry.addTileConsumer(consumer);
                         return entry;
                     }
                 }
             }
-            entry = cache.computeIfAbsent(srtmTileID, id -> {
+            entry = cache.computeIfAbsent(tileId, id -> {
                 SrtmTileCacheEntry newEntry = new SrtmTileCacheEntry(id);
                 newEntry.addTileConsumer(consumer);
                 newEntry.loadAsync(this);
@@ -417,15 +418,15 @@ public class SrtmTileCache {
             return false;
         }
 
-        String srtmTileID;
+        LatLonElevationGridTileId tileId;
         int dataSize;
         synchronized (cache) {
             synchronized (entry) {
                 if (entry.getTileConsumerCount() != 0) {
                     return false;
                 }
-                srtmTileID = entry.getID();
-                if (!cache.remove(srtmTileID, entry)) {
+                tileId = entry.getId();
+                if (!cache.remove(tileId, entry)) {
                     return false;
                 }
                 if (!entry.isLoadingCompleted()) {
@@ -436,7 +437,7 @@ public class SrtmTileCache {
                 if (dataSize > 0) {
                     updateCacheSize(-dataSize);
                 }
-                Logging.info("Elevation: Removed SRTM tile " + srtmTileID + " with status '"
+                Logging.info("Elevation: Removed SRTM tile " + tileId.toString() + " with status '"
                         + entry.getStatus().toString() + "' and size " + getSizeString(dataSize)
                         + " from cache; cache size: " + getSizeString(cacheSize));
             }

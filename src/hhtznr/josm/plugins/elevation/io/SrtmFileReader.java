@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import org.openstreetmap.josm.io.Compression;
 import org.openstreetmap.josm.tools.Logging;
 
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 
@@ -35,7 +36,7 @@ import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
  *
  * @author Harald Hetzner
  */
-public class SrtmFileReader {
+public class SrtmFileReader extends ElevationFileReader {
 
     /**
      * Creates a new SRTM file reader.
@@ -66,21 +67,31 @@ public class SrtmFileReader {
      * no voids in Version 3.0.</i>
      *
      * @param srtmFile   The path of the SRTM file to read.
-     * @param dataSource The original source of the SRTM tile.
+     * @param dataSource The original source of the SRTM tile. Must be an instance
+     *                   of {@link SrtmDataSource}.
      * @return The SRTM tile read from the file.
-     * @throws IOException              if the file cannot be read at all.
-     * @throws InterruptedException     if the thread was interrupted while reading
-     *                                  the file.
-     * @throws InvalidSrtmDataException if the data in the file has a wrong length.
+     * @throws IOException                   if the file cannot be read at all.
+     * @throws InterruptedException          if the thread was interrupted while
+     *                                       reading the file.
+     * @throws InvalidElevationDataException if the data in the file has a wrong
+     *                                       length.
      */
-    public SrtmTile readSRTMFile(Path srtmFile, SrtmDataSource dataSource)
-            throws IOException, InterruptedException, InvalidSrtmDataException {
+    @Override
+    public SrtmTile readElevationFile(Path srtmFile, ElevationDataSource dataSource)
+            throws IOException, InterruptedException, InvalidElevationDataException {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("Reading SRTM file '" + srtmFile.toAbsolutePath().toString()
                     + "' was interrupted before it started.");
         }
+        // TODO: Resolve legacy compatibility workaround
+        if (!(dataSource instanceof SrtmDataSource)) {
+            throw new IllegalArgumentException("Data source must be an instance of " + SrtmDataSource.class.toString()
+                    + ", not " + dataSource.getClass().toString());
+        }
+        SrtmDataSource srtmDataSource = (SrtmDataSource) dataSource;
+
         String srtmTileID = SrtmFiles.getSRTMTileIDFromFileName(srtmFile.getFileName().toString());
-        SrtmTile.Type type = dataSource.getSRTMTileType();
+        SrtmTile.Type type = srtmDataSource.getSRTMTileType();
 
         Logging.info("Elevation: Reading SRTM file '" + srtmFile.toAbsolutePath().toString() + "' for tile ID "
                 + srtmTileID);
@@ -95,7 +106,7 @@ public class SrtmFileReader {
 
         // Expected number of bytes in the SRTM file (number of data points * 2 bytes
         // per short).
-        int bytesExpected = srtmTileLength * srtmTileLength * 2;
+        int bytesExpected = srtmTileLength * srtmTileLength * Short.BYTES;
 
         InputStream inputStream = null;
         try {
@@ -108,14 +119,14 @@ public class SrtmFileReader {
             ByteBuffer byteBuffer = ByteBuffer.allocate(bytesExpected);
             while ((bytesRead = inputStream.read(readBuffer)) != -1) {
                 if (byteBuffer.remaining() < bytesRead) {
-                    throw new InvalidSrtmDataException(
+                    throw new InvalidElevationDataException(
                             "SRTM file '" + srtmFile.getFileName().toString() + "' contains more bytes than expected.");
                 }
                 byteBuffer.put(readBuffer, 0, bytesRead);
             }
 
             if (byteBuffer.position() != bytesExpected) {
-                throw new InvalidSrtmDataException(
+                throw new InvalidElevationDataException(
                         "Wrong number of bytes in SRTM file '" + srtmFile.getFileName().toString() + "'. Expected: "
                                 + bytesExpected + " bytes; read: " + bytesRead + " bytes");
             }
@@ -148,7 +159,7 @@ public class SrtmFileReader {
                             .getShort((latIndex * srtmTileLength + lonIndex) * Short.BYTES);
                 }
             }
-            return new SrtmTile(srtmTileID, type, elevationData, dataSource);
+            return new SrtmTile(srtmTileID, type, elevationData, srtmDataSource);
         } finally {
             if (inputStream != null) {
                 inputStream.close();

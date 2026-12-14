@@ -21,7 +21,7 @@ import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
-import hhtznr.josm.plugins.elevation.io.InvalidSrtmDataException;
+import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;
 import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
 /**
@@ -416,7 +416,7 @@ public class SrtmTileCacheEntry {
                             if (e.getCause() instanceof IOException) {
                                 status = SrtmTileCacheEntry.Status.FILE_INVALID;
                             }
-                            if (e.getCause() instanceof InvalidSrtmDataException) {
+                            if (e.getCause() instanceof InvalidElevationDataException) {
                                 status = SrtmTileCacheEntry.Status.DATA_INVALID;
                             }
                         }
@@ -453,7 +453,7 @@ public class SrtmTileCacheEntry {
                                 if (e.getCause() instanceof IOException) {
                                     status = SrtmTileCacheEntry.Status.FILE_INVALID;
                                 }
-                                if (e.getCause() instanceof InvalidSrtmDataException) {
+                                if (e.getCause() instanceof InvalidElevationDataException) {
                                     status = SrtmTileCacheEntry.Status.DATA_INVALID;
                                 }
                             }
@@ -507,12 +507,12 @@ public class SrtmTileCacheEntry {
             }
             status = SrtmTileCacheEntry.Status.READING;
             try {
-                return srtmFileReader.readSRTMFile(srtmFile, dataSource);
+                return srtmFileReader.readElevationFile(srtmFile, dataSource);
             } catch (InterruptedException e) {
                 status = SrtmTileCacheEntry.Status.LOADING_CANCELED;
                 Thread.currentThread().interrupt();
                 throw e;
-            } catch (IOException | InvalidSrtmDataException e) {
+            } catch (IOException | InvalidElevationDataException e) {
                 String message = "Exception reading SRTM file '" + srtmFile.toAbsolutePath().toString() + "'";
                 Logging.error("Elevation: " + message + ": " + e.toString());
                 status = SrtmTileCacheEntry.Status.DATA_INVALID;

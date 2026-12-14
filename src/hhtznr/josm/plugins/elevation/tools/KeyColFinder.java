@@ -246,8 +246,8 @@ public class KeyColFinder extends AbstractElevationTool {
 
         informListenersAboutStatus("Preparing elevation cells for key col search");
 
-        short minElevation = Short.MAX_VALUE;
-        short maxElevation = Short.MIN_VALUE;
+        double minElevation = Double.POSITIVE_INFINITY;
+        double maxElevation = Double.NEGATIVE_INFINITY;
         int validCount = 0;
 
         // 1. Find min/max elevation, skipping voids.
@@ -260,7 +260,7 @@ public class KeyColFinder extends AbstractElevationTool {
                 throw new InterruptedException(message);
             }
             for (int lonIndex = 0; lonIndex < width; lonIndex++) {
-                short elevation = tileGridView.getElevationAsShort(latIndex, lonIndex);
+                double elevation = tileGridView.getElevation(latIndex, lonIndex);
                 // Skip SRTM data voids
                 if (elevation == SrtmTile.SRTM_DATA_VOID) {
                     continue;
@@ -282,9 +282,12 @@ public class KeyColFinder extends AbstractElevationTool {
         }
         informListenersAboutStatus("Minimum and maximum elevation determined: " + minElevation + " / " + maxElevation);
 
+        int minIntElevation = (int) Math.floor(minElevation);
+        int maxIntElevation = (int) Math.floor(maxElevation);
+
         // Compute range. After the earlier 'validCount == 0' check, maxE >= minE is
         // guaranteed so elevationRange must be >= 1.
-        int elevationRange = maxElevation - minElevation + 1;
+        int elevationRange = maxIntElevation - minIntElevation + 1;
 
         // 2. Build histogram counts, skipping voids
         int[] histogramCounts = new int[elevationRange];
@@ -296,11 +299,11 @@ public class KeyColFinder extends AbstractElevationTool {
                 throw new InterruptedException(message);
             }
             for (int lonIndex = 0; lonIndex < width; lonIndex++) {
-                short elevation = tileGridView.getElevationAsShort(latIndex, lonIndex);
-                if (elevation == SrtmTile.SRTM_DATA_VOID) {
+                double elevation = tileGridView.getElevation(latIndex, lonIndex);
+                if (!LatLonEle.isValidEle(elevation)) {
                     continue;
                 }
-                histogramCounts[elevation - minElevation]++;
+                histogramCounts[(int) Math.floor(elevation) - minIntElevation]++;
             }
         }
         informListenersAboutStatus("Established " + elevationRange + " elevation histogram counts");
@@ -322,12 +325,12 @@ public class KeyColFinder extends AbstractElevationTool {
         for (int latIndex = 0; latIndex < height; latIndex++) {
             int latOffset = latIndex * width;
             for (int lonIndex = 0; lonIndex < width; lonIndex++) {
-                short elevation = tileGridView.getElevationAsShort(latIndex, lonIndex);
+                double elevation = tileGridView.getElevation(latIndex, lonIndex);
                 if (elevation == SrtmTile.SRTM_DATA_VOID) {
                     continue;
                 }
                 // Determine the bucket
-                int bucket = elevation - minElevation;
+                int bucket = (int) Math.floor(elevation) - minIntElevation;
                 // Read current write pointer
                 int writePosition = elevationRangeStartPositions[bucket];
                 // Write the linear index value to the current write pointer
@@ -357,25 +360,27 @@ public class KeyColFinder extends AbstractElevationTool {
         informListenersAboutStatus("Union-find structures initialized");
 
         // 6. Prepare peak indices and search directions
-        int[] peakAIndices = tileGridView.getClosestViewRasterIndices(peakA);
-        int[] peakBIndices = tileGridView.getClosestViewRasterIndices(peakB);
+        int[] indicesPeakA = tileGridView.getClosestViewRasterIndices(peakA);
+        int[] indicesPeakB = tileGridView.getClosestViewRasterIndices(peakB);
 
         // If peaks land on void cells, find nearest non-void cell as a fallback.
-        int peakAIndexLinear = peakAIndices[0] * width + peakAIndices[1];
-        int peakBIndexLinear = peakBIndices[0] * width + peakBIndices[1];
-        if (tileGridView.getElevationAsShort(peakAIndices[0], peakAIndices[1]) == SrtmTile.SRTM_DATA_VOID) {
-            peakAIndexLinear = findNearestNonVoidIndex(tileGridView, peakAIndices[0], peakAIndices[1]);
+        int linearIndexPeakA = indicesPeakA[0] * width + indicesPeakA[1];
+        int linearIndexPeakB = indicesPeakB[0] * width + indicesPeakB[1];
+        double elevationPeakA = tileGridView.getElevation(indicesPeakA[0], indicesPeakA[1]);
+        if (!LatLonEle.isValidEle(elevationPeakA)) {
+            linearIndexPeakA = findNearestNonVoidIndex(tileGridView, indicesPeakA[0], indicesPeakA[1]);
         }
 
-        if (tileGridView.getElevationAsShort(peakBIndices[0], peakBIndices[1]) == SrtmTile.SRTM_DATA_VOID) {
-            peakBIndexLinear = findNearestNonVoidIndex(tileGridView, peakBIndices[0], peakBIndices[1]);
+        double elevationPeakB = tileGridView.getElevation(indicesPeakB[0], indicesPeakB[1]);
+        if (!LatLonEle.isValidEle(elevationPeakB)) {
+            linearIndexPeakB = findNearestNonVoidIndex(tileGridView, indicesPeakB[0], indicesPeakB[1]);
         }
 
-        if (peakAIndexLinear >= 0) {
-            hasPeakA.set(peakAIndexLinear);
+        if (linearIndexPeakA >= 0) {
+            hasPeakA.set(linearIndexPeakA);
         }
-        if (peakBIndexLinear >= 0) {
-            hasPeakB.set(peakBIndexLinear);
+        if (linearIndexPeakB >= 0) {
+            hasPeakB.set(linearIndexPeakB);
         }
 
         // Number of union-find neighbors (4 or 8)
@@ -445,7 +450,8 @@ public class KeyColFinder extends AbstractElevationTool {
         if (latIndex < 0 || lonIndex < 0 || latIndex >= height || lonIndex >= width) {
             return -1;
         }
-        if (tileGridView.getElevationAsShort(latIndex, lonIndex) != SrtmTile.SRTM_DATA_VOID) {
+        double elevation = tileGridView.getElevation(latIndex, lonIndex);
+        if (LatLonEle.isValidEle(elevation)) {
             return latIndex * width + lonIndex;
         }
 
@@ -459,8 +465,8 @@ public class KeyColFinder extends AbstractElevationTool {
                 int candidateLonIndex = lonIndex + deltaLonAbs;
                 if (candidateLatIndex >= 0 && candidateLonIndex >= 0 && candidateLatIndex < height
                         && candidateLonIndex < width) {
-                    if (tileGridView.getElevationAsShort(candidateLatIndex,
-                            candidateLonIndex) != SrtmTile.SRTM_DATA_VOID) {
+                    elevation = tileGridView.getElevation(candidateLatIndex, candidateLonIndex);
+                    if (LatLonEle.isValidEle(elevation)) {
                         return candidateLatIndex * width + candidateLonIndex;
                     }
                 }
@@ -471,8 +477,8 @@ public class KeyColFinder extends AbstractElevationTool {
                     candidateLonIndex = lonIndex - deltaLonAbs;
                     if (candidateLatIndex >= 0 && candidateLonIndex >= 0 && candidateLatIndex < height
                             && candidateLonIndex < width) {
-                        if (tileGridView.getElevationAsShort(candidateLatIndex,
-                                candidateLonIndex) != SrtmTile.SRTM_DATA_VOID) {
+                        elevation = tileGridView.getElevation(candidateLatIndex, candidateLonIndex);
+                        if (LatLonEle.isValidEle(elevation)) {
                             return candidateLatIndex * width + candidateLonIndex;
                         }
                     }

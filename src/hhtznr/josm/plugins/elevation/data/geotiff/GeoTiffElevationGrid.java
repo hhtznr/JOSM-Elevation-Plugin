@@ -109,11 +109,14 @@ public class GeoTiffElevationGrid implements ElevationGrid {
                     for (int x = tileBounds.x; x < tileBounds.x + tileBounds.width; x++) {
                         int lonIndex = x - minX;
                         double elevation = tile.getSampleDouble(x, y, 0);
-                        elevations[latIndex * width + lonIndex] = elevation;
-                        if (!isNoDataValue(elevation)) {
+                        if (isNoDataValue(elevation)) {
+                            // Replace any no-data value with generic no-data value
+                            elevation = LatLonEle.NO_VALID_ELEVATION;
+                        } else {
                             minElevation = Math.min(minElevation, elevation);
                             maxElevation = Math.max(maxElevation, elevation);
                         }
+                        elevations[latIndex * width + lonIndex] = elevation;
                     }
                 }
             }

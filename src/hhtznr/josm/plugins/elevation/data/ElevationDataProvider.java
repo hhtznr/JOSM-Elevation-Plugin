@@ -23,13 +23,7 @@ import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndexListener;
-import hhtznr.josm.plugins.elevation.data.srtm.SingleSrtmTileConsumer;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileCache;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileCacheEntry;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileCacheListener;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileConsumer;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGridLease;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGridView;
@@ -48,13 +42,13 @@ import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
  *
  * @author Harald Hetzner
  */
-public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCacheListener {
+public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTileCacheListener {
 
     /**
      * This elevation data provider's in-memory cache where SRTM tiles read from
      * file are stored.
      */
-    private final SrtmTileCache tileCache;
+    private final ElevationTileCache tileCache;
 
     private final GeoTiffIndex geoTiffIndex;
 
@@ -62,16 +56,18 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
 
     private LatLonElevationGridTile.Interpolation eleInterpolation;
 
-    private final LinkedList<SrtmElevationDataProviderListener> srtmListeners = new LinkedList<>();
+    private final LinkedList<ElevationDataProviderListener> srtmListeners = new LinkedList<>();
     private final LinkedList<GeoTiffElevationDataProviderListener> geotiffListeners = new LinkedList<>();
 
     /**
      * Creates a new elevation data provider based on preferences or defaults.
      */
     public ElevationDataProvider() {
+        // TODO: SrtmTile.getSpatialResolution(ElevationPreferences.getSrtmType())
         this(ElevationPreferences.getElevationDataSources(), ElevationPreferences.getSrtmCacheSizeLimit(),
-                ElevationPreferences.getSrtmType(), ElevationPreferences.getSrtmElevationInterpolation(),
-                ElevationPreferences.getSrtmAutoDownloadEnabled(), ElevationPreferences.getGeoTiffIndexDirectory(),
+                SrtmTile.getSpatialResolution(ElevationPreferences.getSrtmType()),
+                ElevationPreferences.getSrtmElevationInterpolation(), ElevationPreferences.getSrtmAutoDownloadEnabled(),
+                ElevationPreferences.getGeoTiffIndexDirectory(),
                 ElevationPreferences.getGeoTiffIndexDirectoryRecursive());
     }
 
@@ -80,9 +76,10 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *
      * @param elevationDataSources      A list of data sources from which to obtain
      *                                  elevation data.
-     * @param ramCacheMaxSize           The maximum size of the in-memory SRTM tile
-     *                                  cache in MiB.
-     * @param srtmType                  The SRTM type (SRTM1 or SRTM3).
+     * @param ramCacheMaxSize           The maximum size of the in-memory elevation
+     *                                  tile cache in MiB.
+     * @param resolution                The spatial resolution of the elevation grid
+     *                                  tiles.
      * @param eleInterpolation          The type of elevation interpolation.
      * @param autoDownloadEnabled       If {@code true} automatic downloading of
      *                                  missing SRTM tiles will be attempted.
@@ -92,12 +89,13 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *                                  its subdirectories are traversed recursively
      *                                  searching for GeoTIFF files.
      */
-    public ElevationDataProvider(List<SrtmDataSource> elevationDataSources, int ramCacheMaxSize, SrtmTile.Type srtmType,
+    public ElevationDataProvider(List<ElevationDataSource> elevationDataSources, int ramCacheMaxSize,
+            LatLonElevationGridTile.SpatialResolution resolution,
             LatLonElevationGridTile.Interpolation eleInterpolation, boolean autoDownloadEnabled, Path geoTiffDirectory,
             boolean geoTiffDirectoryRecursive) {
-        tileCache = new SrtmTileCache(elevationDataSources, ramCacheMaxSize);
-        tileCache.addSRTMTileCacheListener(this);
-        setSRTMType(srtmType);
+        tileCache = new ElevationTileCache(elevationDataSources, ramCacheMaxSize);
+        tileCache.addElevationTileCacheListener(this);
+        setSpatialResolution(resolution);
         this.eleInterpolation = eleInterpolation;
         setAutoDownloadEnabled(autoDownloadEnabled);
 
@@ -132,8 +130,8 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *
      * @param listener The listener to add.
      */
-    public void addTileCacheListener(SrtmTileCacheListener listener) {
-        tileCache.addSRTMTileCacheListener(listener);
+    public void addTileCacheListener(ElevationTileCacheListener listener) {
+        tileCache.addElevationTileCacheListener(listener);
     }
 
     /**
@@ -141,8 +139,8 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *
      * @param listener The listener to remove.
      */
-    public void removeTileCacheListener(SrtmTileCacheListener listener) {
-        tileCache.removeSRTMTileCacheListener(listener);
+    public void removeTileCacheListener(ElevationTileCacheListener listener) {
+        tileCache.removeElevationTileCacheListener(listener);
     }
 
     /**
@@ -161,36 +159,38 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *
      * @return The list of elevation data sources.
      */
-    public List<SrtmDataSource> getElevationDataSources() {
+    public List<ElevationDataSource> getElevationDataSources() {
         return tileCache.getElevationDataSources();
     }
 
     /**
-     * Returns the type of SRTM data of this SRTM file provider.
+     * Returns the spatial resolution of the elevation data of this elevation file
+     * provider.
      *
      * @return The SRTM type.
      */
-    public SrtmTile.Type getSRTMType() {
-        return tileCache.getSRTMType();
+    public LatLonElevationGridTile.SpatialResolution getSpatialResolution() {
+        return tileCache.getSpatialResolution();
     }
 
     /**
-     * Sets the SRTM type by setting the elevation data sources accordingly. If the
-     * type is not equal to the current type, flushes the tile grid cache and sets
-     * the current SRTM tile grid to {@code null} to enforce that it will be
-     * regenerated upon the next elevation query or elevation layer paint operation.
+     * Sets the spatial resolution and sets the elevation data sources accordingly.
+     * If the resolution is not equal to the current resolution, flushes the tile
+     * grid cache and sets the current elevation tile grid to {@code null} to
+     * enforce that it will be regenerated upon the next elevation query or
+     * elevation layer paint operation.
      *
-     * @param type The SRTM type to set.
+     * @param resolution The spatial resolution to set.
      */
-    public boolean setSRTMType(SrtmTile.Type type) {
+    public boolean setSpatialResolution(LatLonElevationGridTile.SpatialResolution resolution) {
         synchronized (activeTileGrids) {
-            SrtmTile.Type oldType = getSRTMType();
+            LatLonElevationGridTile.SpatialResolution oldResolution = getSpatialResolution();
             // Only sets the type of the new type is not equal to the old type
-            if (tileCache.setSRTMType(type)) {
+            if (tileCache.setSpatialResolution(resolution)) {
                 activeTileGrids.clear();
                 synchronized (srtmListeners) {
-                    for (SrtmElevationDataProviderListener listener : srtmListeners) {
-                        listener.srtmTileTypeChanged(oldType, type);
+                    for (ElevationDataProviderListener listener : srtmListeners) {
+                        listener.spatialResolutionChanged(oldResolution, resolution);
                     }
                 }
                 return true;
@@ -232,7 +232,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      */
     public LatLonEle getLatLonEleNoWait(ILatLon latLon) {
         LatLonElevationGridTileId tileId = LatLonElevationGridTileId.fromCoordinates(latLon);
-        Optional<SrtmTile> optionalTile = tileCache.getTileIfPresent(tileId);
+        Optional<LatLonElevationGridTile> optionalTile = tileCache.getTileIfPresent(tileId);
         return optionalTile.map(srtmTile -> srtmTile.getLatLonEle(latLon, eleInterpolation))
                 .orElse(new LatLonEle(latLon));
     }
@@ -255,13 +255,13 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
     public LatLonEle getLatLonEleOrWait(ILatLon latLon) throws AsyncOperationException, InterruptedException {
         // Calls ElevationDataProvider.getTileCacheEntryFor()
         // May throw CancellationException
-        SingleSrtmTileConsumer tileConsumer = new SingleSrtmTileConsumer(this, latLon);
+        SingleElevationTileConsumer tileConsumer = new SingleElevationTileConsumer(this, latLon);
 
-        SrtmTileCacheEntry entry = tileConsumer.getCacheEntry();
+        ElevationTileCacheEntry entry = tileConsumer.getCacheEntry();
         try {
             // may throw CancellationException, ExecutionException and InterruptedException
-            SrtmTile srtmTile = entry.getTileOrWait();
-            return srtmTile.getLatLonEle(latLon, eleInterpolation);
+            LatLonElevationGridTile tile = entry.getTileOrWait();
+            return tile.getLatLonEle(latLon, eleInterpolation);
         } finally {
             tileConsumer.considerDispose();
         }
@@ -402,7 +402,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
             int lowerCutoffElevation, int upperCutoffElevation, Runnable repaintTask)
             throws AsyncOperationException, ElevationGridException {
         Bounds renderingBounds = SrtmTileGrid.getRenderingBoundsScaledByRasterStep(bounds,
-                ContourLines.BOUNDS_SCALE_RASTER_STEP, getSRTMType());
+                ContourLines.BOUNDS_SCALE_RASTER_STEP, getSpatialResolution());
         // getGridMatchingLease() may throw AsyncOperationException
         try (SrtmTileGridLease lease = getGridMatchingLease(renderingBounds)) {
             SrtmTileGrid tileGrid = lease.getTileGrid();
@@ -454,7 +454,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
     public HillshadeImageTile getHillshadeImageTile(Bounds bounds, double altitudeDeg, double azimuthDeg,
             boolean withPerimeter) throws AsyncOperationException, InterruptedException {
         Bounds renderingBounds = SrtmTileGrid.getRenderingBoundsScaledByRasterStep(bounds,
-                ContourLines.BOUNDS_SCALE_RASTER_STEP, getSRTMType());
+                ContourLines.BOUNDS_SCALE_RASTER_STEP, getSpatialResolution());
         try (SrtmTileGridLease lease = getGridMatchingLease(renderingBounds)) {
             SrtmTileGrid tileGrid = lease.getTileGrid();
             HillshadeImageTile hillshade = tileGrid.getView(renderingBounds).getHillshadeImageTile(altitudeDeg,
@@ -516,12 +516,12 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      * @param consumer The SRTM tile consumer for which the tiles are to be cached.
      */
     private void cacheSRTMTiles(double latSouth, double lonWest, double latNorth, double lonEast,
-            SrtmTileConsumer consumer) {
+            ElevationTileConsumer consumer) {
         int intLatSouth = (int) Math.floor(latSouth);
         int intLonWest = (int) Math.floor(lonWest);
         int intLatNorth = (int) Math.floor(latNorth);
         int intLonEast = (int) Math.floor(lonEast);
-        tileCache.cacheSRTMTiles(intLatSouth, intLonWest, intLatNorth, intLonEast, consumer);
+        tileCache.cacheElevationTiles(intLatSouth, intLonWest, intLatNorth, intLonEast, consumer);
     }
 
     /**
@@ -530,7 +530,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      * @param bounds   The map bounds.
      * @param consumer The SRTM tile consumer for which the tiles are to be cached.
      */
-    public void cacheSRTMTiles(Bounds bounds, SrtmTileConsumer consumer) {
+    public void cacheSRTMTiles(Bounds bounds, ElevationTileConsumer consumer) {
         double latSouth = bounds.getMinLat();
         double lonWest = bounds.getMinLon();
         double latNorth = bounds.getMaxLat();
@@ -539,32 +539,32 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
     }
 
     /**
-     * Returns the SRTM tile with the respective ID as soon as it has been cached.
-     * Caching can involve downloading. Blocks the executing thread for as long as
-     * it takes and as long as loading is not interrupted.
+     * Returns the elevation tile with the respective ID as soon as it has been
+     * cached. Caching can involve downloading. Blocks the executing thread for as
+     * long as it takes and as long as loading is not interrupted.
      *
-     * @param tileId   The ID of the SRTM tile to retrieve.
+     * @param tileId   The ID of the elevation tile to retrieve.
      * @param consumer The elevation tile consumer for which the tiles are to be
      *                 cached.
-     * @return The SRTM tile as a valid tile with data if the tile exists and the
-     *         data is valid or otherwise as an invalid tile without data.
+     * @return The elevation tile as a valid tile with data if the tile exists and
+     *         the data is valid or otherwise as an invalid tile without data.
      * @throws AsyncOperationException if the {@code CompletableFuture} was
      *                                 completed exceptionally or canceled.
      * @throws InterruptedException    if the thread was interrupted.
      */
-    public SrtmTile getSRTMTileOrWait(LatLonElevationGridTileId tileId, SrtmTileConsumer consumer)
+    public LatLonElevationGridTile getSRTMTileOrWait(LatLonElevationGridTileId tileId, ElevationTileConsumer consumer)
             throws AsyncOperationException, InterruptedException {
         return tileCache.getTileOrWait(tileId, consumer);
     }
 
     /**
-     * Returns the SRTM tile with the respective ID or being empty if the tile is
-     * not cached (or cannot be cached, e.g. because it does not exist).
+     * Returns the elevation tile with the respective ID or being empty if the tile
+     * is not cached (or cannot be cached, e.g. because it does not exist).
      *
-     * @param tileId The ID of the SRTM tile to retrieve.
-     * @return An {@code Optional} holding the SRTM tile or being empty.
+     * @param tileId The ID of the elevation tile to retrieve.
+     * @return An {@code Optional} holding the elevation tile or being empty.
      */
-    public Optional<SrtmTile> getSRTMTileIfPresent(LatLonElevationGridTileId tileId) {
+    public Optional<LatLonElevationGridTile> getSRTMTileIfPresent(LatLonElevationGridTileId tileId) {
         return tileCache.getTileIfPresent(tileId);
     }
 
@@ -582,8 +582,8 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *         tile as soon as it is loaded.
      * @throws CancellationException if loading of the elevation tile was canceled.
      */
-    public SrtmTileCacheEntry getSRTMTileCacheEntryFor(LatLonElevationGridTileId tileId, SrtmTileConsumer consumer)
-            throws CancellationException {
+    public ElevationTileCacheEntry getSRTMTileCacheEntryFor(LatLonElevationGridTileId tileId,
+            ElevationTileConsumer consumer) throws CancellationException {
         return tileCache.getTileCacheEntryFor(tileId, consumer);
     }
 
@@ -633,7 +633,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *
      * @param listener The listener to add.
      */
-    public void addSrtmElevationDataProviderListener(SrtmElevationDataProviderListener listener) {
+    public void addSrtmElevationDataProviderListener(ElevationDataProviderListener listener) {
         synchronized (srtmListeners) {
             if (!srtmListeners.contains(listener)) {
                 srtmListeners.add(listener);
@@ -647,7 +647,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *
      * @param listener The listener to be removed.
      */
-    public void removeSrtmElevationDataProviderListener(SrtmElevationDataProviderListener listener) {
+    public void removeSrtmElevationDataProviderListener(ElevationDataProviderListener listener) {
         synchronized (srtmListeners) {
             srtmListeners.remove(listener);
         }
@@ -681,14 +681,14 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
     }
 
     @Override
-    public void srtmTileCached(SrtmTile tile, SrtmTileCacheEntry.Status status) {
+    public void elevationTileCached(LatLonElevationGridTile tile, ElevationTileCacheEntry.Status status) {
         // Check if all SRTM tiles of most recently requested tile grid are cached now
         // If so, inform listeners
         synchronized (activeTileGrids) {
             for (SrtmTileGrid tileGrid : activeTileGrids) {
                 if (!tileGrid.isDisposed() && tileGrid.contains(tile) && tileGrid.areAllTilesCached()) {
                     synchronized (srtmListeners) {
-                        for (SrtmElevationDataProviderListener listener : srtmListeners) {
+                        for (ElevationDataProviderListener listener : srtmListeners) {
                             listener.elevationDataAvailable(tileGrid);
                         }
                     }
@@ -712,16 +712,16 @@ public class ElevationDataProvider implements GeoTiffIndexListener, SrtmTileCach
      *
      * @param consumer The SRTM tile consumer to remove.
      */
-    public void removeSRTMTileConsumer(SrtmTileConsumer consumer) {
+    public void removeElevationTileConsumer(ElevationTileConsumer consumer) {
         synchronized (consumer) {
             if (consumer instanceof SrtmTileGrid) {
                 SrtmTileGrid tileGrid = (SrtmTileGrid) consumer;
                 activeTileGrids.remove(tileGrid);
             }
             synchronized (tileCache) {
-                List<SrtmTileCacheEntry> cacheEntries = consumer.getCacheEntryList();
+                List<ElevationTileCacheEntry> cacheEntries = consumer.getCacheEntryList();
                 synchronized (cacheEntries) {
-                    for (SrtmTileCacheEntry entry : cacheEntries) {
+                    for (ElevationTileCacheEntry entry : cacheEntries) {
                         tileCache.removeSRTMTileConsumer(entry, consumer);
                     }
                 }

@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 
 /**
@@ -21,7 +22,7 @@ import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
  */
 public class SrtmDataSource extends ElevationDataSource {
 
-    private final SrtmTile.Type srtmTileType;
+    private final SrtmTile.Type srtmType;
     private final URL downloadBaseURL;
     private final String ssoHost;
 
@@ -31,7 +32,7 @@ public class SrtmDataSource extends ElevationDataSource {
      * @param name            The name of the elevation data source.
      * @param dataDirectory   The local directory where elevation data files are
      *                        stored.
-     * @param srtmTileType    The type of SRTM data, SRTM1 or SRTM3.
+     * @param srtmType        The type of SRTM data, SRTM1 or SRTM3.
      * @param downloadBaseURL A base URL, which can be extended by an SRTM file name
      *                        in order to download an SRTM file.
      * @param ssoHost         A single sign-on host where to authorize file
@@ -39,10 +40,10 @@ public class SrtmDataSource extends ElevationDataSource {
      * @param canAutoDownload If {@code true}, it is assumed that automatic download
      *                        of SRTM files from the given base URL is possible.
      */
-    public SrtmDataSource(String name, Path dataDirectory, SrtmTile.Type srtmTileType, URL downloadBaseURL,
-            String ssoHost, boolean canAutoDownload) {
-        super(name, dataDirectory, canAutoDownload);
-        this.srtmTileType = srtmTileType;
+    public SrtmDataSource(String name, Path dataDirectory, SrtmTile.Type srtmType, URL downloadBaseURL, String ssoHost,
+            boolean canAutoDownload) {
+        super(name, dataDirectory, SrtmTile.getSpatialResolution(srtmType), canAutoDownload);
+        this.srtmType = srtmType;
         this.downloadBaseURL = downloadBaseURL;
         this.ssoHost = ssoHost;
     }
@@ -51,13 +52,15 @@ public class SrtmDataSource extends ElevationDataSource {
      * Determines the SRTM file for the given tile ID from the data directory of
      * this data source if it exists.
      *
-     * @param srtmTileID The SRTM tile ID.
+     * @param tileId The generic ID of the SRTM file.
      * @return The SRTM file for the given tile ID.
-     * @throws IOException if no SRTM files exists for the provided ID or another
-     *                     I/O exception occurs.
+     * @throws IOException if no SRTM file exists for the provided ID or another I/O
+     *                     exception occurs.
      */
-    public Path getLocalSRTMFile(String srtmTileID) throws IOException {
-        Logging.info("Elevation: Looking for on-disk SRTM file for tile ID " + srtmTileID);
+    @Override
+    public Path getLocalElevationDataFile(LatLonElevationGridTileId tileId) throws IOException {
+        String srtmTileId = tileId.toSrtmId();
+        Logging.info("Elevation: Looking for on-disk SRTM file for tile ID " + srtmTileId);
         // List the SRTM directory and filter out files that start with the SRTM tile ID
         List<Path> paths;
         try (Stream<Path> stream = Files.find(getDataDirectory(), 1, (path, attrs) -> {
@@ -65,14 +68,14 @@ public class SrtmDataSource extends ElevationDataSource {
                 return false;
             }
             String fileName = path.getFileName().toString();
-            return fileName.startsWith(srtmTileID);
+            return fileName.startsWith(srtmTileId);
         })) {
             paths = stream.collect(Collectors.toList());
         }
 
         if (paths.size() == 0) {
             throw new FileNotFoundException(
-                    "SRTM file for SRTM tile ID " + srtmTileID + " does not exist or is not a regular file.");
+                    "SRTM file for SRTM tile ID " + srtmTileId + " does not exist or is not a regular file.");
         }
 
         return paths.iterator().next().toAbsolutePath();
@@ -83,8 +86,8 @@ public class SrtmDataSource extends ElevationDataSource {
      *
      * @return The SRTM type of this elevation data source, SRTM1 or SRTM3.
      */
-    public SrtmTile.Type getSRTMTileType() {
-        return srtmTileType;
+    public SrtmTile.Type getSrtmTileType() {
+        return srtmType;
     }
 
     /**
@@ -115,5 +118,11 @@ public class SrtmDataSource extends ElevationDataSource {
     @Override
     public String toSourceFormatString(LatLonElevationGridTileId tileId) {
         return tileId.toSrtmId();
+    }
+
+    @Override
+    public LatLonElevationGridTile createInvalidTile(LatLonElevationGridTileId tileId) {
+        String srtmTileId = tileId.toSrtmId();
+        return SrtmTile.createInvalidTile(srtmTileId, srtmType);
     }
 }

@@ -19,8 +19,8 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
-import hhtznr.josm.plugins.elevation.data.SrtmElevationDataProviderListener;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.ElevationDataProviderListener;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
 import hhtznr.josm.plugins.elevation.gui.dialogs.SrtmElevationDataInfoDialog;
 import hhtznr.josm.plugins.elevation.gui.dialogs.SrtmElevationLayerAdjustmentDialog;
@@ -34,7 +34,7 @@ import hhtznr.josm.plugins.elevation.util.Coloring;
  *
  * @author Harald Hetzner
  */
-public class SrtmElevationLayer extends ElevationLayer implements SrtmElevationDataProviderListener {
+public class SrtmElevationLayer extends ElevationLayer implements ElevationDataProviderListener {
 
     private final SrtmElevationDrawHelper layerPainter;
     private final ElevationDataProvider elevationDataProvider;
@@ -228,7 +228,8 @@ public class SrtmElevationLayer extends ElevationLayer implements SrtmElevationD
     }
 
     @Override
-    public void srtmTileTypeChanged(SrtmTile.Type oldType, SrtmTile.Type newType) {
+    public void spatialResolutionChanged(LatLonElevationGridTile.SpatialResolution oldResolution,
+            LatLonElevationGridTile.SpatialResolution newResolution) {
         layerPainter.invalidate();
         invalidate();
     }

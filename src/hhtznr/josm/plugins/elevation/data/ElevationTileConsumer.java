@@ -1,4 +1,4 @@
-package hhtznr.josm.plugins.elevation.data.srtm;
+package hhtznr.josm.plugins.elevation.data;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -7,12 +7,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.openstreetmap.josm.tools.Logging;
 
-import hhtznr.josm.plugins.elevation.data.DummyElevationDataConsumer;
-import hhtznr.josm.plugins.elevation.data.ElevationDataConsumer;
-import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
-
 /**
- * This is the abstract superclass of classes using SRTM tiles to directly
+ * This is the abstract superclass of classes using elevation tiles to directly
  * obtain elevation data from them. The class implements methods to add and
  * remove instances of {@link ElevationDataConsumer}, which obtain elevation
  * data via a subclass instance of this class. This way, it can be decided, when
@@ -21,11 +17,11 @@ import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
  *
  * @author Harald Hetzner
  */
-public abstract class SrtmTileConsumer {
+public abstract class ElevationTileConsumer {
 
     private final String name;
     protected final ElevationDataProvider elevationDataProvider;
-    private List<SrtmTileCacheEntry> cacheEntries = null;
+    private List<ElevationTileCacheEntry> cacheEntries = null;
     private final CopyOnWriteArrayList<ElevationDataConsumer> elevationDataConsumers = new CopyOnWriteArrayList<>();
 
     private enum State {
@@ -42,17 +38,18 @@ public abstract class SrtmTileConsumer {
      *
      * @param name                  The name of the consumer (useful for logging and
      *                              debugging).
-     * @param elevationDataProvider The elevation data provider used to obtain SRTM
-     *                              tile cache entries to access SRTM tiles.
+     * @param elevationDataProvider The elevation data provider used to obtain
+     *                              elevation tile cache entries to access elevation
+     *                              tiles.
      */
-    public SrtmTileConsumer(String name, ElevationDataProvider elevationDataProvider) {
+    public ElevationTileConsumer(String name, ElevationDataProvider elevationDataProvider) {
         this.name = name;
         this.elevationDataProvider = elevationDataProvider;
         cacheEntries = Collections.synchronizedList(new ArrayList<>());
     }
 
     /**
-     * Returns the name of this SRTM tile consumer (useful for logging and
+     * Returns the name of this elevation tile consumer (useful for logging and
      * debugging).
      *
      * @return The name.
@@ -67,14 +64,14 @@ public abstract class SrtmTileConsumer {
     }
 
     /**
-     * Adds an SRTM tile cache entry to the list of SRTM tile cache entries used by
-     * this SRTM tile consumer. The corresponding SRTM tile can be obtained from the
-     * cache entry as soon as it has been read into memory or immediately if this
-     * has already taken place.
+     * Adds an elevation tile cache entry to the list of elevation tile cache
+     * entries used by this elevation tile consumer. The corresponding elevation
+     * tile can be obtained from the cache entry as soon as it has been read into
+     * memory or immediately if this has already taken place.
      *
-     * @param entry The SRTM tile cache entry to add.
+     * @param entry The elevation tile cache entry to add.
      */
-    protected synchronized void addCacheEntry(SrtmTileCacheEntry entry) {
+    protected synchronized void addCacheEntry(ElevationTileCacheEntry entry) {
         if (entry == null) {
             return;
         }
@@ -86,18 +83,21 @@ public abstract class SrtmTileConsumer {
     }
 
     /**
-     * Returns the list of SRTM tile cache entries of this SRTM tile consumer.
+     * Returns the list of elevation tile cache entries of this elevation tile
+     * consumer.
      *
-     * @return The list of SRTM tile cache entries, from which the corresponding
-     *         SRTM tiles can be obtained.
+     * @return The list of elevation tile cache entries, from which the
+     *         corresponding elevation tiles can be obtained.
      */
-    public synchronized List<SrtmTileCacheEntry> getCacheEntryList() {
+    public synchronized List<ElevationTileCacheEntry> getCacheEntryList() {
         return cacheEntries;
     }
 
     /**
-     *  Returns a copy of the list of elevation data consumers.
-     * @return The registered elevation data consumers at the time of requesting them.
+     * Returns a copy of the list of elevation data consumers.
+     *
+     * @return The registered elevation data consumers at the time of requesting
+     *         them.
      */
     public List<ElevationDataConsumer> getElevationDataConsumers() {
         synchronized (lifecycleLock) {
@@ -108,14 +108,14 @@ public abstract class SrtmTileConsumer {
     }
 
     /**
-     * Adds an elevation data consumer to the list of consumers using this SRTM tile
-     * consumer. <br>
+     * Adds an elevation data consumer to the list of consumers using this elevation
+     * tile consumer.<br>
      * If the provided consumer is an instance of
      * {@link DummyElevationDataConsumer}, it will be registered as such if no dummy
      * consumer was registered previously. A dummy elevation data consumer that will
-     * prevent disposal of this SRTM tile consumer prior to the first real elevation
-     * data consumer having been added. The dummy consumer will be removed when the
-     * first real elevation data consumer is added.
+     * prevent disposal of this elevation tile consumer prior to the first real
+     * elevation data consumer having been added. The dummy consumer will be removed
+     * when the first real elevation data consumer is added.
      *
      * @param consumer The elevation data consumer to add.
      * @return {@code true} if the consumer was added, {@code false} otherwise. In
@@ -151,9 +151,9 @@ public abstract class SrtmTileConsumer {
     }
 
     /**
-     * Removes an elevation data consumer from the list of consumers using this SRTM
-     * tile consumer. Disposes this SRTM tile consumer if no other elevation data
-     * consumers are left.
+     * Removes an elevation data consumer from the list of consumers using this
+     * elevation tile consumer. Disposes this elevation tile consumer if no other
+     * elevation data consumers are left.
      *
      * @param consumer The elevation data consumer to remove.
      * @return {@code true} if the list of consumers contained the specified
@@ -185,8 +185,8 @@ public abstract class SrtmTileConsumer {
     }
 
     /**
-     * Returns the number of elevation data consumers registered with this SRTM tile
-     * consumer.
+     * Returns the number of elevation data consumers registered with this elevation
+     * tile consumer.
      *
      * @return The number of registered elevation data consumers.
      */
@@ -195,7 +195,7 @@ public abstract class SrtmTileConsumer {
     }
 
     /**
-     * Unblocks disposal of this {@code SRTMTileConsumer} by removing the
+     * Unblocks disposal of this elevation tile consumer by removing the
      * {@link DummyElevationDataConsumer}, which protects the grid from disposal if
      * not other consumer is registered.
      */
@@ -216,11 +216,12 @@ public abstract class SrtmTileConsumer {
     }
 
     /**
-     * Returns whether this SRTM tile consumer is disposed. A disposed SRTM tile
-     * consumer has released its resources and therefore can no longer be used.
+     * Returns whether this elevation tile consumer is disposed. A disposed
+     * elevation tile consumer has released its resources and therefore can no
+     * longer be used.
      *
-     * @return {@code true} if this SRTM tile consumer is currently dispoing or
-     *         already disposed, {@code false} if it is still active and can be
+     * @return {@code true} if this elevation tile consumer is currently disposing
+     *         or already disposed, {@code false} if it is still active and can be
      *         used.
      */
     public boolean isDisposed() {
@@ -231,7 +232,7 @@ public abstract class SrtmTileConsumer {
 
     private void disposeResources() {
         try {
-            elevationDataProvider.removeSRTMTileConsumer(this);
+            elevationDataProvider.removeElevationTileConsumer(this);
             onDispose();
             Logging.info("Elevation: Disposed " + name + " which is no longer needed.");
         } finally {
@@ -253,7 +254,7 @@ public abstract class SrtmTileConsumer {
     }
 
     /**
-     * Disposes this SRTM tile consumer, if all instances of
+     * Disposes this elevation tile consumer, if all instances of
      *
      * If considerDispose() must remain because it is called from elsewhere, make it
      * use this same transition helper; it should not set a flag and then call a

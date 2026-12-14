@@ -91,7 +91,7 @@ public class SrtmFileReader extends ElevationFileReader {
         SrtmDataSource srtmDataSource = (SrtmDataSource) dataSource;
 
         String srtmTileID = SrtmFiles.getSRTMTileIDFromFileName(srtmFile.getFileName().toString());
-        SrtmTile.Type type = srtmDataSource.getSRTMTileType();
+        SrtmTile.Type type = srtmDataSource.getSrtmTileType();
 
         Logging.info("Elevation: Reading SRTM file '" + srtmFile.toAbsolutePath().toString() + "' for tile ID "
                 + srtmTileID);

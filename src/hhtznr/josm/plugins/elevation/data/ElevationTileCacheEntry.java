@@ -1,4 +1,4 @@
-package hhtznr.josm.plugins.elevation.data.srtm;
+package hhtznr.josm.plugins.elevation.data;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -19,37 +19,36 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;
 import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
 /**
- * This class implements a cache entry for the {@link SrtmTileCache}.
+ * This class implements a cache entry for the {@link ElevationTileCache}.
  *
  * @author Harald Hetzner
  */
-public class SrtmTileCacheEntry {
+public class ElevationTileCacheEntry {
 
     // TODO: Remove again
     private static final Cleaner CLEANER = Cleaner.create();
 
     private final LatLonElevationGridTileId tileId;
     // Direct reference to the tile, if it is loaded
-    private SrtmTile tile = null;
+    private LatLonElevationGridTile tile = null;
     private volatile Status status;
 
-    private final CompletableFuture<SrtmTile> tileFuture = new CompletableFuture<>();
+    private final CompletableFuture<LatLonElevationGridTile> tileFuture = new CompletableFuture<>();
     private CompletableFuture<Void> asyncLoadFuture = null;
     private final AtomicReference<Future<?>> fileFetchFuture = new AtomicReference<>();
 
     private volatile long accessTime;
 
-    private final ArrayList<SrtmTileConsumer> tileConsumers = new ArrayList<>();
+    private final ArrayList<ElevationTileConsumer> tileConsumers = new ArrayList<>();
 
     /**
-     * Status of SRTM tiles (loading, valid, missing, download scheduled,
-     * downloading, download failed).
+     * Life cycle status of elevation tiles.
      */
     public static enum Status {
         /**
@@ -58,56 +57,58 @@ public class SrtmTileCacheEntry {
         NEW("new"),
 
         /**
-         * Status indicating that reading of the SRTM tile from disk has been scheduled.
+         * Status indicating that reading of the elevation tile from disk has been
+         * scheduled.
          */
         READING_SCHEDULED("reading scheduled"),
 
         /**
-         * Status indicating that the SRTM tile is currently being read from disk.
+         * Status indicating that the elevation tile is currently being read from disk.
          */
         READING("reading"),
 
         /**
-         * Status indicating that the SRTM tile holds valid elevation data.
+         * Status indicating that the elevation tile holds valid elevation data.
          */
         VALID("valid"),
 
         /**
-         * Status indicating that SRTM type and data do not match.
+         * Status indicating that elevation data type and data do not match.
          */
         DATA_INVALID("data invalid"),
 
         /**
-         * Status indicating that the SRTM file that should contain the elevation data
-         * of the SRTM tile was considered for reading, but was found to be invalid.
+         * Status indicating that the elevation data file that should contain the
+         * elevation data of the SRTM tile was considered for reading, but was found to
+         * be invalid.
          */
         FILE_INVALID("file invalid"),
 
         /**
-         * Status indicating that the SRTM file that should contain the elevation data
-         * of the SRTM tile is missing on disk and cannot be obtained (auto-download
-         * disabled).
+         * Status indicating that the elevation data file that should contain the
+         * elevation data of the elevation tile is missing on disk and cannot be
+         * obtained (auto-download disabled).
          */
         FILE_MISSING("file missing"),
 
         /**
-         * Status indicating that downloading of the SRTM tile has been scheduled.
+         * Status indicating that downloading of the elevation tile has been scheduled.
          */
         DOWNLOAD_SCHEDULED("download scheduled"),
 
         /**
-         * Status indicating that the SRTM tile is currently being downloaded from the
-         * SRTM server.
+         * Status indicating that the elevation tile is currently being downloaded from
+         * the SRTM server.
          */
         DOWNLOADING("downloading"),
 
         /**
-         * Status indicating that downloading the SRTM tile failed.
+         * Status indicating that downloading the elevation tile failed.
          */
         DOWNLOAD_FAILED("download failed"),
 
         /**
-         * Status indicating that loading of the SRTM tile was canceled.
+         * Status indicating that loading of the elevation tile was canceled.
          */
         LOADING_CANCELED("loading canceled");
 
@@ -129,23 +130,24 @@ public class SrtmTileCacheEntry {
     }
 
     /**
-     * Creates a new cache entry for an SRTM tile with the specified ID.
+     * Creates a new cache entry for an elevation tile with the specified ID.
      *
-     * @param tileId The ID of the associated SRTM tile.
+     * @param tileId The ID of the associated elevation tile.
      */
-    public SrtmTileCacheEntry(LatLonElevationGridTileId tileId) {
+    public ElevationTileCacheEntry(LatLonElevationGridTileId tileId) {
         this.tileId = tileId;
         status = Status.NEW;
         accessTime = System.currentTimeMillis();
 
         CLEANER.register(this,
-                () -> Logging.info("Elevation: DEBUG: GC reclaimed SRTM tile cache entry: " + tileId));
+                () -> Logging.info("Elevation: DEBUG: GC reclaimed elevation tile cache entry: " + tileId.toString()));
     }
 
     /**
-     * Returns the ID of the SRTM tile associated with this cache entry.
+     * Returns the generic ID of the elevation tile associated with this cache
+     * entry.
      *
-     * @return The ID of the SRTM tile.
+     * @return The ID of the elevation tile.
      */
     public LatLonElevationGridTileId getId() {
         return tileId;
@@ -170,9 +172,9 @@ public class SrtmTileCacheEntry {
     }
 
     /**
-     * Waits until loading of the SRTM tile completed normally or exceptionally by
-     * calling {@code get()} on the internal {@code CompletableFuture} of this cache
-     * entry. Returns immediately if loading is already completed.
+     * Waits until loading of the elevation tile completed normally or exceptionally
+     * by calling {@code get()} on the internal {@code CompletableFuture} of this
+     * cache entry. Returns immediately if loading is already completed.
      *
      * @throws AsyncOperationException if the {@code CompletableFuture} was
      *                                 completed exceptionally or canceled
@@ -194,17 +196,17 @@ public class SrtmTileCacheEntry {
     }
 
     /**
-     * Waits until loading of the SRTM tile completed normally or exceptionally by
-     * calling {@code get()} on the internal {@code CompletableFuture} of this cache
-     * entry and then returns the SRTM tile of this cache entry. Returns immediately
-     * if loading is already completed.
+     * Waits until loading of the elevation tile completed normally or exceptionally
+     * by calling {@code get()} on the internal {@code CompletableFuture} of this
+     * cache entry and then returns the elevation tile of this cache entry. Returns
+     * immediately if loading is already completed.
      *
-     * @return The SRTM tile of this cache entry.
+     * @return The elevation tile of this cache entry.
      * @throws AsyncOperationException if the {@code CompletableFuture} was
      *                                 completed exceptionally or canceled.
      * @throws InterruptedException    if the thread was interrupted.
      */
-    public SrtmTile getTileOrWait() throws AsyncOperationException, InterruptedException {
+    public LatLonElevationGridTile getTileOrWait() throws AsyncOperationException, InterruptedException {
         synchronized (this) {
             this.accessTime = System.currentTimeMillis();
         }
@@ -213,37 +215,39 @@ public class SrtmTileCacheEntry {
             return tileFuture.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            Logging.info(
-                    "Loading of SRTM tile " + tileId.toString() + " interrupted while waiting for it in order to get it.");
+            Logging.info("Loading of elevation tile " + tileId.toString()
+                    + " interrupted while waiting for it in order to get it.");
             throw e;
         } catch (CancellationException e) {
-            String message = "Loading of SRTM tile " + tileId.toString() + " canceled while waiting for it.";
+            String message = "Loading of elevation tile " + tileId.toString() + " canceled while waiting for it.";
             Logging.info("Elevation: " + message);
             throw new AsyncOperationException(message, e);
         } catch (ExecutionException e) {
-            String message = "An exception occurred while loading SRTM tile " + tileId.toString();
+            String message = "An exception occurred while loading elevation tile " + tileId.toString();
             Logging.warn("Elevation: " + message);
             throw new AsyncOperationException(message, e);
         }
     }
 
     /**
-     * Returns whether the SRTM tile held by this SRTM tile cache entry is loaded
-     * into memory or alternatively was found not to be available (e.g. permanently
-     * missing). In this state, the SRTM tile is immediately accessible. Otherwise,
-     * it might be necessary to read the SRTM tile from disk or even download it.
+     * Returns whether the elevation tile held by this elevation tile cache entry is
+     * loaded into memory or alternatively was found not to be available (e.g.
+     * permanently missing). In this state, the elevation tile is immediately
+     * accessible. Otherwise, it might be necessary to read the elevation tile from
+     * disk or even download it.
      *
-     * @return {@code true} if the SRTM tile is loaded into memory
+     * @return {@code true} if the elevation tile is loaded into memory.
      */
     public boolean isLoadingCompleted() {
         return tileFuture.isDone();
     }
 
     /**
-     * Returns {@code true} if loading of the SRTM tile was completed with an
+     * Returns {@code true} if loading of the elevation tile was completed with an
      * exception.
      *
-     * @return {@code true} if loading of the SRTM tile was completed exceptionally.
+     * @return {@code true} if loading of the elevation tile was completed
+     *         exceptionally.
      */
     public boolean isCompletedExceptionally() {
         return tileFuture.isCompletedExceptionally();
@@ -251,14 +255,14 @@ public class SrtmTileCacheEntry {
 
     /**
      * Completes the internal {@code CompletableFuture} if this cache entry with an
-     * SRTM tile. To be executed after asynchronous loading of the tile to make this
-     * cache entry effectively usable.
+     * elevation tile. To be executed after asynchronous loading of the tile to make
+     * this cache entry effectively usable.
      *
-     * @param tile The SRTM tile to complete this cache entry.
+     * @param tile The elevation tile to complete this cache entry.
      * @return {@code true} if the internal {@code CompletableFuture} could be
      *         completed.
      */
-    private synchronized boolean complete(SrtmTile tile) {
+    private synchronized boolean complete(LatLonElevationGridTile tile) {
         boolean completed = tileFuture.complete(tile);
         if (completed) {
             this.tile = tile;
@@ -271,7 +275,7 @@ public class SrtmTileCacheEntry {
     }
 
     /**
-     * Cancels loading of the SRTM tile by canceling its internal internal
+     * Cancels loading of the elevation tile by canceling its internal internal
      * {@code CompletableFuture}.
      *
      * @return {@code true} if the task of the internal {@code CompletableFuture} is
@@ -297,7 +301,7 @@ public class SrtmTileCacheEntry {
     }
 
     /**
-     * Returns the time of last attempted access to the data of this SRTM tile.
+     * Returns the time of last attempted access to the data of this elevation tile.
      *
      * @return The access time stamp.
      */
@@ -306,13 +310,13 @@ public class SrtmTileCacheEntry {
     }
 
     /**
-     * Returns the data size of the associated SRTM tile.
+     * Returns the data size of the associated elevation tile.
      *
-     * @return The data size of the associated SRTM tiles in bytes or {@code 0} if
-     *         the tile is not available.
+     * @return The data size of the associated elevation tile in bytes or {@code 0}
+     *         if the tile is not available.
      */
     public synchronized int getDataSize() {
-        Optional<SrtmTile> optional = getTileIfLoaded();
+        Optional<LatLonElevationGridTile> optional = getTileIfLoaded();
         if (optional.isEmpty()) {
             return 0;
         }
@@ -320,12 +324,12 @@ public class SrtmTileCacheEntry {
     }
 
     /**
-     * Returns the SRTM tile if it was already loaded.
+     * Returns the elevation tile if it was already loaded.
      *
-     * @return An {@code Optional} with the SRTM tile if it was already loaded or an
-     *         empty {@code Optional} otherwise.
+     * @return An {@code Optional} with the elevation tile if it was already loaded
+     *         or an empty {@code Optional} otherwise.
      */
-    public Optional<SrtmTile> getTileIfLoaded() {
+    public Optional<LatLonElevationGridTile> getTileIfLoaded() {
         synchronized (this) {
             this.accessTime = System.currentTimeMillis();
         }
@@ -338,7 +342,7 @@ public class SrtmTileCacheEntry {
      * @param consumer The tile consumer.
      * @return {@code true} if the tile consumer is not already registered.
      */
-    public boolean addTileConsumer(SrtmTileConsumer consumer) {
+    public boolean addTileConsumer(ElevationTileConsumer consumer) {
         synchronized (tileConsumers) {
             if (tileConsumers.contains(consumer)) {
                 return false;
@@ -354,7 +358,7 @@ public class SrtmTileCacheEntry {
      * @param consumer The tile consumer.
      * @return {@code true} if the tile consumer was actually registered.
      */
-    public boolean removeTileConsumer(SrtmTileConsumer consumer) {
+    public boolean removeTileConsumer(ElevationTileConsumer consumer) {
         synchronized (tileConsumers) {
             return tileConsumers.remove(consumer);
         }
@@ -371,16 +375,15 @@ public class SrtmTileCacheEntry {
         }
     }
 
-    protected void loadAsync(SrtmTileCache cache) {
+    protected void loadAsync(ElevationTileCache cache) {
         asyncLoadFuture = CompletableFuture.runAsync(() -> {
-            List<SrtmDataSource> dataSources = cache.getElevationDataSources();
+            List<ElevationDataSource> dataSources = cache.getElevationDataSources();
             if (dataSources.isEmpty()) {
                 return;
             }
-            SrtmTile.Type srtmType = dataSources.get(0).getSRTMTileType();
             try {
-                SrtmTile srtmTile = null;
-                for (SrtmDataSource dataSource : dataSources) {
+                LatLonElevationGridTile tile = null;
+                for (ElevationDataSource dataSource : dataSources) {
                     if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
                         throw new CancellationException("Loading of SRTM tile " + tileId.toString() + " was canceled.");
                     }
@@ -389,23 +392,23 @@ public class SrtmTileCacheEntry {
                                 + " is permanently missing for source " + dataSource.toString());
                         continue;
                     }
-                    Path srtmFile = null;
+                    Path elevationFile = null;
                     try {
-                        // TODO: Convert SRTM-specific to generic
-                        srtmFile = dataSource.getLocalSRTMFile(tileId.toSrtmId());
+                        elevationFile = dataSource.getLocalElevationDataFile(tileId);
                     } catch (FileNotFoundException e) {
-                        status = SrtmTileCacheEntry.Status.FILE_MISSING;
+                        status = ElevationTileCacheEntry.Status.FILE_MISSING;
                     }
                     // If an SRTM file with the data exists on disk, read it in
-                    if (srtmFile != null) {
+                    if (elevationFile != null) {
                         Logging.info("Elevation: Caching data of SRTM tile " + tileId.toSrtmId() + " from file "
-                                + srtmFile.toString());
+                                + elevationFile.toString());
                         // Read the SRTM file as task in a separate thread
-                        status = SrtmTileCacheEntry.Status.READING_SCHEDULED;
+                        status = ElevationTileCacheEntry.Status.READING_SCHEDULED;
                         try {
-                            Future<SrtmTile> readFuture = readSRTMFile(srtmFile, dataSource, cache.getSRTMFileReader());
+                            Future<LatLonElevationGridTile> readFuture = readElevationFile(elevationFile, dataSource,
+                                    cache.getSRTMFileReader());
                             fileFetchFuture.set(readFuture);
-                            srtmTile = readFuture.get();
+                            tile = readFuture.get();
                             fileFetchFuture.set(null);
                             if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
                                 throw new CancellationException(
@@ -414,35 +417,39 @@ public class SrtmTileCacheEntry {
                             break;
                         } catch (ExecutionException e) {
                             if (e.getCause() instanceof IOException) {
-                                status = SrtmTileCacheEntry.Status.FILE_INVALID;
+                                status = ElevationTileCacheEntry.Status.FILE_INVALID;
                             }
                             if (e.getCause() instanceof InvalidElevationDataException) {
-                                status = SrtmTileCacheEntry.Status.DATA_INVALID;
+                                status = ElevationTileCacheEntry.Status.DATA_INVALID;
                             }
                         }
                     }
                     // If auto-downloading of SRTM files is enabled, try to download the missing
                     // file
-                    else if (cache.isAutoDownloadEnabled() && dataSource.canAutoDownload()) {
+                    // TODO: Replace SRTM-specific by generic solution
+                    else if (cache.isAutoDownloadEnabled() && dataSource.canAutoDownload()
+                            && dataSource instanceof SrtmDataSource) {
+                        SrtmDataSource srtmDataSource = (SrtmDataSource) dataSource;
                         EarthdataSrtmFileDownloader downloader = cache.getSRTMFileDownloader();
                         if (downloader == null) {
                             continue;
                         }
-                        status = SrtmTileCacheEntry.Status.DOWNLOAD_SCHEDULED;
-                        Future<Optional<Path>> downloadFuture = downloadSrtmFile(dataSource, downloader);
+                        status = ElevationTileCacheEntry.Status.DOWNLOAD_SCHEDULED;
+                        Future<Optional<Path>> downloadFuture = downloadSrtmFile(srtmDataSource, downloader);
                         fileFetchFuture.set(downloadFuture);
                         Optional<Path> optionalFile = downloadFuture.get();
                         fileFetchFuture.set(null);
                         if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
-                            throw new CancellationException("Loading of SRTM tile " + tileId.toSrtmId() + " was canceled.");
+                            throw new CancellationException(
+                                    "Loading of SRTM tile " + tileId.toSrtmId() + " was canceled.");
                         }
                         if (optionalFile.isPresent()) {
-                            srtmFile = optionalFile.get();
+                            elevationFile = optionalFile.get();
                             try {
-                                Future<SrtmTile> readFuture = readSRTMFile(srtmFile, dataSource,
-                                        cache.getSRTMFileReader());
+                                Future<LatLonElevationGridTile> readFuture = readElevationFile(elevationFile,
+                                        dataSource, cache.getSRTMFileReader());
                                 fileFetchFuture.set(readFuture);
-                                srtmTile = readFuture.get();
+                                tile = readFuture.get();
                                 fileFetchFuture.set(null);
                                 if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
                                     throw new CancellationException(
@@ -451,14 +458,14 @@ public class SrtmTileCacheEntry {
                                 break;
                             } catch (ExecutionException e) {
                                 if (e.getCause() instanceof IOException) {
-                                    status = SrtmTileCacheEntry.Status.FILE_INVALID;
+                                    status = ElevationTileCacheEntry.Status.FILE_INVALID;
                                 }
                                 if (e.getCause() instanceof InvalidElevationDataException) {
-                                    status = SrtmTileCacheEntry.Status.DATA_INVALID;
+                                    status = ElevationTileCacheEntry.Status.DATA_INVALID;
                                 }
                             }
                         } else {
-                            status = SrtmTileCacheEntry.Status.DOWNLOAD_FAILED;
+                            status = ElevationTileCacheEntry.Status.DOWNLOAD_FAILED;
                         }
                     }
                 }
@@ -468,27 +475,27 @@ public class SrtmTileCacheEntry {
                 }
 
                 if (status == null) {
-                    status = SrtmTileCacheEntry.Status.FILE_MISSING;
+                    status = ElevationTileCacheEntry.Status.FILE_MISSING;
                 }
 
-                if (srtmTile == null) {
-                    // TODO: Convert from SRTM-specific to generic
-                    srtmTile = SrtmTile.createInvalidTile(tileId.toSrtmId(), srtmType);
+                if (tile == null) {
+                    tile = dataSources.get(dataSources.size() - 1).createInvalidTile(tileId);
                 } else {
-                    status = SrtmTileCacheEntry.Status.VALID;
+                    status = ElevationTileCacheEntry.Status.VALID;
                 }
-                complete(srtmTile); // Wakes up all waiters
+                complete(tile); // Wakes up all waiters
                 cache.srtmTileCached(this);
                 Logging.info("Elevation: SRTM tile " + tileId.toSrtmId() + " loaded with status " + status.toString());
             } catch (Exception e) {
                 if (e instanceof CancellationException) {
-                    status = SrtmTileCacheEntry.Status.LOADING_CANCELED;
+                    status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
                 } else {
-                    status = SrtmTileCacheEntry.Status.DATA_INVALID;
+                    status = ElevationTileCacheEntry.Status.DATA_INVALID;
                 }
                 completeExceptionally(e);
                 if (!(e instanceof CancellationException)) {
-                    Logging.error("Elevation: Exception retrieving SRTM tile " + tileId.toSrtmId() + ": " + e.toString());
+                    Logging.error(
+                            "Elevation: Exception retrieving SRTM tile " + tileId.toSrtmId() + ": " + e.toString());
                     e.printStackTrace();
                 }
                 cache.srtmTileCached(this);
@@ -497,34 +504,35 @@ public class SrtmTileCacheEntry {
         });
     }
 
-    private Future<SrtmTile> readSRTMFile(Path srtmFile, SrtmDataSource dataSource, SrtmFileReader srtmFileReader)
-            throws InterruptedException, AsyncOperationException {
-        Callable<SrtmTile> fileReadTask = () -> {
+    private Future<LatLonElevationGridTile> readElevationFile(Path elevationFile, ElevationDataSource dataSource,
+            SrtmFileReader srtmFileReader) throws InterruptedException, AsyncOperationException {
+        Callable<LatLonElevationGridTile> fileReadTask = () -> {
             if (Thread.currentThread().isInterrupted()) {
-                status = SrtmTileCacheEntry.Status.LOADING_CANCELED;
-                throw new InterruptedException("Reading of SRTM file '" + srtmFile.toAbsolutePath().toString()
+                status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
+                throw new InterruptedException("Reading of elevation file '" + elevationFile.toAbsolutePath().toString()
                         + "' interrupted prior to execution");
             }
-            status = SrtmTileCacheEntry.Status.READING;
+            status = ElevationTileCacheEntry.Status.READING;
             try {
-                return srtmFileReader.readElevationFile(srtmFile, dataSource);
+                return srtmFileReader.readElevationFile(elevationFile, dataSource);
             } catch (InterruptedException e) {
-                status = SrtmTileCacheEntry.Status.LOADING_CANCELED;
+                status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
                 Thread.currentThread().interrupt();
                 throw e;
             } catch (IOException | InvalidElevationDataException e) {
-                String message = "Exception reading SRTM file '" + srtmFile.toAbsolutePath().toString() + "'";
+                String message = "Exception reading elevation file '" + elevationFile.toAbsolutePath().toString() + "'";
                 Logging.error("Elevation: " + message + ": " + e.toString());
-                status = SrtmTileCacheEntry.Status.DATA_INVALID;
+                status = ElevationTileCacheEntry.Status.DATA_INVALID;
                 throw new AsyncOperationException(message, e);
             }
         };
         try {
-            status = SrtmTileCacheEntry.Status.READING_SCHEDULED;
+            status = ElevationTileCacheEntry.Status.READING_SCHEDULED;
             return ElevationPlugin.getSerialFileReadExecutor().submit(fileReadTask);
         } catch (RejectedExecutionException e) {
-            status = SrtmTileCacheEntry.Status.LOADING_CANCELED;
-            String message = "Task for reading SRTM file " + srtmFile.toAbsolutePath().toString() + "' rejected by thread executor";
+            status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
+            String message = "Task for reading SRTM file " + elevationFile.toAbsolutePath().toString()
+                    + "' rejected by thread executor";
             throw new AsyncOperationException(message, e);
         }
     }
@@ -532,10 +540,10 @@ public class SrtmTileCacheEntry {
     private Future<Optional<Path>> downloadSrtmFile(SrtmDataSource elevationDataSource,
             EarthdataSrtmFileDownloader srtmFileDownloader) throws InterruptedException, RejectedExecutionException {
         Callable<Optional<Path>> downloadTask = () -> {
-            status = SrtmTileCacheEntry.Status.DOWNLOADING;
+            status = ElevationTileCacheEntry.Status.DOWNLOADING;
             return srtmFileDownloader.download(tileId.toSrtmId(), elevationDataSource);
         };
-        return SrtmTileCache.fileDownloadExecutor.submit(downloadTask);
+        return ElevationTileCache.fileDownloadExecutor.submit(downloadTask);
     }
 
     /**

@@ -204,11 +204,34 @@ public class SrtmTile extends LatLonElevationGridTile {
     }
 
     /**
+     * Returns the spatial resolution of the specified SRTM type.
+     *
+     * @param srtmType The SRTM type.
+     * @return The spatial resolution.
+     */
+    public static SpatialResolution getSpatialResolution(Type srtmType) {
+        if (srtmType == Type.SRTM1) {
+            return SpatialResolution.ARC_SECOND_1;
+        }
+        return SpatialResolution.ARC_SECOND_3;
+    }
+
+    @Override
+    public SpatialResolution getSpatialResolution() {
+        return getSpatialResolution(type);
+    }
+
+    @Override
+    public String getType() {
+        return type.toString();
+    }
+
+    /**
      * Returns the tile type.
      *
      * @return The type of the tile.
      */
-    public Type getType() {
+    public Type getSrtmType() {
         return type;
     }
 
@@ -417,38 +440,38 @@ public class SrtmTile extends LatLonElevationGridTile {
      * Computes the indices of the elevation value at the tile raster coordinate
      * that is closest to the given coordinate.
      *
-     * @param latLon The coordinate for which to determine the indices of the
-     *               elevation value at the closest raster position.
-     * @param type   The SRTM type for which to compute the indices.
+     * @param latLon     The coordinate for which to determine the indices of the
+     *                   elevation value at the closest raster position.
+     * @param resolution The spatial resolution for which to compute the indices.
      * @return An array of {@code length = 2} which contains the indices of the
      *         elevation value of interest. The value's index in latitude dimension
      *         is stored at array index {@code 0}. The value's index in longitude
      *         dimension is stored at array index {@code 1}.
      */
-    protected static int[] getClosestIndices(ILatLon latLon, SrtmTile.Type type) {
-        return getClosestIndices(latLon.lat(), latLon.lon(), type);
+    protected static int[] getClosestIndices(ILatLon latLon, SpatialResolution resolution) {
+        return getClosestIndices(latLon.lat(), latLon.lon(), resolution);
     }
 
     /**
      * Computes the indices of the elevation value at the tile raster coordinate
      * that is closest to the given coordinate.
      *
-     * @param lat  The latitude.
-     * @param lon  The longitude.
-     * @param type The SRTM type for which to compute the indices.
+     * @param lat        The latitude.
+     * @param lon        The longitude.
+     * @param resolution The spatial resolution for which to compute the indices.
      * @return An array of {@code length = 2} which contains the indices of the
      *         elevation value of interest. The value's index in latitude dimension
      *         is stored at array index {@code 0}. The value's index in longitude
      *         dimension is stored at array index {@code 1}.
      */
-    protected static int[] getClosestIndices(double lat, double lon, SrtmTile.Type type) {
+    protected static int[] getClosestIndices(double lat, double lon, SpatialResolution resolution) {
         int tileLength;
-        if (type == SrtmTile.Type.SRTM1) {
+        if (resolution == SpatialResolution.ARC_SECOND_1) {
             tileLength = SRTM1_TILE_LENGTH;
-        } else if (type == SrtmTile.Type.SRTM3) {
+        } else if (resolution == SpatialResolution.ARC_SECOND_3) {
             tileLength = SRTM3_TILE_LENGTH;
         } else {
-            throw new IllegalArgumentException("Unhandled SRTM type: " + type.toString());
+            throw new IllegalArgumentException("Unhandled SRTM type: " + resolution.toString());
         }
         int idLat = (int) Math.floor(lat);
         int idLon = (int) Math.floor(lon);
@@ -580,7 +603,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * invalid.
      */
     @Override
-    protected void dispose() {
+    public void dispose() {
         synchronized (lifeCycleLock) {
             valid = false;
             elevationData = null;

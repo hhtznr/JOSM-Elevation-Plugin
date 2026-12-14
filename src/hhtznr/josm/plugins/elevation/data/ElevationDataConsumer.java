@@ -2,17 +2,14 @@ package hhtznr.josm.plugins.elevation.data;
 
 import org.openstreetmap.josm.tools.Logging;
 
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileConsumer;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
-
 /**
  * This class implements an abstract elevation data consumer which consumes
- * elevation data from an {@link SrtmTileGrid}. <br>
+ * elevation data from an {@link ElevationGrid}}.<br>
  * This class provides the instance method {@link #dispose()} which shall be
  * called as soon as an instance of the elevation data consumer is no longer
  * needed. It will unregister the consumer from the used tile grid. The tile
  * grid will also be disposed if it is not used by another consumer. This
- * ensures structured cleanup of the SRTM tile cache.
+ * ensures structured cleanup of the elevation tile cache.
  *
  * @author Harald Hetzner
  */
@@ -33,9 +30,9 @@ public abstract class ElevationDataConsumer {
     public ElevationDataConsumer(String name, ElevationGrid elevationGrid) {
         this.name = name;
         // TODO: Resolve this temporary compatibility workaround
-        if (elevationGrid instanceof SrtmTileConsumer) {
-            SrtmTileConsumer srtmTileConsumer = (SrtmTileConsumer) elevationGrid;
-            if (!srtmTileConsumer.addElevationDataConsumer(this)) {
+        if (elevationGrid instanceof ElevationTileConsumer) {
+            ElevationTileConsumer elevationTileConsumer = (ElevationTileConsumer) elevationGrid;
+            if (!elevationTileConsumer.addElevationDataConsumer(this)) {
                 throw new IllegalStateException("Cannot register " + name + " with an inactive tile grid.");
             }
         }
@@ -65,10 +62,10 @@ public abstract class ElevationDataConsumer {
 
     /**
      * Sets the provided elevation grid as the new elevation grid of this elevation
-     * data consumer. <br>
+     * data consumer.<br>
      * Registers this consumer with the provided tile elevation grid if is is an
-     * {@code SRTMTileGrid} and unregisters it with the elevation grid that was
-     * previously used if the latter is an {@code SRTMTileGrid}. <br>
+     * {@link ElevationGrid} and unregisters it with the elevation grid that was
+     * previously used if the latter is an {@link ElevationGrid}.<br>
      * Note: Using this method can be dangerous because it will not update a grid
      * view, which was previously obtained by an implementing subclass.
      *
@@ -89,9 +86,9 @@ public abstract class ElevationDataConsumer {
         }
 
         // TODO: Resolve this temporary compatibility workaround
-        if (newElevationGrid instanceof SrtmTileConsumer) {
-            SrtmTileConsumer newSrtmTileConsumer = (SrtmTileConsumer) newElevationGrid;
-            if (!newSrtmTileConsumer.addElevationDataConsumer(this)) {
+        if (newElevationGrid instanceof ElevationTileConsumer) {
+            ElevationTileConsumer newElevationTileConsumer = (ElevationTileConsumer) newElevationGrid;
+            if (!newElevationTileConsumer.addElevationDataConsumer(this)) {
                 throw new IllegalStateException("Cannot register " + name + " with an inactive tile grid.");
             }
         }
@@ -100,11 +97,11 @@ public abstract class ElevationDataConsumer {
         elevationGrid = newElevationGrid;
 
         // TODO: Resolve this temporary compatibility workaround
-        if (oldElevationGrid instanceof SrtmTileConsumer) {
-            SrtmTileConsumer oldSrtmTileConsumer = (SrtmTileConsumer) oldElevationGrid;
-            if (!oldSrtmTileConsumer.removeElevationDataConsumer(this)) {
+        if (oldElevationGrid instanceof ElevationTileConsumer) {
+            ElevationTileConsumer oldElevationTileConsumer = (ElevationTileConsumer) oldElevationGrid;
+            if (!oldElevationTileConsumer.removeElevationDataConsumer(this)) {
                 Logging.warn("Elevation: " + name + " was not registered with its previous elevation grid "
-                        + oldSrtmTileConsumer + ".");
+                        + oldElevationTileConsumer.getName() + ".");
             }
         }
 
@@ -113,9 +110,9 @@ public abstract class ElevationDataConsumer {
     }
 
     /**
-     * Disposes this elevation data consumer by removing it from the SRTM tile grid.
-     * This, in turn, may result in disposal of the SRTM tile grid if it does not
-     * have any other consumers left.
+     * Disposes this elevation data consumer by removing it from the
+     * {@link ElevationGrid}. This, in turn, may result in disposal of the
+     * {@link ElevationGrid} if it does not have any other consumers left.
      */
     public void dispose() {
         ElevationGrid gridToRelease;
@@ -130,9 +127,9 @@ public abstract class ElevationDataConsumer {
         }
 
         // TODO: Resolve this temporary compatibility workaround
-        if (gridToRelease != null && gridToRelease instanceof SrtmTileConsumer) {
-            SrtmTileConsumer srtmTileConsumerToRelease = (SrtmTileConsumer) gridToRelease;
-            if (!srtmTileConsumerToRelease.removeElevationDataConsumer(this)) {
+        if (gridToRelease != null && gridToRelease instanceof ElevationTileConsumer) {
+            ElevationTileConsumer elevationTileConsumerToRelease = (ElevationTileConsumer) gridToRelease;
+            if (!elevationTileConsumerToRelease.removeElevationDataConsumer(this)) {
                 Logging.warn("Elevation: " + name + " was not registered with its tile grid during disposal.");
             }
         }

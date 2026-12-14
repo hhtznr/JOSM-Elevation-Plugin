@@ -21,6 +21,7 @@ public abstract class ElevationDataSource {
 
     private final String name;
     private final Path dataDirectory;
+    private final LatLonElevationGridTile.SpatialResolution spatialResolution;
     private final boolean canAutoDownload;
 
     private final List<String> missingTilesIDs;
@@ -36,15 +37,18 @@ public abstract class ElevationDataSource {
     /**
      * Creates a new elevation data source.
      *
-     * @param name            The name of the elevation data source.
-     * @param dataDirectory   The local directory where elevation data files are
-     *                        stored.
-     * @param canAutoDownload If {@code true}, it is assumed that automatic download
-     *                        of elevation files for source is possible.
+     * @param name              The name of the elevation data source.
+     * @param dataDirectory     The local directory where elevation data files are
+     *                          stored.
+     * @param spatialResolution The spatial resolution of the elevation data.
+     * @param canAutoDownload   If {@code true}, it is assumed that automatic
+     *                          download of elevation files for source is possible.
      */
-    public ElevationDataSource(String name, Path dataDirectory, boolean canAutoDownload) {
+    public ElevationDataSource(String name, Path dataDirectory,
+            LatLonElevationGridTile.SpatialResolution spatialResolution, boolean canAutoDownload) {
         this.name = name;
         this.dataDirectory = dataDirectory.toAbsolutePath();
+        this.spatialResolution = spatialResolution;
         this.canAutoDownload = canAutoDownload;
         missingTilesIDs = loadMissingTiles();
     }
@@ -68,6 +72,15 @@ public abstract class ElevationDataSource {
     }
 
     /**
+     * Returns the spatial resolution of the elevation data.
+     *
+     * @return The spatial resolution.
+     */
+    public LatLonElevationGridTile.SpatialResolution getSpatialResolution() {
+        return spatialResolution;
+    }
+
+    /**
      * Returns whether automatic file download of locally missing elevation data
      * files from this elevation data source is possible.
      *
@@ -77,6 +90,17 @@ public abstract class ElevationDataSource {
     public boolean canAutoDownload() {
         return canAutoDownload;
     }
+
+    /**
+     * Determines the elevation file for the given tile ID from the data directory
+     * of this data source if it exists.
+     *
+     * @param tileId The generic ID of the elevation file.
+     * @return The elevation file for the given tile ID from this source.
+     * @throws IOException if no elevation file exists for the provided ID or
+     *                     another I/O exception occurs.
+     */
+    public abstract Path getLocalElevationDataFile(LatLonElevationGridTileId tileId) throws IOException;
 
     /**
      * Returns whether the elevation tile identified by the given ID is known to be
@@ -189,4 +213,13 @@ public abstract class ElevationDataSource {
      *         the data source.
      */
     public abstract String toSourceFormatString(LatLonElevationGridTileId tileId);
+
+    /**
+     * Creates an elevation tile that is recognized as invalid by
+     * {@link LatLonElevationGridTile#isValid()}.
+     *
+     * @param tileId The generic ID of the elevation tile.
+     * @return An invalid tile.
+     */
+    public abstract LatLonElevationGridTile createInvalidTile(LatLonElevationGridTileId tileId);
 }

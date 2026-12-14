@@ -361,7 +361,8 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
         Color color = btnStrokeColor.getSelectedColor();
         int hillshadeAltitude = (Integer) spHillshadeAltitude.getValue();
         int hillshadeAzimuth = (Integer) spHillshadeAzimuth.getValue();
-        elevationLayer.getElevationDataProvider().setSRTMType(srtmType);
+        // TODO: Replace SRTM-specific implementation by generic solution
+        elevationLayer.getElevationDataProvider().setSpatialResolution(SrtmTile.getSpatialResolution(srtmType));
         elevationLayer.setRenderingLimit(renderingLimit);
         elevationLayer.setContourLineIsostep(isostep);
         elevationLayer.setLowerCutoffElevation(lowerCutoff);

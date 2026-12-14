@@ -28,8 +28,8 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.concurrent.ParallelExecutorService;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.gui.actions.AddGeoTiffEnvelopeLayerAction;
 import hhtznr.josm.plugins.elevation.gui.actions.AddSrtmElevationLayerAction;
@@ -154,10 +154,10 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
     }
 
     private static void createElevationDataDirectories() {
-        List<SrtmDataSource> elevationDataSources = new ArrayList<>();
+        List<ElevationDataSource> elevationDataSources = new ArrayList<>();
         elevationDataSources.addAll(ElevationPreferences.ELEVATION_DATA_SOURCES_SRTM1);
         elevationDataSources.addAll(ElevationPreferences.ELEVATION_DATA_SOURCES_SRTM3);
-        for (SrtmDataSource elevationDataSource : elevationDataSources) {
+        for (ElevationDataSource elevationDataSource : elevationDataSources) {
             if (!Files.exists(elevationDataSource.getDataDirectory())) {
                 Path path = elevationDataSource.getDataDirectory();
                 // May throw IOException
@@ -326,7 +326,8 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         // Configure the elevation data provider
         // Setting the SRTM type also sets the appropriate SRTM data sources and flushes
         // the cache
-        if (elevationDataProvider.setSRTMType(srtmType)) {
+        // TODO: Replace SRTM type by more generic solution
+        if (elevationDataProvider.setSpatialResolution(SrtmTile.getSpatialResolution(srtmType))) {
             // Renew or delete the map view elevation data consumer
             MapFrame mapFrame = MainApplication.getMap();
             if (mapFrame != null) {

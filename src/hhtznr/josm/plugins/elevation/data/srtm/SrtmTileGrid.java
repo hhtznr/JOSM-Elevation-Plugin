@@ -13,6 +13,10 @@ import hhtznr.josm.plugins.elevation.data.DummyElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationGrid;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
+import hhtznr.josm.plugins.elevation.data.ElevationTileCacheEntry;
+import hhtznr.josm.plugins.elevation.data.ElevationTileCacheListener;
+import hhtznr.josm.plugins.elevation.data.ElevationTileConsumer;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
@@ -25,7 +29,7 @@ import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
  *
  * @author Harald Hetzner
  */
-public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, SrtmTileCacheListener {
+public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid, ElevationTileCacheListener {
 
     private static final IncrementalNumberedNameCreator namer = new IncrementalNumberedNameCreator("SRTM tile grid");
 
@@ -37,14 +41,15 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
     private final int gridWidth;
     private final int gridHeight;
 
-    private final SrtmTile.Type srtmType;
+    private final LatLonElevationGridTile.SpatialResolution spatialResolution;
     // Stores the SRTM tiles of this grid in row-major order. Southernmost tile
     // first, within a row from west to east.
-    private SrtmTile[] srtmTiles = null;
+    private LatLonElevationGridTile[] elevationTiles = null;
     private final int rasterWidth;
     private final int rasterHeight;
 
     private final double latLonStep;
+    // TODO: Replace by tileWidth and tileHeight; allow to be adaptive
     private final int tileLength;
 
     /**
@@ -67,8 +72,8 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
         // Constructor will automatically add the dummy consumer to this grid
         new DummyElevationDataConsumer(this);
 
-        srtmType = elevationDataProvider.getSRTMType();
-        if (srtmType == SrtmTile.Type.SRTM1) {
+        spatialResolution = elevationDataProvider.getSpatialResolution();
+        if (spatialResolution == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
             latLonStep = SrtmTile.SRTM1_ANGULAR_STEP;
             tileLength = SrtmTile.SRTM1_TILE_LENGTH;
         } else {
@@ -95,7 +100,7 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
                 for (int gridLon = gridIntLonWest; gridLon < gridIntLonEast; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
+                    ElevationTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
                     addCacheEntry(entry);
                 }
             }
@@ -106,7 +111,7 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
                 for (int gridLon = gridIntLonWest; gridLon <= 179; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
+                    ElevationTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
                     addCacheEntry(entry);
                 }
             }
@@ -114,7 +119,7 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
                 for (int gridLon = -180; gridLon < gridIntLonEast; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    SrtmTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
+                    ElevationTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
                     addCacheEntry(entry);
                 }
             }
@@ -258,8 +263,8 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
         int gridIndexWest = intLonWest - gridIntLonWest;
         int gridIndexEast = intLonEast - gridIntLonWest;
 
-        int[] tileIndicesSouthWest = SrtmTile.getClosestIndices(minLat, minLon, srtmType);
-        int[] tileIndicesNorthEast = SrtmTile.getClosestIndices(maxLat, maxLon, srtmType);
+        int[] tileIndicesSouthWest = SrtmTile.getClosestIndices(minLat, minLon, spatialResolution);
+        int[] tileIndicesNorthEast = SrtmTile.getClosestIndices(maxLat, maxLon, spatialResolution);
         int tileIndexSouth = tileIndicesSouthWest[0];
         int tileIndexWest = tileIndicesSouthWest[1];
         int tileIndexNorth = tileIndicesNorthEast[0];
@@ -370,7 +375,7 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
      *         {@link SrtmTile#SRTM_DATA_VOID} if no elevation data is cached yet.
      */
     public short getElevationAsShort(int latIndex, int lonIndex) {
-        if (srtmTiles == null) {
+        if (elevationTiles == null) {
             return SrtmTile.SRTM_DATA_VOID;
         }
         if (latIndex < 0) {
@@ -420,12 +425,21 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
             tileLonIndex = lonIndex % effectiveTileLength;
         }
 
-        if (srtmTiles == null) {
+        if (elevationTiles == null) {
             return SrtmTile.SRTM_DATA_VOID;
         }
 
-        SrtmTile tile = srtmTiles[gridLatIndex * gridWidth + gridLonIndex];
-        return tile.getElevationAsShort(tileLatIndex, tileLonIndex);
+        LatLonElevationGridTile tile = elevationTiles[gridLatIndex * gridWidth + gridLonIndex];
+        // TODO: Resolve legacy compatibility workaround
+        if (tile instanceof SrtmTile) {
+            SrtmTile srtmTile = (SrtmTile) tile;
+            return srtmTile.getElevationAsShort(tileLatIndex, tileLonIndex);
+        }
+        double elevation = tile.getElevation(tileLatIndex, tileLonIndex);
+        if (isNoDataValue(elevation)) {
+            return SrtmTile.SRTM_DATA_VOID;
+        }
+        return (short) Math.round(elevation);
     }
 
     @Override
@@ -535,7 +549,7 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
     }
 
     /**
-     * Returns whether this tile grid technically contains an SRTM tile.
+     * Returns whether this tile grid technically contains an elevation tile.
      *
      * @param tile The tile for which to check if it is technically contained in
      *             this grid.
@@ -543,12 +557,12 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
      *         this grid and the SRTM type of the tile corresponds to this grid's
      *         SRTM type.
      */
-    public boolean contains(SrtmTile tile) {
+    public boolean contains(LatLonElevationGridTile tile) {
         int idLat = tile.getId().getLatitude();
         int idLon = tile.getId().getLongitude();
-        SrtmTile.Type type = tile.getType();
+        LatLonElevationGridTile.SpatialResolution resolution = tile.getSpatialResolution();
         return idLat >= gridIntLatSouth && idLat < gridIntLatNorth && idLon >= gridIntLonWest && idLon < gridIntLonEast
-                && type == srtmType;
+                && resolution == spatialResolution;
     }
 
     /**
@@ -558,17 +572,17 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
      *                            derived.
      * @param rasterStepDecrement The number of raster steps by which to decrease
      *                            the size of the bounds.
-     * @param srtmType            The SRTM type (SRTM1 or SRTM3) for which to
-     *                            perform the scaling.
+     * @param resolution          The spatial resolution of the elevation tile for
+     *                            which to perform scaling.
      * @return Bounds, which are smaller than the given bounds by the given number
      *         of raster steps.
      */
     public static Bounds getViewBoundsScaledByRasterStep(Bounds bounds, int rasterStepDecrement,
-            SrtmTile.Type srtmType) {
+            LatLonElevationGridTile.SpatialResolution resolution) {
         if (rasterStepDecrement < 0) {
             throw new IllegalArgumentException("Raster decrement must be >= 0. Given: " + rasterStepDecrement);
         }
-        return scaleBoundsByRasterStep(bounds, -rasterStepDecrement, srtmType);
+        return scaleBoundsByRasterStep(bounds, -rasterStepDecrement, resolution);
     }
 
     /**
@@ -578,22 +592,23 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
      *                            derived.
      * @param rasterStepIncrement The number of raster steps by which to increase
      *                            the size of the bounds.
-     * @param srtmType            The SRTM type (SRTM1 or SRTM3) for which to
-     *                            perform the scaling.
+     * @param resolution          The spatial resolution of the elevation tile for
+     *                            which to perform scaling.
      * @return Bounds, which are bigger than the given bounds by the given number of
      *         raster steps.
      */
     public static Bounds getRenderingBoundsScaledByRasterStep(Bounds bounds, int rasterStepIncrement,
-            SrtmTile.Type srtmType) {
+            LatLonElevationGridTile.SpatialResolution resolution) {
         if (rasterStepIncrement < 0) {
             throw new IllegalArgumentException("Raster increment must be >= 0. Given: " + rasterStepIncrement);
         }
-        return scaleBoundsByRasterStep(bounds, rasterStepIncrement, srtmType);
+        return scaleBoundsByRasterStep(bounds, rasterStepIncrement, resolution);
     }
 
-    private static Bounds scaleBoundsByRasterStep(Bounds bounds, int rasterStep, SrtmTile.Type srtmType) {
+    private static Bounds scaleBoundsByRasterStep(Bounds bounds, int rasterStep,
+            LatLonElevationGridTile.SpatialResolution resolution) {
         double latLonStep;
-        if (srtmType == SrtmTile.Type.SRTM1) {
+        if (resolution == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
             latLonStep = SrtmTile.SRTM1_ANGULAR_STEP;
         } else {
             latLonStep = SrtmTile.SRTM3_ANGULAR_STEP;
@@ -623,13 +638,13 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
      * @throws InterruptedException    if the thread was interrupted.
      */
     public void waitForTilesCached() throws AsyncOperationException, InterruptedException {
-        List<SrtmTileCacheEntry> cacheEntries = getCacheEntryList();
+        List<ElevationTileCacheEntry> cacheEntries = getCacheEntryList();
         if (cacheEntries == null) {
             return;
         }
         for (int gridLatIndex = 0; gridLatIndex < gridHeight; gridLatIndex++) {
             for (int gridLonIndex = 0; gridLonIndex < gridWidth; gridLonIndex++) {
-                SrtmTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
+                ElevationTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
                 // Blocks until the tile is cached or caching is interrupted
                 // May throw AsyncOperationException
                 entry.waitUntilLoadingCompleted();
@@ -649,11 +664,11 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
             Logging.info("Elevation: " + toString() + " is already disposed.");
             return true;
         }
-        List<SrtmTileCacheEntry> cacheEntries = getCacheEntryList();
+        List<ElevationTileCacheEntry> cacheEntries = getCacheEntryList();
         synchronized (cacheEntries) {
             for (int gridLatIndex = 0; gridLatIndex < gridHeight; gridLatIndex++) {
                 for (int gridLonIndex = 0; gridLonIndex < gridWidth; gridLonIndex++) {
-                    SrtmTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
+                    ElevationTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
                     // Note: "Done" does not necessarily mean that the tiles hold valid data
                     // However, we can deal with no-data tiles by treating them like big data voids
                     if (!entry.isLoadingCompleted()) {
@@ -665,14 +680,14 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
         }
     }
 
-    private synchronized boolean assembleGrid(List<SrtmTileCacheEntry> cacheEntries) {
+    private synchronized boolean assembleGrid(List<ElevationTileCacheEntry> cacheEntries) {
         // We only assemble the grid once
-        if (srtmTiles != null) {
+        if (elevationTiles != null) {
             return true;
         }
         synchronized (cacheEntries) {
             int gridSize = gridHeight * gridWidth;
-            SrtmTile[] tiles = new SrtmTile[gridSize];
+            LatLonElevationGridTile[] tiles = new LatLonElevationGridTile[gridSize];
 
             // Not across 180th meridian
             if (gridIntLonWest < gridIntLonEast) {
@@ -683,7 +698,8 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
 
                         int linearIndex = gridLatIndex * gridWidth + gridLonIndex;
                         // The futures are stored in the same linear order as the tiles
-                        Optional<SrtmTile> optionalTile = cacheEntries.get(linearIndex).getTileIfLoaded();
+                        Optional<LatLonElevationGridTile> optionalTile = cacheEntries.get(linearIndex)
+                                .getTileIfLoaded();
                         if (optionalTile.isEmpty()) {
                             return false;
                         }
@@ -700,7 +716,8 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
 
                         int linearIndex = gridLatIndex * gridWidth + gridLonIndex;
                         // The futures are stored in the same linear order as the tiles
-                        Optional<SrtmTile> optionalTile = cacheEntries.get(linearIndex).getTileIfLoaded();
+                        Optional<LatLonElevationGridTile> optionalTile = cacheEntries.get(linearIndex)
+                                .getTileIfLoaded();
                         if (optionalTile.isEmpty()) {
                             return false;
                         }
@@ -714,7 +731,8 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
 
                         int linearIndex = gridLatIndex * gridWidth + gridLonIndex;
                         // The futures are stored in the same linear order as the tiles
-                        Optional<SrtmTile> optionalTile = cacheEntries.get(linearIndex).getTileIfLoaded();
+                        Optional<LatLonElevationGridTile> optionalTile = cacheEntries.get(linearIndex)
+                                .getTileIfLoaded();
                         if (optionalTile.isEmpty()) {
                             return false;
                         }
@@ -724,7 +742,7 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
             }
             // When all tiles of this grid are cached, we do no longer need to listen
             elevationDataProvider.removeTileCacheListener(this);
-            srtmTiles = tiles;
+            elevationTiles = tiles;
             Logging.info("Elevation: " + toString() + " assembled.");
             return true;
         }
@@ -752,7 +770,7 @@ public class SrtmTileGrid extends SrtmTileConsumer implements ElevationGrid, Srt
     }
 
     @Override
-    public void srtmTileCached(SrtmTile tile, SrtmTileCacheEntry.Status status) {
+    public void elevationTileCached(LatLonElevationGridTile tile, ElevationTileCacheEntry.Status status) {
         if (contains(tile)) {
             areAllTilesCached();
         }

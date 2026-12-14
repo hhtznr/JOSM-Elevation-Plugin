@@ -61,6 +61,58 @@ public abstract class LatLonElevationGridTile {
     }
 
     /**
+     * Spatial elevation resolutions.
+     */
+    public static enum SpatialResolution {
+        /**
+         * Elevation sampled at 1 arc-second (e.g. SRTM1, GLO-30).
+         */
+        ARC_SECOND_1("1 arc-second"),
+
+        /**
+         * Elevation sampled at 3 arc-seconds (e.g. SRTM3, GLO-90).
+         */
+        ARC_SECOND_3("3 arc-seconds");
+
+        private final String name;
+
+        /**
+         * Creates a new spatial resolution enum item.
+         *
+         * @param name The name of the spatial resolution.
+         */
+        SpatialResolution(String name) {
+            this.name = name;
+        }
+
+        /**
+         * Returns the name associated with this SRTM type.
+         *
+         * @return The name of the type.
+         */
+        @Override
+        public String toString() {
+            return name;
+        }
+
+        /**
+         * Returns the elevation resolution associated with a given name.
+         *
+         * @param name The name associated with the elevation resolution.
+         * @return The spatial resolution associated with the name or
+         *         {@code ARC_SECOND_1} otherwise.
+         */
+        public static SpatialResolution fromString(String name) {
+            for (SpatialResolution type : SpatialResolution.values()) {
+                if (type.toString().equals(name)) {
+                    return type;
+                }
+            }
+            return ARC_SECOND_1;
+        }
+    }
+
+    /**
      * Value indicating that the data point length of the tile is not valid.
      */
     public static final int INVALID_TILE_LENGTH = 0;
@@ -105,6 +157,20 @@ public abstract class LatLonElevationGridTile {
     public String getIdString() {
         return id.toString();
     }
+
+    /**
+     * Returns the spatial resolution of the elevation grid tile.
+     *
+     * @return The spatial resolution of the tile.
+     */
+    public abstract SpatialResolution getSpatialResolution();
+
+    /**
+     * Returns the type designation of the elevation grid tile.
+     *
+     * @return The type designation (e.g. "SRTM1" or "GLO-30").
+     */
+    public abstract String getType();
 
     /**
      * Returns the original source of this elevation tile.
@@ -266,7 +332,7 @@ public abstract class LatLonElevationGridTile {
     /**
      * Disposes the elevation tile.
      */
-    protected void dispose() {
+    public void dispose() {
         disposed = true;
     }
 }

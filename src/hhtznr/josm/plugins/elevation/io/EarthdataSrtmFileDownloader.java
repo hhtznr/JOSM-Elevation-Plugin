@@ -80,7 +80,7 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
             throw new InterruptedException(
                     "Download of SRTM tile " + srtmTileID + " from source " + elevationDataSource + " interrupted.");
         }
-        SrtmTile.Type srtmType = elevationDataSource.getSRTMTileType();
+        SrtmTile.Type srtmType = elevationDataSource.getSrtmTileType();
         // Earthdata URLs look like this:
         // https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N00E013.SRTMGL1.hgt/N00E013.SRTMGL1.hgt.zip
         String srtmFileBaseName = SrtmFiles.getEarthdataSRTMFileName(srtmTileID, srtmType);
@@ -187,7 +187,7 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
 
         Logging.info("Elevation: Successfully downloaded SRTM file " + srtmFile.getFileName().toString()
                 + " to SRTM directory: " + elevationDataSource.getDataDirectory().toString());
-        downloadSucceeded(srtmFile, elevationDataSource.getSRTMTileType(), elevationDataSource);
+        downloadSucceeded(srtmFile, elevationDataSource.getSrtmTileType(), elevationDataSource);
         return Optional.of(srtmFile);
     }
 

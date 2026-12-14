@@ -22,6 +22,7 @@ import org.openstreetmap.josm.spi.preferences.Config;
 import org.openstreetmap.josm.tools.ColorHelper;
 import org.openstreetmap.josm.tools.Logging;
 
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
@@ -573,7 +574,7 @@ public class ElevationPreferences {
     /**
      * List of elevation data sources for SRM1 data.
      */
-    public static final List<SrtmDataSource> ELEVATION_DATA_SOURCES_SRTM1 = new LinkedList<>();
+    public static final List<ElevationDataSource> ELEVATION_DATA_SOURCES_SRTM1 = new LinkedList<>();
     static {
         ELEVATION_DATA_SOURCES_SRTM1.add(ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM1);
         ELEVATION_DATA_SOURCES_SRTM1.add(ELEVATION_DATA_SOURCE_EARTHDATA_SRTM1);
@@ -582,7 +583,7 @@ public class ElevationPreferences {
     /**
      * List of elevation data sources for SRTM3 data.
      */
-    public static final List<SrtmDataSource> ELEVATION_DATA_SOURCES_SRTM3 = new LinkedList<>();
+    public static final List<ElevationDataSource> ELEVATION_DATA_SOURCES_SRTM3 = new LinkedList<>();
     static {
         ELEVATION_DATA_SOURCES_SRTM3.add(ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM3);
         ELEVATION_DATA_SOURCES_SRTM3.add(ELEVATION_DATA_SOURCE_EARTHDATA_SRTM3);
@@ -1304,7 +1305,7 @@ public class ElevationPreferences {
      *
      * @return The elevation data sources.
      */
-    public static List<SrtmDataSource> getElevationDataSources() {
+    public static List<ElevationDataSource> getElevationDataSources() {
         if (getSrtmType() == SrtmTile.Type.SRTM1) {
             return ELEVATION_DATA_SOURCES_SRTM1;
         }

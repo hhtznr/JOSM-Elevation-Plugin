@@ -117,7 +117,7 @@ public class Hillshade {
      *         {@code 0} is the slope and the value at index {@code 1} is the
      *         aspect.
      */
-    private double[] getSlopeAspectRad(short[] ele3x3, double cellSize, double zFactor) {
+    private double[] getSlopeAspectRad(double[] ele3x3, double cellSize, double zFactor) {
         double[] changeRatesinXY = getChangeRatesInXY(ele3x3, cellSize);
         double changeRateInX = changeRatesinXY[0];
         double changeRateInY = changeRatesinXY[1];
@@ -182,7 +182,7 @@ public class Hillshade {
      *         ({@code dz/dx}, index = {@code 0}) and y direction ({@code dz/dy},
      *         index = {@code 1}).
      */
-    private static double[] getChangeRatesInXY(short[] ele3x3, double cellSize) {
+    private static double[] getChangeRatesInXY(double[] ele3x3, double cellSize) {
         // https://pro.arcgis.com/en/pro-app/latest/tool-reference/3d-analyst/how-hillshade-works.htm
         /**
          * <pre>
@@ -194,23 +194,23 @@ public class Hillshade {
          * </pre>
          */
         // c @ ix = 0, iy = 2 -> i = ix * 3 + iy = 2
-        short c = ele3x3[0 * 3 + 2]; // ~ ele3x3[0][2];
+        double c = ele3x3[0 * 3 + 2]; // ~ ele3x3[0][2];
         // f @ ix = 1, iy = 2 -> i = ix * 3 + iy = 5
-        short f = ele3x3[1 * 3 + 2]; // ~ ele3x3[1][2];
+        double f = ele3x3[1 * 3 + 2]; // ~ ele3x3[1][2];
         // i @ ix = 2, iy = 2 -> i = ix * 3 + iy = 8
-        short i = ele3x3[2 * 3 + 2]; // ~ ele3x3[2][2];
+        double i = ele3x3[2 * 3 + 2]; // ~ ele3x3[2][2];
 
         // a @ ix = 0, iy = 0 -> i = ix * 3 + iy = 0
-        short a = ele3x3[0 * 3 + 0]; // ~ ele3x3[0][0];
+        double a = ele3x3[0 * 3 + 0]; // ~ ele3x3[0][0];
         // d @ ix = 1, iy = 0 -> i = ix * 3 + iy = 3
-        short d = ele3x3[1 * 3 + 0]; // ~ ele3x3[1][0];
+        double d = ele3x3[1 * 3 + 0]; // ~ ele3x3[1][0];
         // g @ ix = 2, iy = 0 -> i = ix * 3 + iy = 6
-        short g = ele3x3[2 * 3 + 0]; // ~ ele3x3[2][0];
+        double g = ele3x3[2 * 3 + 0]; // ~ ele3x3[2][0];
 
         // b @ ix = 0, iy = 1 -> i = ix * 3 + iy = 1
-        short b = ele3x3[0 * 3 + 1]; // ~ ele3x3[0][1];
+        double b = ele3x3[0 * 3 + 1]; // ~ ele3x3[0][1];
         // h @ ix = 2, iy = 1 -> i = ix * 3 + iy = 1
-        short h = ele3x3[2 * 3 + 1]; // ~ ele3x3[2][1];
+        double h = ele3x3[2 * 3 + 1]; // ~ ele3x3[2][1];
 
         // [dz/dx] = ((c + 2f + i) - (a + 2d + g)) / (8 * cellsize)
         double dz_dx = ((c + 2 * f + i) - (a + 2 * d + g)) / (8 * cellSize);
@@ -319,7 +319,7 @@ public class Hillshade {
             Runnable task = () -> {
                 // Array to collect the alpha values of the pixel row
                 int[] pixels = new int[width];
-                short[] ele3x3 = new short[3 * 3];
+                double[] ele3x3 = new double[3 * 3];
                 for (int lonIndex = 0; lonIndex < lonWidth - 2; lonIndex++) {
                     // Get 3 x 3 elevation values
                     for (int deltaLat = 0; deltaLat < 3; deltaLat++) {
@@ -331,7 +331,7 @@ public class Hillshade {
                         for (int deltaLon = 0; deltaLon < 3; deltaLon++) {
                             int viewLonIndex = lonIndex + deltaLon;
                             int ele3x3LinearIndex = latOffset + deltaLon;
-                            ele3x3[ele3x3LinearIndex] = tileGridView.getElevationAsShort(viewLatIndex, viewLonIndex);
+                            ele3x3[ele3x3LinearIndex] = tileGridView.getElevation(viewLatIndex, viewLonIndex);
                         }
                     }
                     // Compute the hillshade value
@@ -436,7 +436,7 @@ public class Hillshade {
      * @param zFactor  The z-factor, see {@link #getZFactor}.
      * @return The hillshade value in the range {@code [0, 255]}.
      */
-    private int getHillshadeValue(short[] ele3x3, double cellSize, double zFactor) {
+    private int getHillshadeValue(double[] ele3x3, double cellSize, double zFactor) {
         double[] slopeAspect = getSlopeAspectRad(ele3x3, cellSize, zFactor);
         double slope = slopeAspect[0];
         double aspect = slopeAspect[1];

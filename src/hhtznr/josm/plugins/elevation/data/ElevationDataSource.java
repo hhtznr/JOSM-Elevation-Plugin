@@ -6,11 +6,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.openstreetmap.josm.tools.Logging;
 
+import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
 import hhtznr.josm.plugins.elevation.io.ElevationFileReader;
 import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;
 
@@ -26,7 +28,7 @@ public abstract class ElevationDataSource {
     private final Path dataDirectory;
     private final LatLonElevationGridTile.SpatialResolution spatialResolution;
     private final ElevationFileReader fileReader;
-    private final boolean canAutoDownload;
+    private final ElevationFileDownloader fileDownloader;
     private final List<String> missingTilesIDs;
 
     /**
@@ -46,16 +48,18 @@ public abstract class ElevationDataSource {
      *                          stored.
      * @param fileReader        The elevation file reader used to read elevation
      *                          files in the data directory.
-     * @param canAutoDownload   If {@code true}, it is assumed that automatic
-     *                          download of elevation files for source is possible.
+     * @param fileDownloader    An elevation file downloader used to download
+     *                          locally missing elevation files of this source or
+     *                          {@code null} if this source cannot automatically
+     *                          download files.
      */
     public ElevationDataSource(String name, LatLonElevationGridTile.SpatialResolution spatialResolution,
-            Path dataDirectory, ElevationFileReader fileReader, boolean canAutoDownload) {
+            Path dataDirectory, ElevationFileReader fileReader, ElevationFileDownloader fileDownloader) {
         this.name = name;
         this.dataDirectory = dataDirectory.toAbsolutePath();
         this.spatialResolution = spatialResolution;
         this.fileReader = fileReader;
-        this.canAutoDownload = canAutoDownload;
+        this.fileDownloader = fileDownloader;
         missingTilesIDs = loadMissingTiles();
     }
 
@@ -104,6 +108,23 @@ public abstract class ElevationDataSource {
     }
 
     /**
+     * Tries to download an elevation data file for the specified tile ID from this
+     * source.
+     *
+     * @param tileId The generic ID of the elevation tile ID for which to download
+     *               the elevation data file.
+     * @return An optional either holding the downloaded path of the downloaded file
+     *         if download succeeded or being empty if it failed.
+     * @throws InterruptedException if the thread was interrupted while downloading.
+     */
+    public Optional<Path> downloadElevationFile(LatLonElevationGridTileId tileId) throws InterruptedException {
+        if (fileDownloader == null) {
+            throw new IllegalStateException("Data source " + name + " is not capable of downloading elevation files");
+        }
+        return fileDownloader.download(tileId, this);
+    }
+
+    /**
      * Returns whether automatic file download of locally missing elevation data
      * files from this elevation data source is possible.
      *
@@ -111,7 +132,7 @@ public abstract class ElevationDataSource {
      *         base URL of this elevation data source is possible.
      */
     public boolean canAutoDownload() {
-        return canAutoDownload;
+        return fileDownloader != null;
     }
 
     /**

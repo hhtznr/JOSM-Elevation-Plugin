@@ -14,6 +14,7 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
 /**
@@ -38,12 +39,14 @@ public class SrtmDataSource extends ElevationDataSource {
      *                        in order to download an SRTM file.
      * @param ssoHost         A single sign-on host where to authorize file
      *                        downloads.
-     * @param canAutoDownload If {@code true}, it is assumed that automatic download
-     *                        of SRTM files from the given base URL is possible.
+     * @param fileDownloader    An SRTM file downloader used to download
+     *                          locally missing SRTM files of this source or
+     *                          {@code null} if this source cannot automatically
+     *                          download files.
      */
     public SrtmDataSource(String name, SrtmTile.Type srtmType, Path dataDirectory, URL downloadBaseURL, String ssoHost,
-            boolean canAutoDownload) {
-        super(name, SrtmTile.getSpatialResolution(srtmType), dataDirectory, new SrtmFileReader(), canAutoDownload);
+            EarthdataSrtmFileDownloader fileDownloader) {
+        super(name, SrtmTile.getSpatialResolution(srtmType), dataDirectory, new SrtmFileReader(), fileDownloader);
         this.srtmType = srtmType;
         this.downloadBaseURL = downloadBaseURL;
         this.ssoHost = ssoHost;

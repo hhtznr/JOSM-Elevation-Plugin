@@ -46,6 +46,7 @@ import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffElevationLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.gui.layers.SrtmElevationLayer;
+import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 
@@ -55,6 +56,11 @@ import hhtznr.josm.plugins.elevation.util.Coloring;
  * @author Harald Hetzner
  */
 public class ElevationPlugin extends Plugin implements LayerChangeListener, ActiveLayerChangeListener {
+
+    /**
+     * Downloader for retrieving SRTM files from NASA's Earthdata.
+     */
+    public static final EarthdataSrtmFileDownloader earthdataSrtmFileDownloader = new EarthdataSrtmFileDownloader();
 
     private ElevationTabPreferenceSetting tabPreferenceSetting = null;
 
@@ -348,20 +354,18 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         if (elevationAutoDownloadEnabled) {
             ElevationFileDownloader.AuthType authType = ElevationPreferences.getSrtmServerAuthType();
             if (authType == ElevationFileDownloader.AuthType.BASIC) {
-                elevationDataProvider.getSRTMFileDownloader().setPasswordAuthentication(
+                earthdataSrtmFileDownloader.setPasswordAuthentication(
                         ElevationPreferences.lookupEarthdataCredentials(), ElevationPreferences.EARTHDATA_SSO_HOST);
             } else if (authType == ElevationFileDownloader.AuthType.BEARER_TOKEN) {
-                elevationDataProvider.getSRTMFileDownloader()
+                earthdataSrtmFileDownloader
                         .setOAuthToken(ElevationPreferences.lookupEarthdataOAuthToken());
             }
             if (srtmFileDownloadErrorDialog == null) {
                 srtmFileDownloadErrorDialog = new SrtmFileDownloadErrorDialog(
-                        elevationDataProvider.getSRTMFileDownloader());
+                        earthdataSrtmFileDownloader);
             }
         } else {
-            if (elevationDataProvider.getSRTMFileDownloader() != null) {
-                elevationDataProvider.getSRTMFileDownloader().removeDownloadListener(srtmFileDownloadErrorDialog);
-            }
+            earthdataSrtmFileDownloader.removeDownloadListener(srtmFileDownloadErrorDialog);
             srtmFileDownloadErrorDialog = null;
         }
     }

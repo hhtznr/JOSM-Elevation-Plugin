@@ -33,7 +33,6 @@ import hhtznr.josm.plugins.elevation.gui.paintables.ElevationRaster;
 import hhtznr.josm.plugins.elevation.gui.paintables.HillshadeImageTile;
 import hhtznr.josm.plugins.elevation.gui.paintables.LowestAndHighestPoints;
 import hhtznr.josm.plugins.elevation.gui.paintables.PendingSrtmContourLines;
-import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 
 /**
  * Class {@code ElevationDataProvider} provides SRTM tiles and elevation data
@@ -603,17 +602,6 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
      */
     public void setAutoDownloadEnabled(boolean enabled) {
         tileCache.setAutoDownloadEnabled(enabled);
-    }
-
-    /**
-     * Returns the SRTM file downloader used for auto-download of missing SRTM
-     * tiles.
-     *
-     * @return The SRTM file downloader or {@code null} if auto-download is not
-     *         enabled.
-     */
-    public EarthdataSrtmFileDownloader getSRTMFileDownloader() {
-        return tileCache.getSRTMFileDownloader();
     }
 
     /**

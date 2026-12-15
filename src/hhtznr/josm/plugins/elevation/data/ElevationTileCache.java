@@ -17,7 +17,6 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 
 /**
  * In-memory cache for elevation tiles which can be limited in size. If the
@@ -48,7 +47,8 @@ public class ElevationTileCache {
     private final CopyOnWriteArrayList<ElevationTileCacheListener> listeners = new CopyOnWriteArrayList<>();
 
     private boolean autoDownloadEnabled = false;
-    private EarthdataSrtmFileDownloader srtmFileDownloader = null;
+
+    // TODO: Consider relocating / per-source download executor?
     protected static ExecutorService fileDownloadExecutor = Executors.newFixedThreadPool(2);
 
     private final Object elevationDataSourcesLock = new Object();
@@ -488,28 +488,13 @@ public class ElevationTileCache {
         if (autoDownloadEnabled == enabled) {
             return;
         }
+        autoDownloadEnabled = enabled;
 
-        if (enabled) {
-            if (srtmFileDownloader == null) {
-                // Create an SRTM file downloader instance
-                srtmFileDownloader = new EarthdataSrtmFileDownloader();
-                // TODO: If auto-downloading was (re-)enabled, try to download all SRTM tiles
-                // that are missing or previously failed to download.
-            }
-            autoDownloadEnabled = true;
+        if (autoDownloadEnabled) {
+            // TODO: If auto-downloading was (re-)enabled, try to download all SRTM tiles
+            // that are missing or previously failed to download.
             Logging.info("Elevation: Enabled auto-downloading of SRTM files");
         }
-    }
-
-    /**
-     * Returns the SRTM file downloader used for auto-download of missing SRTM
-     * tiles.
-     *
-     * @return The SRTM file downloader or {@code null} if auto-download is not
-     *         enabled.
-     */
-    public EarthdataSrtmFileDownloader getSRTMFileDownloader() {
-        return srtmFileDownloader;
     }
 
     /**

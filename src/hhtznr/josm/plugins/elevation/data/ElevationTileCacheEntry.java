@@ -19,8 +19,6 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
-import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
 import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;
 
 /**
@@ -422,16 +420,10 @@ public class ElevationTileCacheEntry {
                             }
                         }
                     }
-                    // If auto-downloading of SRTM files is enabled, try to download the missing
-                    // file
+                    // If auto-downloading files is enabled, try to download the missing file
                     else if (cache.isAutoDownloadEnabled() && dataSource.canAutoDownload()) {
-                        // TODO: Move downloader into ElevationDataSource
-                        EarthdataSrtmFileDownloader downloader = cache.getSRTMFileDownloader();
-                        if (downloader == null) {
-                            continue;
-                        }
                         status = ElevationTileCacheEntry.Status.DOWNLOAD_SCHEDULED;
-                        Future<Optional<Path>> downloadFuture = downloadElevationFile(dataSource, downloader);
+                        Future<Optional<Path>> downloadFuture = downloadElevationFile(dataSource);
                         fileFetchFuture.set(downloadFuture);
                         Optional<Path> optionalFile = downloadFuture.get();
                         fileFetchFuture.set(null);
@@ -541,11 +533,10 @@ public class ElevationTileCacheEntry {
         }
     }
 
-    private Future<Optional<Path>> downloadElevationFile(ElevationDataSource elevationDataSource,
-            ElevationFileDownloader elevationFileDownloader) throws InterruptedException, RejectedExecutionException {
+    private Future<Optional<Path>> downloadElevationFile(ElevationDataSource elevationDataSource) throws InterruptedException, RejectedExecutionException {
         Callable<Optional<Path>> downloadTask = () -> {
             status = ElevationTileCacheEntry.Status.DOWNLOADING;
-            return elevationFileDownloader.download(tileId, elevationDataSource);
+            return elevationDataSource.downloadElevationFile(tileId);
         };
         return ElevationTileCache.fileDownloadExecutor.submit(downloadTask);
     }

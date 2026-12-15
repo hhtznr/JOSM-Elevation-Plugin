@@ -550,26 +550,26 @@ public class ElevationPreferences {
      */
     public static final SrtmDataSource ELEVATION_DATA_SOURCE_EARTHDATA_SRTM1 = new SrtmDataSource(
             "NASA Earthdata SRTM1", SrtmTile.Type.SRTM1, DEFAULT_EARTHDATA_SRTM1_DIRECTORY, SRTM1_SERVER_BASE_URL,
-            EARTHDATA_SSO_HOST, true);
+            EARTHDATA_SSO_HOST, ElevationPlugin.earthdataSrtmFileDownloader);
 
     /**
      * Data source object for NASA Earthdata SRTM3.
      */
     public static final SrtmDataSource ELEVATION_DATA_SOURCE_EARTHDATA_SRTM3 = new SrtmDataSource(
             "NASA Earthdata SRTM3", SrtmTile.Type.SRTM3, DEFAULT_EARTHDATA_SRTM3_DIRECTORY, SRTM3_SERVER_BASE_URL,
-            EARTHDATA_SSO_HOST, true);
+            EARTHDATA_SSO_HOST, ElevationPlugin.earthdataSrtmFileDownloader);
 
     /*
      * Data source object for Sonny's LiDAR DTM1.
      */
     public static final SrtmDataSource ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM1 = new SrtmDataSource("Sonny's LiDAR DTM1",
-            SrtmTile.Type.SRTM1, DEFAULT_SONNY_LIDAR_DTM1_DIRECTORY, SONNY_LIDAR_DTM1_BASE_URL, null, false);
+            SrtmTile.Type.SRTM1, DEFAULT_SONNY_LIDAR_DTM1_DIRECTORY, SONNY_LIDAR_DTM1_BASE_URL, null, null);
 
     /*
      * Data source object for Sonny's LiDAR DTM3.
      */
     public static final SrtmDataSource ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM3 = new SrtmDataSource("Sonny's LiDAR DTM3",
-            SrtmTile.Type.SRTM3, DEFAULT_SONNY_LIDAR_DTM3_DIRECTORY, SONNY_LIDAR_DTM3_BASE_URL, null, false);
+            SrtmTile.Type.SRTM3, DEFAULT_SONNY_LIDAR_DTM3_DIRECTORY, SONNY_LIDAR_DTM3_BASE_URL, null, null);
 
     /**
      * List of elevation data sources for SRM1 data.

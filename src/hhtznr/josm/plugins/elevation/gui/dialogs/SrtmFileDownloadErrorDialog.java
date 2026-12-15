@@ -8,11 +8,11 @@ import javax.swing.JOptionPane;
 import org.openstreetmap.josm.gui.MainApplication;
 import org.openstreetmap.josm.tools.Utils;
 
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.ElevationFileDownloadListener;
 import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
-import hhtznr.josm.plugins.elevation.io.SrtmFileDownloadListener;
 
 /**
  * This class implements an option dialog that pops up if an errors occurs when
@@ -21,7 +21,7 @@ import hhtznr.josm.plugins.elevation.io.SrtmFileDownloadListener;
  *
  * @author Harald Hetzner
  */
-public class SrtmFileDownloadErrorDialog implements SrtmFileDownloadListener {
+public class SrtmFileDownloadErrorDialog implements ElevationFileDownloadListener {
 
     private final EarthdataSrtmFileDownloader srtmFileDownloader;
 
@@ -38,26 +38,29 @@ public class SrtmFileDownloadErrorDialog implements SrtmFileDownloadListener {
     }
 
     @Override
-    public void srtmFileDownloadStarted(String srtmTileID, SrtmTile.Type type, SrtmDataSource dataSource) {
+    public void elevationFileDownloadStarted(LatLonElevationGridTileId tileId, ElevationDataSource dataSource) {
     }
 
     @Override
-    public void srtmFileDownloadSucceeded(Path srtmFile, SrtmTile.Type type, SrtmDataSource dataSource) {
+    public void elevationFileDownloadSucceeded(LatLonElevationGridTileId tileId, Path srtmFile,
+            ElevationDataSource dataSource) {
     }
 
     @Override
-    public void srtmFileDownloadFailed(String srtmTileID, SrtmTile.Type type, SrtmDataSource dataSource,
+    public void elevationFileDownloadFailed(LatLonElevationGridTileId tileId, ElevationDataSource dataSource,
             Exception exception) {
         if (ignoreErrors) {
             return;
         }
+
+        String srtmTileId = tileId.toSrtmId();
 
         final String optionOK = "OK";
         final String optionIgnore = "Ignore errors";
         final String optionRememberMissing = "Remember tile as permanently missing";
         String[] options = null;
 
-        String title = "Error downloading SRTM tile " + srtmTileID;
+        String title = "Error downloading SRTM tile " + srtmTileId;
         String message = exception.getMessage();
         if (exception instanceof ElevationFileDownloader.HTTPException) {
             ElevationFileDownloader.HTTPException httpException = (ElevationFileDownloader.HTTPException) exception;
@@ -95,7 +98,7 @@ public class SrtmFileDownloadErrorDialog implements SrtmFileDownloadListener {
 
         case optionRememberMissing:
             // Add to the list of permanently missing tiles (saved to file)
-            dataSource.addPermanentlyMissingTile(srtmTileID);
+            dataSource.addPermanentlyMissingTile(srtmTileId);
             break;
 
         case optionOK:

@@ -18,7 +18,6 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
-import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
 /**
  * In-memory cache for elevation tiles which can be limited in size. If the
@@ -47,8 +46,6 @@ public class ElevationTileCache {
     private int cacheSizeLimit;
 
     private final CopyOnWriteArrayList<ElevationTileCacheListener> listeners = new CopyOnWriteArrayList<>();
-
-    private final SrtmFileReader srtmFileReader;
 
     private boolean autoDownloadEnabled = false;
     private EarthdataSrtmFileDownloader srtmFileDownloader = null;
@@ -89,7 +86,6 @@ public class ElevationTileCache {
         this.elevationDataSources = elevationDataSources;
 
         setCacheSizeLimit(cacheSizeLimit);
-        srtmFileReader = new SrtmFileReader();
     }
 
     /**
@@ -503,15 +499,6 @@ public class ElevationTileCache {
             autoDownloadEnabled = true;
             Logging.info("Elevation: Enabled auto-downloading of SRTM files");
         }
-    }
-
-    /**
-     * Returns the SRTM file reader used to read SRTM files from disk.
-     *
-     * @return The SRTM file reader.
-     */
-    public SrtmFileReader getSRTMFileReader() {
-        return srtmFileReader;
     }
 
     /**

@@ -19,10 +19,9 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
 import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;
-import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
 /**
  * This class implements a cache entry for the {@link ElevationTileCache}.
@@ -405,8 +404,7 @@ public class ElevationTileCacheEntry {
                         // Read the SRTM file as task in a separate thread
                         status = ElevationTileCacheEntry.Status.READING_SCHEDULED;
                         try {
-                            Future<LatLonElevationGridTile> readFuture = readElevationFile(elevationFile, dataSource,
-                                    cache.getSRTMFileReader());
+                            Future<LatLonElevationGridTile> readFuture = readElevationFile(dataSource);
                             fileFetchFuture.set(readFuture);
                             tile = readFuture.get();
                             fileFetchFuture.set(null);
@@ -426,16 +424,14 @@ public class ElevationTileCacheEntry {
                     }
                     // If auto-downloading of SRTM files is enabled, try to download the missing
                     // file
-                    // TODO: Replace SRTM-specific by generic solution
-                    else if (cache.isAutoDownloadEnabled() && dataSource.canAutoDownload()
-                            && dataSource instanceof SrtmDataSource) {
-                        SrtmDataSource srtmDataSource = (SrtmDataSource) dataSource;
+                    else if (cache.isAutoDownloadEnabled() && dataSource.canAutoDownload()) {
+                        // TODO: Move downloader into ElevationDataSource
                         EarthdataSrtmFileDownloader downloader = cache.getSRTMFileDownloader();
                         if (downloader == null) {
                             continue;
                         }
                         status = ElevationTileCacheEntry.Status.DOWNLOAD_SCHEDULED;
-                        Future<Optional<Path>> downloadFuture = downloadSrtmFile(srtmDataSource, downloader);
+                        Future<Optional<Path>> downloadFuture = downloadElevationFile(dataSource, downloader);
                         fileFetchFuture.set(downloadFuture);
                         Optional<Path> optionalFile = downloadFuture.get();
                         fileFetchFuture.set(null);
@@ -446,8 +442,7 @@ public class ElevationTileCacheEntry {
                         if (optionalFile.isPresent()) {
                             elevationFile = optionalFile.get();
                             try {
-                                Future<LatLonElevationGridTile> readFuture = readElevationFile(elevationFile,
-                                        dataSource, cache.getSRTMFileReader());
+                                Future<LatLonElevationGridTile> readFuture = readElevationFile(dataSource);
                                 fileFetchFuture.set(readFuture);
                                 tile = readFuture.get();
                                 fileFetchFuture.set(null);
@@ -504,22 +499,24 @@ public class ElevationTileCacheEntry {
         });
     }
 
-    private Future<LatLonElevationGridTile> readElevationFile(Path elevationFile, ElevationDataSource dataSource,
-            SrtmFileReader srtmFileReader) throws InterruptedException, AsyncOperationException {
+    private Future<LatLonElevationGridTile> readElevationFile(ElevationDataSource dataSource)
+            throws InterruptedException, AsyncOperationException {
         Callable<LatLonElevationGridTile> fileReadTask = () -> {
             if (Thread.currentThread().isInterrupted()) {
+                Path elevationFile = dataSource.getLocalElevationDataFile(tileId);
                 status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
                 throw new InterruptedException("Reading of elevation file '" + elevationFile.toAbsolutePath().toString()
                         + "' interrupted prior to execution");
             }
             status = ElevationTileCacheEntry.Status.READING;
             try {
-                return srtmFileReader.readElevationFile(elevationFile, dataSource);
+                return dataSource.readElevationTile(tileId);
             } catch (InterruptedException e) {
                 status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
                 Thread.currentThread().interrupt();
                 throw e;
             } catch (IOException | InvalidElevationDataException e) {
+                Path elevationFile = dataSource.getLocalElevationDataFile(tileId);
                 String message = "Exception reading elevation file '" + elevationFile.toAbsolutePath().toString() + "'";
                 Logging.error("Elevation: " + message + ": " + e.toString());
                 status = ElevationTileCacheEntry.Status.DATA_INVALID;
@@ -531,17 +528,24 @@ public class ElevationTileCacheEntry {
             return ElevationPlugin.getSerialFileReadExecutor().submit(fileReadTask);
         } catch (RejectedExecutionException e) {
             status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
-            String message = "Task for reading SRTM file " + elevationFile.toAbsolutePath().toString()
-                    + "' rejected by thread executor";
+            String message;
+            try {
+                Path elevationFile = dataSource.getLocalElevationDataFile(tileId);
+                message = "Task for reading elevation file " + elevationFile.toAbsolutePath().toString()
+                        + "' rejected by thread executor";
+            } catch (IOException ex) {
+                message = "Task for reading elevation file for tile ID " + tileId.toSrtmId()
+                        + "' rejected by thread executor";
+            }
             throw new AsyncOperationException(message, e);
         }
     }
 
-    private Future<Optional<Path>> downloadSrtmFile(SrtmDataSource elevationDataSource,
-            EarthdataSrtmFileDownloader srtmFileDownloader) throws InterruptedException, RejectedExecutionException {
+    private Future<Optional<Path>> downloadElevationFile(ElevationDataSource elevationDataSource,
+            ElevationFileDownloader elevationFileDownloader) throws InterruptedException, RejectedExecutionException {
         Callable<Optional<Path>> downloadTask = () -> {
             status = ElevationTileCacheEntry.Status.DOWNLOADING;
-            return srtmFileDownloader.download(tileId.toSrtmId(), elevationDataSource);
+            return elevationFileDownloader.download(tileId, elevationDataSource);
         };
         return ElevationTileCache.fileDownloadExecutor.submit(downloadTask);
     }

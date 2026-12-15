@@ -11,6 +11,9 @@ import java.util.stream.Stream;
 
 import org.openstreetmap.josm.tools.Logging;
 
+import hhtznr.josm.plugins.elevation.io.ElevationFileReader;
+import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;
+
 /**
  * Abstract super class of elevation data source classes which implement various
  * elevation data sources with different elevation data types.
@@ -22,8 +25,8 @@ public abstract class ElevationDataSource {
     private final String name;
     private final Path dataDirectory;
     private final LatLonElevationGridTile.SpatialResolution spatialResolution;
+    private final ElevationFileReader fileReader;
     private final boolean canAutoDownload;
-
     private final List<String> missingTilesIDs;
 
     /**
@@ -38,17 +41,20 @@ public abstract class ElevationDataSource {
      * Creates a new elevation data source.
      *
      * @param name              The name of the elevation data source.
+     * @param spatialResolution The spatial resolution of the elevation data.
      * @param dataDirectory     The local directory where elevation data files are
      *                          stored.
-     * @param spatialResolution The spatial resolution of the elevation data.
+     * @param fileReader        The elevation file reader used to read elevation
+     *                          files in the data directory.
      * @param canAutoDownload   If {@code true}, it is assumed that automatic
      *                          download of elevation files for source is possible.
      */
-    public ElevationDataSource(String name, Path dataDirectory,
-            LatLonElevationGridTile.SpatialResolution spatialResolution, boolean canAutoDownload) {
+    public ElevationDataSource(String name, LatLonElevationGridTile.SpatialResolution spatialResolution,
+            Path dataDirectory, ElevationFileReader fileReader, boolean canAutoDownload) {
         this.name = name;
         this.dataDirectory = dataDirectory.toAbsolutePath();
         this.spatialResolution = spatialResolution;
+        this.fileReader = fileReader;
         this.canAutoDownload = canAutoDownload;
         missingTilesIDs = loadMissingTiles();
     }
@@ -63,6 +69,15 @@ public abstract class ElevationDataSource {
     }
 
     /**
+     * Returns the spatial resolution of the elevation data.
+     *
+     * @return The spatial resolution.
+     */
+    public LatLonElevationGridTile.SpatialResolution getSpatialResolution() {
+        return spatialResolution;
+    }
+
+    /**
      * Returns the data directory of this elevation data source.
      *
      * @return The data directory of this elevation data source.
@@ -72,12 +87,20 @@ public abstract class ElevationDataSource {
     }
 
     /**
-     * Returns the spatial resolution of the elevation data.
+     * Reads an elevation tile from a local elevation data file of this data source.
      *
-     * @return The spatial resolution.
+     * @param tileId The generic ID of the elevation tile to read from this source.
+     * @return An elevation tile holding the elevation data retrieved from the data
+     *         file.
+     * @throws IOException                   if the file cannot be read at all.
+     * @throws InterruptedException          if the thread was interrupted while
+     *                                       reading the file.
+     * @throws InvalidElevationDataException if the data in the file has a wrong
+     *                                       length.
      */
-    public LatLonElevationGridTile.SpatialResolution getSpatialResolution() {
-        return spatialResolution;
+    public LatLonElevationGridTile readElevationTile(LatLonElevationGridTileId tileId)
+            throws InterruptedException, InvalidElevationDataException, IOException {
+        return fileReader.readElevationFile(tileId, this);
     }
 
     /**

@@ -14,6 +14,7 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 
 /**
  * Class for elevation data sources providing SRTM elevation data.
@@ -30,9 +31,9 @@ public class SrtmDataSource extends ElevationDataSource {
      * Creates a new elevation data source.
      *
      * @param name            The name of the elevation data source.
+     * @param srtmType        The type of SRTM data, SRTM1 or SRTM3.
      * @param dataDirectory   The local directory where elevation data files are
      *                        stored.
-     * @param srtmType        The type of SRTM data, SRTM1 or SRTM3.
      * @param downloadBaseURL A base URL, which can be extended by an SRTM file name
      *                        in order to download an SRTM file.
      * @param ssoHost         A single sign-on host where to authorize file
@@ -40,9 +41,9 @@ public class SrtmDataSource extends ElevationDataSource {
      * @param canAutoDownload If {@code true}, it is assumed that automatic download
      *                        of SRTM files from the given base URL is possible.
      */
-    public SrtmDataSource(String name, Path dataDirectory, SrtmTile.Type srtmType, URL downloadBaseURL, String ssoHost,
+    public SrtmDataSource(String name, SrtmTile.Type srtmType, Path dataDirectory, URL downloadBaseURL, String ssoHost,
             boolean canAutoDownload) {
-        super(name, dataDirectory, SrtmTile.getSpatialResolution(srtmType), canAutoDownload);
+        super(name, SrtmTile.getSpatialResolution(srtmType), dataDirectory, new SrtmFileReader(), canAutoDownload);
         this.srtmType = srtmType;
         this.downloadBaseURL = downloadBaseURL;
         this.ssoHost = ssoHost;

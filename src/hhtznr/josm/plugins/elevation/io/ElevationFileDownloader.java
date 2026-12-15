@@ -3,10 +3,15 @@ package hhtznr.josm.plugins.elevation.io;
 import java.net.PasswordAuthentication;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Base64;
+import java.util.Optional;
 
 import org.openstreetmap.josm.data.oauth.OAuth20Token;
 import org.openstreetmap.josm.tools.HttpClient;
+
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 
 /**
  * Abstract superclass of download managers used to retrieve elevation data
@@ -144,6 +149,20 @@ public abstract class ElevationFileDownloader {
         basicAuthHeader = null;
         authRedirectLocation = null;
     }
+
+    /**
+     * Tries to download an elevation data file for the specified tile ID from the
+     * specified source.
+     *
+     * @param tileId              The generic ID of the elevation tile ID for which
+     *                            to download the elevation data file.
+     * @param elevationDataSource The elevation data source from which to download.
+     * @return An optional either holding the downloaded path of the downloaded file
+     *         if download succeeded or being empty if it failed.
+     * @throws InterruptedException if the thread was interrupted while downloading.
+     */
+    public abstract Optional<Path> download(LatLonElevationGridTileId tileId, ElevationDataSource elevationDataSource)
+            throws InterruptedException;
 
     /**
      * Exception class for treating HTTP errors as exceptions.

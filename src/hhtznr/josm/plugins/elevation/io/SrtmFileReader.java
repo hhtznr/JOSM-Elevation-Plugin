@@ -11,6 +11,7 @@ import org.openstreetmap.josm.io.Compression;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 
@@ -66,7 +67,8 @@ public class SrtmFileReader extends ElevationFileReader {
      * Voids in Versions 1.0 and 2.1 are flagged with the value -32,768. There are
      * no voids in Version 3.0.</i>
      *
-     * @param srtmFile   The path of the SRTM file to read.
+     * @param tileId     The generic ID of the SRTM file to read from the data
+     *                   source.
      * @param dataSource The original source of the SRTM tile. Must be an instance
      *                   of {@link SrtmDataSource}.
      * @return The SRTM tile read from the file.
@@ -77,8 +79,9 @@ public class SrtmFileReader extends ElevationFileReader {
      *                                       length.
      */
     @Override
-    public SrtmTile readElevationFile(Path srtmFile, ElevationDataSource dataSource)
+    public SrtmTile readElevationFile(LatLonElevationGridTileId tileId, ElevationDataSource dataSource)
             throws IOException, InterruptedException, InvalidElevationDataException {
+        Path srtmFile = dataSource.getLocalElevationDataFile(tileId);
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("Reading SRTM file '" + srtmFile.toAbsolutePath().toString()
                     + "' was interrupted before it started.");

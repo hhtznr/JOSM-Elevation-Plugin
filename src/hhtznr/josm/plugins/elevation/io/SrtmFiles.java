@@ -3,6 +3,7 @@ package hhtznr.josm.plugins.elevation.io;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 
 /**
@@ -69,18 +70,19 @@ public class SrtmFiles {
     }
 
     /**
-     * Get the name of an SRTM file based on the SRTM tile ID and the data type
+     * Get the name of an SRTM file based on the generic tile ID and the data type
      * (SRTM1, SRTM3).
      *
-     * @param srtmTileID The SRTM tile ID.
+     * @param srtmTileID The generic ID of the SRTM tile.
      * @param srtmType   The SRTM data type.
      * @return The corresponding name of the uncompressed file.
      */
-    public static String getEarthdataSRTMFileName(String srtmTileID, SrtmTile.Type srtmType) {
+    public static String getEarthdataSrtmFileName(LatLonElevationGridTileId tileId, SrtmTile.Type srtmType) {
+        String srtmTileId = tileId.toSrtmId();
         if (srtmType == SrtmTile.Type.SRTM1) {
-            return srtmTileID + ".SRTMGL1.hgt";
+            return srtmTileId + ".SRTMGL1.hgt";
         }
-        return srtmTileID + ".SRTMGL3.hgt";
+        return srtmTileId + ".SRTMGL3.hgt";
     }
 
     private SrtmFiles() {

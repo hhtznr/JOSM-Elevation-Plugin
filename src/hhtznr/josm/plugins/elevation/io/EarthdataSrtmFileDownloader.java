@@ -226,7 +226,7 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
         SrtmTile.Type srtmType = srtmDataSource.getSrtmTileType();
         // Earthdata URLs look like this:
         // https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N00E013.SRTMGL1.hgt/N00E013.SRTMGL1.hgt.zip
-        String srtmFileBaseName = SrtmFiles.getEarthdataSRTMFileName(srtmTileId, srtmType);
+        String srtmFileBaseName = SrtmFiles.getEarthdataSrtmFileName(tileId, srtmType);
         String srtmFileName = srtmFileBaseName + ".zip";
         String urlComponent = String.join("/", srtmFileBaseName, srtmFileName);
 

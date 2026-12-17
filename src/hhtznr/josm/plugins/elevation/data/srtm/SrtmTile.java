@@ -13,7 +13,7 @@ import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
 
 /**
- * Class {@code SRTMTile} provides an in-memory representation of elevation data
+ * Class {@link SrtmTile} provides an in-memory representation of elevation data
  * from SRTM files and methods to work with the data.
  *
  * <b>SRTM tiles</b>

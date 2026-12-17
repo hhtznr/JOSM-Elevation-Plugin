@@ -109,7 +109,7 @@ public class CopernicusDtedFiles {
         int lat = tileId.getLatitude();
         int lon = tileId.getLongitude();
         String extension = productType == DtedProductType.COPERNICUS_GLO_90_DTED_PRODUCT ? "dt1" : "dt2";
-        return String.format("Copernicus_DSM_10_%c%02d_00_%c%03d_00_DEM.%c", lat >= 0 ? 'N' : 'S', Math.abs(lat),
+        return String.format("Copernicus_DSM_10_%c%02d_00_%c%03d_00_DEM.%s", lat >= 0 ? 'N' : 'S', Math.abs(lat),
                 lon >= 0 ? 'E' : 'W', Math.abs(lon), extension);
     }
 
@@ -128,7 +128,7 @@ public class CopernicusDtedFiles {
         int lat = tileId.getLatitude();
         int lon = tileId.getLongitude();
         String datasetId = getDatasetId(productType);
-        return String.format("%c_%c%02d%c%03d.zip", datasetId, lat >= 0 ? 'N' : 'S', Math.abs(lat),
+        return String.format("%s_%c%02d%c%03d.zip", datasetId, lat >= 0 ? 'N' : 'S', Math.abs(lat),
                 lon >= 0 ? 'E' : 'W', Math.abs(lon));
     }
 

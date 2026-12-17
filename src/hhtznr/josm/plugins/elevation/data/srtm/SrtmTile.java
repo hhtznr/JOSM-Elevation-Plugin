@@ -9,6 +9,7 @@ import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
+import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
 
 /**
@@ -262,7 +263,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * Returns the elevation at the provided raster indices in latitude and
      * longitude coordinate direction. The indices are translated into the
      * corresponding index of the elevation value array provided by
-     * {@link hhtznr.josm.plugins.elevation.io.SrtmFileReader#readElevationFile(Path, ElevationDataSource)}
+     * {@link SrtmFileReader#readElevationFile(Path, ElevationDataSource)}
      *
      * @param latIndex The index in latitude direction. Range {@code 0} to
      *                 {@link #getTileHeight}{@code - 1}.
@@ -295,7 +296,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * the elevation value was obtained.
      *
      * see
-     * {@link hhtznr.josm.plugins.elevation.io.SrtmFileReader#readElevationFile(Path, ElevationDataSource)}
+     * {@link SrtmFileReader#readElevationFile(Path, ElevationDataSource)}
      *
      * <b>Data order of an uncompressed SRTM file</b>
      *

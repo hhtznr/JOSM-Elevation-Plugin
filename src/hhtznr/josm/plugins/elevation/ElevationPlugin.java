@@ -47,7 +47,6 @@ import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.gui.layers.SrtmElevationLayer;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
-import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 
 /**
@@ -324,7 +323,8 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         // SRTM file type to read and download
         SrtmTile.Type srtmType = ElevationPreferences.getSrtmType();
         // Elevation interpolation method
-        LatLonElevationGridTile.Interpolation elevationInterpolation = ElevationPreferences.getSrtmElevationInterpolation();
+        LatLonElevationGridTile.Interpolation elevationInterpolation = ElevationPreferences
+                .getSrtmElevationInterpolation();
         // Maximum size of the SRTM tile cache
         int cacheSizeLimit = ElevationPreferences.getSrtmCacheSizeLimit();
         // Auto-download of SRTM files from NASA Earthdata
@@ -352,17 +352,15 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         elevationDataProvider.setCacheSizeLimit(cacheSizeLimit);
         elevationDataProvider.setEarthdataAutoDownloadEnabled(earthdataAutoDownloadEnabled);
         if (earthdataAutoDownloadEnabled) {
-            ElevationFileDownloader.AuthType earthdataAuthType = ElevationPreferences.getEarthdataServerAuthType();
-            if (earthdataAuthType == ElevationFileDownloader.AuthType.BASIC) {
-                earthdataSrtmFileDownloader.setPasswordAuthentication(
-                        ElevationPreferences.lookupEarthdataCredentials(), ElevationPreferences.EARTHDATA_SSO_HOST);
-            } else if (earthdataAuthType == ElevationFileDownloader.AuthType.BEARER_TOKEN) {
-                earthdataSrtmFileDownloader
-                        .setOAuthToken(ElevationPreferences.lookupEarthdataOAuthToken());
+            EarthdataSrtmFileDownloader.AuthType earthdataAuthType = ElevationPreferences.getEarthdataServerAuthType();
+            if (earthdataAuthType == EarthdataSrtmFileDownloader.AuthType.BASIC) {
+                earthdataSrtmFileDownloader.setPasswordAuthentication(ElevationPreferences.lookupEarthdataCredentials(),
+                        ElevationPreferences.EARTHDATA_SSO_HOST);
+            } else if (earthdataAuthType == EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN) {
+                earthdataSrtmFileDownloader.setOAuthToken(ElevationPreferences.lookupEarthdataOAuthToken());
             }
             if (srtmFileDownloadErrorDialog == null) {
-                srtmFileDownloadErrorDialog = new SrtmFileDownloadErrorDialog(
-                        earthdataSrtmFileDownloader);
+                srtmFileDownloadErrorDialog = new SrtmFileDownloadErrorDialog(earthdataSrtmFileDownloader);
             }
         } else {
             earthdataSrtmFileDownloader.removeDownloadListener(srtmFileDownloadErrorDialog);
@@ -399,7 +397,8 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
                     elevationLayer.setRenderingLimit(ElevationPreferences.getSrtmElevationLayerRenderingLimit());
                     elevationLayer.setContourLineIsostep(ElevationPreferences.getSrtmContourLineIsostep());
                     elevationLayer.setContourLineStrokeWidth(ElevationPreferences.getSrtmContourLineStrokeWidth());
-                    elevationLayer.setContourLineColoringScheme(ElevationPreferences.getSrtmContourLineColoringScheme());
+                    elevationLayer
+                            .setContourLineColoringScheme(ElevationPreferences.getSrtmContourLineColoringScheme());
                     elevationLayer.setContourLineConstantColor(ElevationPreferences.getSrtmContourLineColor());
                     elevationLayer.setHillshadeIllumination(ElevationPreferences.getSrtmHillshadeAltitude(),
                             ElevationPreferences.getSrtmHillshadeAzimuth());

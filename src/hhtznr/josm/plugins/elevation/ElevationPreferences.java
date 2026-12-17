@@ -29,7 +29,7 @@ import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
-import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
+import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 import jakarta.json.Json;
 import jakarta.json.JsonObjectBuilder;
@@ -422,10 +422,10 @@ public class ElevationPreferences {
     public static final String EARTHDATA_SERVER_AUTH_TYPE = "elevation.srtm.server.auth.type";
 
     /**
-     * Default property value of the type of authentication at the SRTM elevation
-     * data download server.
+     * Default property value of the type of authentication at the NASA Earhtdata
+     * download server.
      */
-    public static final ElevationFileDownloader.AuthType DEFAULT_EARTHDATA_SERVER_AUTH_TYPE = ElevationFileDownloader.AuthType.BEARER_TOKEN;
+    public static final EarthdataSrtmFileDownloader.AuthType DEFAULT_EARTHDATA_SERVER_AUTH_TYPE = EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN;
 
     /**
      * Host name of the NASA Earthdata single sign-on server.
@@ -1114,23 +1114,25 @@ public class ElevationPreferences {
     }
 
     /**
-     * Returns the type of authentication at the SRTM data download server.
+     * Returns the type of authentication at the NASA Earthdata download server.
      *
-     * @return The type of authentication at the SRTM data download server.
+     * @return The type of authentication at the NASA Earthdata data download
+     *         server.
      */
-    public static ElevationFileDownloader.AuthType getEarthdataServerAuthType() {
-        return ElevationFileDownloader.AuthType.fromString(
+    public static EarthdataSrtmFileDownloader.AuthType getEarthdataServerAuthType() {
+        return EarthdataSrtmFileDownloader.AuthType.fromString(
                 Config.getPref().get(EARTHDATA_SERVER_AUTH_TYPE, DEFAULT_EARTHDATA_SERVER_AUTH_TYPE.toString()));
     }
 
     /**
-     * Sets the type of authentication at the SRTM data download server to the
+     * Sets the type of authentication at the NASA Earthdata download server to the
      * specified type in the settings.
      *
-     * @param authType The type of authentication at the SRTM data download server.
+     * @param authType The type of authentication at the NASA Earthdata data
+     *                 download server.
      * @return {@code true} if the value has changed.
      */
-    public static boolean setSrtmServerAuthType(ElevationFileDownloader.AuthType authType) {
+    public static boolean setSrtmServerAuthType(EarthdataSrtmFileDownloader.AuthType authType) {
         return Config.getPref().put(EARTHDATA_SERVER_AUTH_TYPE, authType.toString());
     }
 

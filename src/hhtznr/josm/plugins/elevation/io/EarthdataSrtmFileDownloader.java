@@ -4,11 +4,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
+import java.net.PasswordAuthentication;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Base64;
 import java.util.LinkedList;
 import java.util.Optional;
 
@@ -33,12 +36,141 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
 
     private final LinkedList<ElevationFileDownloadListener> downloadListeners = new LinkedList<>();
 
+    private String authRedirectLocation = null;
+
+    private String basicAuthHeader = null;
+    private OAuth20Token oAuthToken = null;
+
+    /**
+     * Type of authentication at the elevation data download server.
+     */
+    public static enum AuthType {
+        /**
+         * Basic authentication.
+         */
+        BASIC("Basic authentication"),
+
+        /**
+         * Authorization bearer token.
+         */
+        BEARER_TOKEN("Authorization bearer token");
+
+        private final String typeName;
+
+        AuthType(String typeName) {
+            this.typeName = typeName;
+        }
+
+        /**
+         * Returns the name associated with this interpolation type.
+         *
+         * @return The name of the type.
+         */
+        @Override
+        public String toString() {
+            return typeName;
+        }
+
+        /**
+         * Returns the authentication type associated with a given name.
+         *
+         * @param name The name associated with the authentication type.
+         * @return The authentication type associated with the name or {@code BASIC} if
+         *         the name does not match a defined type.
+         */
+        public static AuthType fromString(String name) {
+            for (AuthType type : AuthType.values()) {
+                if (type.toString().equals(name)) {
+                    return type;
+                }
+            }
+            return BASIC;
+        }
+    }
+
     /**
      * Creates a new Earthdata SRTM file downloader.
      *
      */
     public EarthdataSrtmFileDownloader() {
         super();
+    }
+
+    /**
+     * Returns the basic authentication header, if the method {@link AuthType#BASIC}
+     * is used.<br>
+     * See {@link #setPasswordAuthentication(PasswordAuthentication, String)}.
+     *
+     * @return The basic authentication header or {@code null} if basic
+     *         authentication is not used.
+     */
+    protected String getBasicAuthHeader() {
+        return basicAuthHeader;
+    }
+
+    /**
+     * Returns the OAuth token to be used for authentication, if the method the
+     * method {@link AuthType#BEARER_TOKEN} is used.<br>
+     * See {@link #setOAuthToken(OAuth20Token)}.
+     *
+     * @return The OAuth token or {@code null} if bearer token authentication is not
+     *         used.
+     */
+    protected OAuth20Token getOAuthToken() {
+        return oAuthToken;
+    }
+
+    /**
+     * Returns the expected redirect location where authentication will take place.
+     *
+     * @return The redirect location URL as {@code String} or {@code null} if no
+     *         redirect location is used.
+     */
+    protected String getAuthRedirectLocation() {
+        return authRedirectLocation;
+    }
+
+    /**
+     * Sets new Earthdata credentials for authorization at the download server. At
+     * the same time disables authentication based on an authorization bearer token
+     * if it was enabled.
+     *
+     * @param passwordAuth         The new Earthdata credentials.
+     * @param authRedirectLocation The location where we will be redirected for
+     *                             authentication.
+     */
+    public void setPasswordAuthentication(PasswordAuthentication passwordAuth, String authRedirectLocation) {
+        String userName = passwordAuth.getUserName();
+        String password = "";
+        if (passwordAuth.getPassword() != null) {
+            password = String.valueOf(passwordAuth.getPassword());
+        }
+        if (userName != null) {
+            basicAuthHeader = "Basic "
+                    + Base64.getEncoder().encodeToString((userName + ":" + password).getBytes(StandardCharsets.UTF_8));
+        } else {
+            basicAuthHeader = null;
+        }
+        this.authRedirectLocation = authRedirectLocation;
+        oAuthToken = null;
+    }
+
+    /**
+     * Sets the JOSM {@code OAuth20Token} holding the Earthdata authorization bearer
+     * token to a new token. At the same time disables password authentication if it
+     * was enabled.
+     *
+     * @param oAuthToken JOSM {@code OAuth20Token} holding the Earthdata
+     *                   authorization bearer token to use for authentication. The
+     *                   bearer token can be obtained in the {@code Generate Token}
+     *                   tab at
+     *                   <a href="https://urs.earthdata.nasa.gov/home">Earthdata
+     *                   Login</a>.
+     */
+    public void setOAuthToken(OAuth20Token oAuthToken) {
+        this.oAuthToken = oAuthToken;
+        basicAuthHeader = null;
+        authRedirectLocation = null;
     }
 
     /**

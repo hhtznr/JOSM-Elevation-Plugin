@@ -126,7 +126,6 @@ public class SrtmDataSource extends ElevationDataSource {
 
     @Override
     public LatLonElevationGridTile createInvalidTile(LatLonElevationGridTileId tileId) {
-        String srtmTileId = tileId.toSrtmId();
-        return SrtmTile.createInvalidTile(srtmTileId, srtmType);
+        return SrtmTile.createInvalidTile(tileId, srtmType);
     }
 }

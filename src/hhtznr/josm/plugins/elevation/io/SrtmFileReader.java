@@ -93,11 +93,10 @@ public class SrtmFileReader extends ElevationFileReader {
         }
         SrtmDataSource srtmDataSource = (SrtmDataSource) dataSource;
 
-        String srtmTileID = SrtmFiles.getSRTMTileIDFromFileName(srtmFile.getFileName().toString());
         SrtmTile.Type type = srtmDataSource.getSrtmTileType();
 
         Logging.info("Elevation: Reading SRTM file '" + srtmFile.toAbsolutePath().toString() + "' for tile ID "
-                + srtmTileID);
+                + tileId.toSrtmId());
 
         // Expected number of elevation data points in one dimension
         int srtmTileLength;
@@ -162,7 +161,7 @@ public class SrtmFileReader extends ElevationFileReader {
                             .getShort((latIndex * srtmTileLength + lonIndex) * Short.BYTES);
                 }
             }
-            return new SrtmTile(srtmTileID, type, elevationData, srtmDataSource);
+            return new SrtmTile(tileId, type, elevationData, srtmDataSource);
         } finally {
             if (inputStream != null) {
                 inputStream.close();

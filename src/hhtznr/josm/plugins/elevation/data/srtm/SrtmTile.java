@@ -163,14 +163,14 @@ public class SrtmTile extends LatLonElevationGridTile {
     /**
      * Creates a new SRTM tile.
      *
-     * @param id            The ID of the SRTM tile.
+     * @param tileId        The generic ID of the SRTM tile.
      * @param type          The type of the SRTM tile.
      * @param elevationData The elevation data points or {@code null} if no data is
      *                      available.
      * @param dataSource    The original source of this SRTM tile.
      */
-    public SrtmTile(String id, Type type, short[] elevationData, SrtmDataSource dataSource) {
-        super(parseLatLonFromTileId(id), dataSource, getTileLength(type), getTileLength(type));
+    public SrtmTile(LatLonElevationGridTileId tileId, Type type, short[] elevationData, SrtmDataSource dataSource) {
+        super(tileId, dataSource, getTileLength(type), getTileLength(type));
         this.type = type;
         this.elevationData = elevationData;
 
@@ -196,12 +196,12 @@ public class SrtmTile extends LatLonElevationGridTile {
     /**
      * Creates an invalid SRTM tile without data.
      *
-     * @param id   The ID of the SRTM tile.
-     * @param type The type of the SRTM tile.
+     * @param tileId The generic ID of the SRTM tile.
+     * @param type   The type of the SRTM tile.
      * @return An SRTM tile with the provided parameters, but without data.
      */
-    public static SrtmTile createInvalidTile(String id, Type type) {
-        return new SrtmTile(id, type, null, null);
+    public static SrtmTile createInvalidTile(LatLonElevationGridTileId tileId, Type type) {
+        return new SrtmTile(tileId, type, null, null);
     }
 
     /**
@@ -295,8 +295,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * corresponds to the interpolation coordinate or the raster coordinate where
      * the elevation value was obtained.
      *
-     * see
-     * {@link SrtmFileReader#readElevationFile(Path, ElevationDataSource)}
+     * see {@link SrtmFileReader#readElevationFile(Path, ElevationDataSource)}
      *
      * <b>Data order of an uncompressed SRTM file</b>
      *
@@ -541,14 +540,14 @@ public class SrtmTile extends LatLonElevationGridTile {
     /**
      * Parses the latitude and longitude values from an SRTM tile ID.
      *
-     * @param tileID The SRTM tile ID to parse.
+     * @param srtmTileId The SRTM tile ID to parse.
      * @return The latitude-longitude elevation grid tile ID that corresponds to the
      *         SRTM tile ID.
      */
-    public static LatLonElevationGridTileId parseLatLonFromTileId(String tileID) {
-        Matcher matcher = SRTM_TILE_ID_PATTERN.matcher(tileID);
+    public static LatLonElevationGridTileId parseLatLonFromTileId(String srtmTileId) {
+        Matcher matcher = SRTM_TILE_ID_PATTERN.matcher(srtmTileId);
         if (!matcher.matches()) {
-            throw new IllegalArgumentException("SRTM tile ID '" + tileID + "' is malformed");
+            throw new IllegalArgumentException("SRTM tile ID '" + srtmTileId + "' is malformed");
         }
         String latPrefix = matcher.group(2);
         int lat = Integer.parseInt(matcher.group(3));
@@ -561,7 +560,7 @@ public class SrtmTile extends LatLonElevationGridTile {
             lon = -lon;
         }
         if (lat >= 90 || lat < -90 || lon >= 180 || lon < -180) {
-            throw new IllegalArgumentException("Latitude or longitude of SRTM tile ID '" + tileID
+            throw new IllegalArgumentException("Latitude or longitude of SRTM tile ID '" + srtmTileId
                     + "' are outside bounds -90 <= lat < 90, -180 <= lon < 180.");
         }
         return new LatLonElevationGridTileId(lat, lon);

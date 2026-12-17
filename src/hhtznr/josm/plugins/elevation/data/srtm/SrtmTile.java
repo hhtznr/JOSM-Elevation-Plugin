@@ -276,7 +276,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * Returns the elevation at the provided raster indices in latitude and
      * longitude coordinate direction. The indices are translated into the
      * corresponding index of the elevation value array provided by
-     * {@link SrtmFileReader#readElevationFile(Path, ElevationDataSource)}
+     * {@link SrtmFileReader#readElevationFile(LatLonElevationGridTileId, ElevationDataSource)}
      *
      * @param latIndex The index in latitude direction. Range {@code 0} to
      *                 {@link #getTileHeight}{@code - 1}.
@@ -308,7 +308,8 @@ public class SrtmTile extends LatLonElevationGridTile {
      * corresponds to the interpolation coordinate or the raster coordinate where
      * the elevation value was obtained.
      *
-     * see {@link SrtmFileReader#readElevationFile(Path, ElevationDataSource)}
+     * see
+     * {@link SrtmFileReader#readElevationFile(LatLonElevationGridTileId, ElevationDataSource)}
      *
      * <b>Data order of an uncompressed SRTM file</b>
      *

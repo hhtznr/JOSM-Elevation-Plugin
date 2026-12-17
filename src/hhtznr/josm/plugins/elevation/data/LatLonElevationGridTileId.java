@@ -6,7 +6,7 @@ import org.openstreetmap.josm.data.coor.ILatLon;
 
 /**
  * This class is used to identify tiles from latitude-longitude elevation grids
- * like SRTM.
+ * like SRTM and Copernicus DTED.
  *
  * @author Harald Hetzner
  */
@@ -76,13 +76,23 @@ public class LatLonElevationGridTileId {
     }
 
     /**
-     * Returns an SRTM tile ID (e.g. {@code N34E023}) that corresponds to
-     * latitude-longitude elevation grid tile ID.
+     * Returns an SRTM tile ID (e.g. {@code N34E023}) that corresponds to this
+     * generic latitude-longitude elevation grid tile ID.
      *
-     * @return The SRTM tile id.
+     * @return The SRTM tile ID.
      */
     public String toSrtmId() {
         return String.format("%c%02d%c%03d", lat >= 0 ? 'N' : 'S', Math.abs(lat), lon >= 0 ? 'E' : 'W', Math.abs(lon));
+    }
+
+    /**
+     * Returns a Copernicus tile ID (e.g. {@code N34_E023}) that corresponds to this
+     * generic latitude-longitude elevation grid tile ID.
+     *
+     * @return The Copernicus tile ID.
+     */
+    public String toCopernicusId() {
+        return String.format("%c%02d_%c%03d", lat >= 0 ? 'N' : 'S', Math.abs(lat), lon >= 0 ? 'E' : 'W', Math.abs(lon));
     }
 
     @Override

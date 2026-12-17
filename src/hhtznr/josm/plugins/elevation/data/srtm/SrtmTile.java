@@ -164,14 +164,14 @@ public class SrtmTile extends LatLonElevationGridTile {
      * Creates a new SRTM tile.
      *
      * @param tileId        The generic ID of the SRTM tile.
-     * @param type          The type of the SRTM tile.
      * @param elevationData The elevation data points or {@code null} if no data is
      *                      available.
      * @param dataSource    The original source of this SRTM tile.
      */
-    public SrtmTile(LatLonElevationGridTileId tileId, Type type, short[] elevationData, SrtmDataSource dataSource) {
-        super(tileId, dataSource, getTileLength(type), getTileLength(type));
-        this.type = type;
+    public SrtmTile(LatLonElevationGridTileId tileId, short[] elevationData, SrtmDataSource dataSource) {
+        super(tileId, dataSource, getTileLength(dataSource.getSrtmTileType()),
+                getTileLength(dataSource.getSrtmTileType()));
+        this.type = dataSource.getSrtmTileType();
         this.elevationData = elevationData;
 
         if (elevationData == null) {
@@ -181,6 +181,19 @@ public class SrtmTile extends LatLonElevationGridTile {
         } else {
             valid = elevationData.length == SRTM3_TILE_LENGTH * SRTM3_TILE_LENGTH;
         }
+    }
+
+    /**
+     * Creates an invalid SRTM tile.
+     *
+     * @param tileId The generic ID of the SRTM tile.
+     * @param type   The SRTM type.
+     */
+    private SrtmTile(LatLonElevationGridTileId tileId, Type type) {
+        super(tileId, null, 0, 0);
+        this.type = type;
+        this.elevationData = null;
+        this.valid = false;
     }
 
     private static int getTileLength(Type type) {
@@ -201,7 +214,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @return An SRTM tile with the provided parameters, but without data.
      */
     public static SrtmTile createInvalidTile(LatLonElevationGridTileId tileId, Type type) {
-        return new SrtmTile(tileId, type, null, null);
+        return new SrtmTile(tileId, type);
     }
 
     /**

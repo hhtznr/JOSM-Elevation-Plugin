@@ -161,7 +161,7 @@ public class SrtmFileReader extends ElevationFileReader {
                             .getShort((latIndex * srtmTileLength + lonIndex) * Short.BYTES);
                 }
             }
-            return new SrtmTile(tileId, type, elevationData, srtmDataSource);
+            return new SrtmTile(tileId, elevationData, srtmDataSource);
         } finally {
             if (inputStream != null) {
                 inputStream.close();

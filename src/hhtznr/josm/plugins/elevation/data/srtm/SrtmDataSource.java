@@ -29,7 +29,7 @@ public class SrtmDataSource extends ElevationDataSource {
     private final String ssoHost;
 
     /**
-     * Creates a new elevation data source.
+     * Creates a new SRTM elevation data source.
      *
      * @param name            The name of the elevation data source.
      * @param srtmType        The type of SRTM data, SRTM1 or SRTM3.
@@ -39,13 +39,13 @@ public class SrtmDataSource extends ElevationDataSource {
      *                        in order to download an SRTM file.
      * @param ssoHost         A single sign-on host where to authorize file
      *                        downloads.
-     * @param fileDownloader    An SRTM file downloader used to download
-     *                          locally missing SRTM files of this source or
-     *                          {@code null} if this source cannot automatically
-     *                          download files.
+     * @param fileDownloader  An SRTM file downloader used to download locally
+     *                        missing SRTM files of this source or {@code null} if
+     *                        this source cannot automatically download files.
      */
     public SrtmDataSource(String name, SrtmTile.Type srtmType, Path dataDirectory, URL downloadBaseURL, String ssoHost,
             EarthdataSrtmFileDownloader fileDownloader) {
+        // TODO: Create distinct classes for generic SRTM and Earthdata specifics
         super(name, SrtmTile.getSpatialResolution(srtmType), dataDirectory, new SrtmFileReader(), fileDownloader);
         this.srtmType = srtmType;
         this.downloadBaseURL = downloadBaseURL;

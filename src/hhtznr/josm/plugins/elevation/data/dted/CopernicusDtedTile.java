@@ -1,0 +1,334 @@
+package hhtznr.josm.plugins.elevation.data.dted;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.openstreetmap.josm.data.coor.ILatLon;
+
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
+import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.io.CopernicusDtedFileReader;
+import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
+import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
+
+/**
+ * This class provides an in-memory representation of elevation data from
+ * Copernicus DTED files and methods to work with the data.
+ *
+ * @author Harald Hetzner
+ */
+public class CopernicusDtedTile extends LatLonElevationGridTile {
+
+    /**
+     * Regular expression pattern for matching the components of an Copernicus DTED
+     * tile ID denoting the latitude and longitude of its south west corner. The
+     * designation schema is used when searching for data files in the Copernicus
+     * catalog.
+     */
+    public static final Pattern COPERNICUS_DTED_TILE_ID_PATTERN = Pattern.compile("^(([NS])(\\d{2})_([EW])(\\d{3}))$");
+
+    /**
+     * Copernicus DTED no-data value.<br>
+     * See
+     * https://ec.europa.eu/eurostat/documents/7116161/21574904/geo1988-copernicusdem-spe-002_producthandbook_i5.0.pdf/3e3ef7f3-4032-01b5-fd3a-546b0b966d78?t=1747752838735#page=13
+     */
+    public static final short COPERNICUS_DTED_DATA_VOID = -32767;
+
+    /**
+     * The geographic vertical and horizontal dimensions of a Copernicus DTED tile:
+     * 1°.
+     */
+    public static final double COPERNICUS_DTED_TILE_ARC_DEGREES = 1.0;
+
+    private final CopernicusDtedFiles.DtedProductType productType;
+    private short[] elevationData = null;
+    private volatile boolean valid = false;
+    private final Object lifeCycleLock = new Object();
+
+    /**
+     * Creates a new Copernicus DTED tile.
+     *
+     * @param tileId        The generic ID of the Copernicus DTED tile.
+     * @param elevationData The elevation data points or {@code null} if no data is
+     *                      available.
+     * @param tileWidth     The number of elevation data points in longitude
+     *                      direction.
+     * @param tileHeight    The number of elevation data points in latitude
+     *                      direction.
+     * @param dataSource    The original source of this Copernicus DTED tile.
+     */
+    public CopernicusDtedTile(LatLonElevationGridTileId tileId, short[] elevationData, int tileWidth, int tileHeight,
+            CopernicusDtedDataSource dataSource) {
+        super(tileId, dataSource, tileWidth, tileHeight);
+
+        this.productType = dataSource.getDtedProductType();
+        this.elevationData = elevationData;
+
+        if (elevationData == null) {
+            valid = false;
+        }
+    }
+
+    /**
+     * Creates an invalid Copernicus DTED tile.
+     *
+     * @param tileId      The generic ID of the Copernicus DTED tile.
+     * @param productType The Copernicus DTED product type.
+     */
+    private CopernicusDtedTile(LatLonElevationGridTileId tileId, CopernicusDtedFiles.DtedProductType productType) {
+        super(tileId, null, 0, 0);
+
+        this.productType = productType;
+        this.elevationData = null;
+        this.valid = false;
+    }
+
+    /**
+     * Creates an invalid Copernicus DTED tile without data.
+     *
+     * @param tileId      The generic ID of the Copernicus DTED tile.
+     * @param productType The Copernicus DTED product type.
+     * @return A Copernicus DTED tile with the provided parameters, but without
+     *         data.
+     */
+    public static CopernicusDtedTile createInvalidTile(LatLonElevationGridTileId tileId,
+            CopernicusDtedFiles.DtedProductType productType) {
+        return new CopernicusDtedTile(tileId, productType);
+    }
+
+    /**
+     * Returns the spatial resolution of the specified Copernicus DTED product.
+     *
+     * @param productType The Copernicus DTED product type.
+     * @return The spatial resolution.
+     */
+    public static SpatialResolution getSpatialResolution(CopernicusDtedFiles.DtedProductType productType) {
+        if (productType == CopernicusDtedFiles.DtedProductType.COPERNICUS_GLO_30_DTED_PRODUCT) {
+            return SpatialResolution.ARC_SECOND_1;
+        }
+        return SpatialResolution.ARC_SECOND_3;
+    }
+
+    @Override
+    public SpatialResolution getSpatialResolution() {
+        return getSpatialResolution(productType);
+    }
+
+    @Override
+    public String getType() {
+        return CopernicusDtedFiles.getDatasetId(productType);
+    }
+
+    @Override
+    public LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation) {
+        // TODO: Code could be shared with SrtmTile because mostly identical
+        if (!isValid()) {
+            // Return a LatLonEle without valid elevation
+            return new LatLonEle(latLon);
+        }
+
+        double idLat = getId().getLatitude();
+        double idLon = getId().getLongitude();
+
+        // Determine the array index at which to retrieve the elevation at the given
+        // location
+        double lat = latLon.lat();
+        double lon = latLon.lon();
+        // Accept idLat <= lat < idLat + 1
+        // For idLat + 1 next tile to the north is used
+        if (lat < idLat || lat > idLat + COPERNICUS_DTED_TILE_ARC_DEGREES) {
+            throw new IllegalArgumentException("Given latitude " + lat
+                    + " is not within latitude range of Copernicus DTED tile from " + idLat + " to " + (idLat + 1));
+        }
+        // Accept idLon <= lon < idLon + 1
+        // For idLon + 1 next tile to the east is used
+        if (lon < idLon || lon > idLon + COPERNICUS_DTED_TILE_ARC_DEGREES) {
+            throw new IllegalArgumentException("Given longitude " + lon
+                    + " is not within longitude range of Copernicus DTED tile from " + idLon + " to " + (idLon + 1));
+        }
+
+        int maxLatIndex = getTileHeight() - 1;
+        int maxLonIndex = getTileWidth() - 1;
+        double latEleIndexD = (lat - idLat) * maxLatIndex;
+        double lonEleIndexD = (lon - idLon) * maxLonIndex;
+        int latEleIndex = (int) Math.round(latEleIndexD);
+        int lonEleIndex = (int) Math.round(lonEleIndexD);
+
+        // Compute the tile raster coordinates of the elevation value
+        if (interpolation == Interpolation.NONE) {
+            lat = getRasterLat(latEleIndex);
+            lon = getRasterLon(lonEleIndex);
+            short ele = getElevationAsShort(latEleIndex, lonEleIndex);
+            return new LatLonEle(lat, lon, ele);
+        }
+
+        // Compute 4 indices of the raster cell, the given coordinate is located in
+        int indexSouth;
+        int indexNorth;
+        int indexWest;
+        int indexEast;
+
+        // The case where the coordinate point latitude corresponds to the smallest
+        // latitude covered by the tile requires special consideration, because
+        // otherwise we would decide for the case, where interpolation would take place
+        // out of bounds of the tile
+        if (lat == idLat || latEleIndex < latEleIndexD) {
+            indexSouth = latEleIndex;
+            indexNorth = latEleIndex + 1;
+        } else {
+            indexSouth = latEleIndex - 1;
+            indexNorth = latEleIndex;
+        }
+
+        // The case where the coordinate point longitude corresponds to the smallest
+        // longitude covered by the tile requires special consideration, because
+        // otherwise we would decide for the case, where interpolation would take place
+        // out of bounds of the tile
+        if (lon == idLon || lonEleIndex < lonEleIndexD) {
+            indexWest = lonEleIndex;
+            indexEast = lonEleIndex + 1;
+        } else {
+            indexWest = lonEleIndex - 1;
+            indexEast = lonEleIndex;
+        }
+
+        LatLonEle southWest = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexWest),
+                getElevationAsShort(indexSouth, indexWest));
+        LatLonEle northWest = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexWest),
+                getElevationAsShort(indexNorth, indexWest));
+        LatLonEle southEast = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexEast),
+                getElevationAsShort(indexSouth, indexEast));
+        LatLonEle northEast = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexEast),
+                getElevationAsShort(indexNorth, indexEast));
+
+        double ele = BiLinearInterpolation.interpolate(southWest, northWest, southEast, northEast, latLon);
+        return new LatLonEle(lat, lon, ele);
+    }
+
+    /**
+     * Returns whether this STED tile actually contains elevation data of the
+     * expected data length.
+     *
+     * @return {@code true} if elevation data is present and the data size
+     *         corresponds to the expected size.
+     */
+    @Override
+    public boolean isValid() {
+        synchronized (lifeCycleLock) {
+            return valid;
+        }
+    }
+
+    @Override
+    public double getElevation(int latIndex, int lonIndex) {
+        short elevation = getElevationAsShort(latIndex, lonIndex);
+        if (elevation == COPERNICUS_DTED_DATA_VOID) {
+            return LatLonEle.NO_VALID_ELEVATION;
+        }
+        return elevation;
+    }
+
+    /**
+     * Returns the elevation at the provided raster indices in latitude and
+     * longitude coordinate direction. The indices are translated into the
+     * corresponding index of the elevation value array provided by
+     * {@link CopernicusDtedFileReader#readElevationFile(LatLonElevationGridTileId, ElevationDataSource)}
+     *
+     * @param latIndex The index in latitude direction. Range {@code 0} to
+     *                 {@link #getTileHeight}{@code - 1}.
+     * @param lonIndex The index in longitude direction. Range {@code 0} to
+     *                 {@link #getTileWidth}{@code - 1}.
+     * @return The elevation value stored at the indices or
+     *         {@link #COPERNICUS_DTED_DATA_VOID} if this SRTM tile does not hold
+     *         data (yet).
+     */
+    private short getElevationAsShort(int latIndex, int lonIndex) {
+        if (elevationData == null) {
+            return COPERNICUS_DTED_DATA_VOID;
+        }
+        return elevationData[latIndex * getTileWidth() + lonIndex];
+    }
+
+    @Override
+    public int getDataSize() {
+        if (elevationData == null) {
+            return 0;
+        }
+        // Data size in bytes
+        return elevationData.length * Short.BYTES;
+    }
+
+    @Override
+    public double getRasterLat(int latIndex) {
+        // Second term would be multiplied with COPERNICUS_DTED_TILE_ARC_DEGREES, which
+        // is 1.0.
+        return getId().getLatitude() + (latIndex / (double) (getTileHeight() - 1));
+    }
+
+    @Override
+    public double getRasterLon(int lonIndex) {
+        // Second term would be multiplied with COPERNICUS_DTED_TILE_ARC_DEGREES, which
+        // is 1.0.
+        return getId().getLongitude() + (lonIndex / (double) (getTileWidth() - 1));
+    }
+
+    /**
+     * Parses the latitude and longitude values from a Copernicus DTED tile ID.
+     *
+     * @param tileID The Copernicus tile ID to parse.
+     * @return The latitude-longitude elevation grid tile ID that corresponds to the
+     *         SRTM tile ID.
+     */
+    public static LatLonElevationGridTileId parseLatLonFromTileId(String tileID) {
+        Matcher matcher = COPERNICUS_DTED_TILE_ID_PATTERN.matcher(tileID);
+        if (!matcher.matches()) {
+            throw new IllegalArgumentException("Copernicus DTED tile ID '" + tileID + "' is malformed");
+        }
+        String latPrefix = matcher.group(2);
+        int lat = Integer.parseInt(matcher.group(3));
+        String lonPrefix = matcher.group(4);
+        int lon = Integer.parseInt(matcher.group(5));
+        if (latPrefix.equals("S")) {
+            lat = -lat;
+        }
+        if (lonPrefix.equals("W")) {
+            lon = -lon;
+        }
+        if (lat >= 90 || lat < -90 || lon >= 180 || lon < -180) {
+            throw new IllegalArgumentException("Latitude or longitude of Copernicus DTED tile ID '" + tileID
+                    + "' are outside bounds -90 <= lat < 90, -180 <= lon < 180.");
+        }
+        return new LatLonElevationGridTileId(lat, lon);
+    }
+
+    /**
+     * Returns whether the provided text is a valid Copernicus DTED tile ID.
+     *
+     * @param text The text to check.
+     * @return {@code true} if the text is a valid Copernicus DTED tile ID.
+     */
+    public static boolean isValidCopernicusDtedTileId(String text) {
+        try {
+            SrtmTile.parseLatLonFromTileId(text);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Disposes the DTED tile by setting its data to {@code null} and flagging it as
+     * invalid.
+     */
+    @Override
+    public void dispose() {
+        synchronized (lifeCycleLock) {
+            valid = false;
+            elevationData = null;
+            super.dispose();
+        }
+    }
+}

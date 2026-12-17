@@ -19,4 +19,15 @@ public class InvalidElevationDataException extends Exception {
     public InvalidElevationDataException(String message) {
         super(message);
     }
+
+    /**
+     * Creates a new exception regarding invalid elevation data in an elevation
+     * file.
+     *
+     * @param message The exception message.
+     * @param cause   Another exception that causes this exception.
+     */
+    public InvalidElevationDataException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

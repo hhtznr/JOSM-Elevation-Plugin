@@ -16,7 +16,7 @@ import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 
 /**
- * Class {@code SRTMFileReader} reads elevation data from SRTM (Shuttle Radar
+ * Class {@link SrtmFileReader} reads elevation data from SRTM (Shuttle Radar
  * Topography Mission Height) files. It can identify and read ZIP-compressed
  * SRTM1 and SRTM3 files.
  *

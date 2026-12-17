@@ -130,29 +130,45 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
             ElevationPreferences.MAX_HILLSHADE_AZIMUTH, ElevationPreferences.INCR_HILLSHADE_AZIMUTH);
     private final JLabel lblSrtmHillshadeAzimuthUnit = new JLabel("°");
 
-    private final JCheckBox cbSrtmEnableAutoDownload = new JCheckBox(
+    // NASA Earthdata
+    private final JCheckBox cbEarthdataEnableAutoDownload = new JCheckBox(
             "Enable Automatic Downloading of SRTM Elevation Data from NASA Earthdata");
 
-    private final JRadioButton rbSrtmPasswordAuth = new JRadioButton("Use Password Authentication");
-    private final JRadioButton rbSrtmAuthBearer = new JRadioButton("Use Authorization Bearer Token");
+    private final JRadioButton rbEarthdataPasswordAuth = new JRadioButton("Use Password Authentication");
+    private final JRadioButton rbEarthdataAuthBearer = new JRadioButton("Use Authorization Bearer Token");
 
-    private final JMultilineLabel lblSrtmEarthdataNotes = new JMultilineLabel(I18n.tr(
+    private final JMultilineLabel lblEarthdataNotes = new JMultilineLabel(I18n.tr(
             "You need to register as Earthdata user at <a href=\"{0}\">{0}</a> and optionally create an authorization bearer token",
-            ElevationPreferences.SRTM_SERVER_REGISTRATION_URL));
+            ElevationPreferences.EARTHDATA_SERVER_REGISTRATION_URL));
 
-    private final JPanel pnlSrtmAuthData = new JPanel(new BorderLayout());
+    private final JPanel pnlEarthdataAuthData = new JPanel(new BorderLayout());
 
-    private final JPanel pnlSrtmPasswordAuth = new AutoSizePanel();
-    private final JLabel lblSrtmUserName = new JLabel("Earthdata User Name:");
-    private final JosmTextField tfSrtmUserName = new JosmTextField();
-    private final JLabel lblSrtmPassword = new JLabel("Earthdata Password:");
-    private final JosmPasswordField tfSrtmPassword = new JosmPasswordField();
-    private final JButton btnSrtmRemoveCredentials = new JButton(new RemoveCredentialsAction());
+    private final JPanel pnlEarthdataPasswordAuth = new AutoSizePanel();
+    private final JLabel lblEarthdataUserName = new JLabel("Earthdata User Name:");
+    private final JosmTextField tfEarthdataUserName = new JosmTextField();
+    private final JLabel lblEarthdataPassword = new JLabel("Earthdata Password:");
+    private final JosmPasswordField tfEarthdataPassword = new JosmPasswordField();
+    private final JButton btnEarthdataRemoveCredentials = new JButton(new RemoveEarthdataCredentialsAction());
 
-    private final JPanel pnlSrtmAuthBearer = new AutoSizePanel();
-    private final JLabel lblSrtmAuthBearer = new JLabel("Earthdata Authorization Bearer Token:");
-    private final JosmTextField tfSrtmAuthBearer = new JosmTextField(70);
-    private final JButton btnSrtmRemoveAuthBearer = new JButton(new RemoveAuthBearerAction());
+    private final JPanel pnlEarthdataAuthBearer = new AutoSizePanel();
+    private final JLabel lblEarthdataAuthBearer = new JLabel("Earthdata Authorization Bearer Token:");
+    private final JosmTextField tfEarthdataAuthBearer = new JosmTextField(70);
+    private final JButton btnEarthdataRemoveAuthBearer = new JButton(new RemoveEarthdataAuthBearerAction());
+
+    // Copernicus Data Space Ecosystem (CDSE)
+    private final JCheckBox cbCopernicusEnableAutoDownload = new JCheckBox(
+            "Enable Automatic Downloading of DTED Elevation Data from Copernicus Data Space Ecosystem");
+
+    private final JMultilineLabel lblCopernicusNotes = new JMultilineLabel(I18n.tr(
+            "You need to register as user at <a href=\"{0}\">{1}</a>",
+            ElevationPreferences.COPERNICUS_URL, "Copernicus Data Space Ecosystem (CDSE)"));
+
+    private final JPanel pnlCopernicusPasswordAuth = new AutoSizePanel();
+    private final JLabel lblCopernicusUserName = new JLabel("CDSE User Name:");
+    private final JosmTextField tfCopernicusUserName = new JosmTextField();
+    private final JLabel lblCopernicusPassword = new JLabel("CDSE Password:");
+    private final JosmPasswordField tfCopernicusPassword = new JosmPasswordField();
+    private final JButton btnCopernicusRemoveCredentials = new JButton(new RemoveCopernicusCredentialsAction());
 
     // GeoTIFF Overview Layer
     private final JCheckBox cbEnableGeoTiffEnvelopeLayer = new JCheckBox("Enable GeoTIFF Overview Layer");
@@ -245,40 +261,49 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         spSrtmHillshadeAltitude.setToolTipText(ElevationPluginTexts.TOOL_TIP_HILLSHADE_ALTITUDE);
         spSrtmHillshadeAzimuth.setToolTipText(ElevationPluginTexts.TOOL_TIP_HILLSHADE_AZIMUTH);
 
-        cbSrtmEnableAutoDownload.setToolTipText(I18n.tr("SRTM files will be downloaded from {0} or {1}",
-                ElevationPreferences.SRTM1_SERVER_BASE_URL, ElevationPreferences.SRTM3_SERVER_BASE_URL));
-        cbSrtmEnableAutoDownload.addItemListener(event -> updateSrtmLayerEnabledState());
+        cbEarthdataEnableAutoDownload.setToolTipText(I18n.tr("SRTM files will be downloaded from {0} or {1}",
+                ElevationPreferences.EARTHDATA_SRTM1_SERVER_BASE_URL, ElevationPreferences.EARTHDATA_SRTM3_SERVER_BASE_URL));
+        cbEarthdataEnableAutoDownload.addItemListener(event -> updateSrtmLayerEnabledState());
 
-        JPanel pnlAuthButtons = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        pnlAuthButtons.add(rbSrtmPasswordAuth);
-        pnlAuthButtons.add(rbSrtmAuthBearer);
+        JPanel pnlEarthdataAuthButtons = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        pnlEarthdataAuthButtons.add(rbEarthdataPasswordAuth);
+        pnlEarthdataAuthButtons.add(rbEarthdataAuthBearer);
 
-        ItemListener authChangeListener = new ItemListener() {
+        ItemListener earthdataAuthChangeListener = new ItemListener() {
             @Override
             public void itemStateChanged(ItemEvent e) {
-                pnlSrtmAuthData.removeAll();
-                if (rbSrtmPasswordAuth.isSelected()) {
-                    pnlSrtmAuthData.add(pnlSrtmPasswordAuth, BorderLayout.CENTER);
-                    pnlSrtmAuthData.revalidate();
-                } else if (rbSrtmAuthBearer.isSelected()) {
-                    pnlSrtmAuthData.add(pnlSrtmAuthBearer, BorderLayout.CENTER);
-                    pnlSrtmAuthBearer.revalidate();
+                pnlEarthdataAuthData.removeAll();
+                if (rbEarthdataPasswordAuth.isSelected()) {
+                    pnlEarthdataAuthData.add(pnlEarthdataPasswordAuth, BorderLayout.CENTER);
+                    pnlEarthdataAuthData.revalidate();
+                } else if (rbEarthdataAuthBearer.isSelected()) {
+                    pnlEarthdataAuthData.add(pnlEarthdataAuthBearer, BorderLayout.CENTER);
+                    pnlEarthdataAuthBearer.revalidate();
                 }
                 repaint();
             }
         };
 
-        rbSrtmPasswordAuth.setToolTipText("Select to use your Earthdata user name and password for authentication");
-        rbSrtmPasswordAuth.addItemListener(authChangeListener);
-        rbSrtmAuthBearer.setToolTipText("Select to use an Earthdata authorization bearer token for authentication");
-        rbSrtmAuthBearer.addItemListener(authChangeListener);
+        rbEarthdataPasswordAuth.setToolTipText("Select to use your Earthdata user name and password for authentication");
+        rbEarthdataPasswordAuth.addItemListener(earthdataAuthChangeListener);
+        rbEarthdataAuthBearer.setToolTipText("Select to use an Earthdata authorization bearer token for authentication");
+        rbEarthdataAuthBearer.addItemListener(earthdataAuthChangeListener);
 
         ButtonGroup bg = new ButtonGroup();
-        bg.add(rbSrtmPasswordAuth);
-        bg.add(rbSrtmAuthBearer);
+        bg.add(rbEarthdataPasswordAuth);
+        bg.add(rbEarthdataAuthBearer);
 
-        lblSrtmEarthdataNotes.setEditable(false);
-        lblSrtmEarthdataNotes.addHyperlinkListener(event -> {
+        lblEarthdataNotes.setEditable(false);
+        lblEarthdataNotes.addHyperlinkListener(event -> {
+            if (event.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
+                OpenBrowser.displayUrl(event.getURL().toString());
+            }
+        });
+
+        cbCopernicusEnableAutoDownload.addItemListener(event -> updateSrtmLayerEnabledState());
+
+        lblCopernicusNotes.setEditable(false);
+        lblCopernicusNotes.addHyperlinkListener(event -> {
             if (event.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
                 OpenBrowser.displayUrl(event.getURL().toString());
             }
@@ -288,8 +313,10 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         tfGeoTiffDirectory.setEditable(false);
         btSelectGeoTiffDirectory.addActionListener(event -> showGeoTiffDirectoryChooser());
 
-        buildCredentialsPanel();
-        buildAuthBearerPanel();
+        buildEarthdataCredentialsPanel();
+        buildEarthdataAuthBearerPanel();
+
+        buildCopernicusCredentialsPanel();
 
         GBC gc = GBC.std();
 
@@ -506,26 +533,51 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.weightx = 1.0;
         pnl.add(new JSeparator(SwingConstants.HORIZONTAL), gc);
 
-        // Row "Auto-download enabled"
+        // Row "Earthdata auto-download enabled"
         gc.gridy++;
         gc.gridx = 0;
         gc.fill = GBC.NONE;
         gc.gridwidth = GBC.REMAINDER;
-        pnl.add(cbSrtmEnableAutoDownload, gc);
+        pnl.add(cbEarthdataEnableAutoDownload, gc);
 
-        // Row "Auth type radio buttons"
+        // Row "Earthdata auth type radio buttons"
         gc.gridy++;
-        pnl.add(pnlAuthButtons, gc);
+        pnl.add(pnlEarthdataAuthButtons, gc);
 
         // Row "Earthdata notes"
         gc.gridy++;
         gc.fill = GBC.HORIZONTAL;
-        pnl.add(lblSrtmEarthdataNotes, gc);
+        pnl.add(lblEarthdataNotes, gc);
 
-        // Row "Auth data panel"
+        // Row "Earthdata auth data panel"
         gc.gridy++;
         gc.fill = GBC.BOTH;
-        pnl.add(pnlSrtmAuthData, gc);
+        pnl.add(pnlEarthdataAuthData, gc);
+
+        // Separator before next section
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnl.add(new JSeparator(SwingConstants.HORIZONTAL), gc);
+
+        // Row "Copernicus auto-download enabled"
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.NONE;
+        gc.gridwidth = GBC.REMAINDER;
+        pnl.add(cbCopernicusEnableAutoDownload, gc);
+
+        // Row "Copernicus notes"
+        gc.gridy++;
+        gc.fill = GBC.HORIZONTAL;
+        pnl.add(lblCopernicusNotes, gc);
+
+        // Row "Copernicus auth data panel"
+        gc.gridy++;
+        gc.fill = GBC.BOTH;
+        pnl.add(pnlCopernicusPasswordAuth, gc);
 
         // Separator before next section
         gc.gridy++;
@@ -651,7 +703,7 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         return pnl;
     }
 
-    public void buildCredentialsPanel() {
+    private void buildEarthdataCredentialsPanel() {
         GBC gc = GBC.std();
 
         // Credentials panel
@@ -662,13 +714,13 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnlSrtmPasswordAuth.add(lblSrtmUserName, gc);
+        pnlEarthdataPasswordAuth.add(lblEarthdataUserName, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnlSrtmPasswordAuth.add(tfSrtmUserName, gc);
+        pnlEarthdataPasswordAuth.add(tfEarthdataUserName, gc);
 
         // Row "Password"
         gc.gridy++;
@@ -676,13 +728,13 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnlSrtmPasswordAuth.add(lblSrtmPassword, gc);
+        pnlEarthdataPasswordAuth.add(lblEarthdataPassword, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnlSrtmPasswordAuth.add(tfSrtmPassword, gc);
+        pnlEarthdataPasswordAuth.add(tfEarthdataPassword, gc);
 
         // Button "Remove credentials"
         gc.gridy++;
@@ -690,17 +742,17 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnlSrtmPasswordAuth.add(new JPanel(), gc);
+        pnlEarthdataPasswordAuth.add(new JPanel(), gc);
 
         gc.gridx++;
         gc.fill = GBC.NONE;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnlSrtmPasswordAuth.add(btnSrtmRemoveCredentials, gc);
+        pnlEarthdataPasswordAuth.add(btnEarthdataRemoveCredentials, gc);
     }
 
-    public void buildAuthBearerPanel() {
-        JScrollPane authBearerScrollPane = new JScrollPane(tfSrtmAuthBearer, JScrollPane.VERTICAL_SCROLLBAR_NEVER,
+    private void buildEarthdataAuthBearerPanel() {
+        JScrollPane authBearerScrollPane = new JScrollPane(tfEarthdataAuthBearer, JScrollPane.VERTICAL_SCROLLBAR_NEVER,
                 JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 
         GBC gc = GBC.std();
@@ -713,19 +765,19 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnlSrtmAuthBearer.add(lblSrtmAuthBearer, gc);
+        pnlEarthdataAuthBearer.add(lblEarthdataAuthBearer, gc);
 
         gc.gridx++;
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnlSrtmAuthBearer.add(authBearerScrollPane, gc);
+        pnlEarthdataAuthBearer.add(authBearerScrollPane, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnlSrtmAuthBearer.add(new JPanel(), gc);
+        pnlEarthdataAuthBearer.add(new JPanel(), gc);
 
         // Button "Remove auth bearer"
         gc.gridy++;
@@ -733,21 +785,69 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnlSrtmAuthBearer.add(new JPanel(), gc);
+        pnlEarthdataAuthBearer.add(new JPanel(), gc);
 
         gc.gridx++;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnlSrtmAuthBearer.add(btnSrtmRemoveAuthBearer, gc);
+        pnlEarthdataAuthBearer.add(btnEarthdataRemoveAuthBearer, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnlSrtmAuthBearer.add(new JPanel(), gc);
+        pnlEarthdataAuthBearer.add(new JPanel(), gc);
     }
 
-    public JPanel buildGeoTiffEnvelopeLayerPanel() {
+    private void buildCopernicusCredentialsPanel() {
+        GBC gc = GBC.std();
+
+        // Credentials panel
+        // Row "User name"
+        gc.gridy = 0;
+        gc.gridx = 0;
+        gc.insets = new Insets(5, 5, 0, 0);
+        gc.fill = GBC.NONE;
+        gc.gridwidth = 1;
+        gc.weightx = 0.0;
+        pnlCopernicusPasswordAuth.add(lblCopernicusUserName, gc);
+
+        gc.gridx++;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnlCopernicusPasswordAuth.add(tfCopernicusUserName, gc);
+
+        // Row "Password"
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.NONE;
+        gc.gridwidth = 1;
+        gc.weightx = 0.0;
+        pnlCopernicusPasswordAuth.add(lblCopernicusPassword, gc);
+
+        gc.gridx++;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnlCopernicusPasswordAuth.add(tfCopernicusPassword, gc);
+
+        // Button "Remove credentials"
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.NONE;
+        gc.gridwidth = 1;
+        gc.weightx = 0.0;
+        pnlCopernicusPasswordAuth.add(new JPanel(), gc);
+
+        gc.gridx++;
+        gc.fill = GBC.NONE;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnlCopernicusPasswordAuth.add(btnCopernicusRemoveCredentials, gc);
+    }
+
+    private JPanel buildGeoTiffEnvelopeLayerPanel() {
         JScrollPane geoTiffDirectoryScrollPane = new JScrollPane(tfGeoTiffDirectory,
                 JScrollPane.VERTICAL_SCROLLBAR_NEVER, JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 
@@ -819,29 +919,44 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         cbSrtmInterpolation.setSelectedItem(ElevationPreferences.getSrtmElevationInterpolation());
         cbEnableSrtmElevationLayer.setSelected(ElevationPreferences.getSrtmElevationLayerEnabled());
         cbSrtmContourLineColoring.setSelectedItem(ElevationPreferences.getSrtmContourLineColoringScheme());
-        cbSrtmEnableAutoDownload.setSelected(ElevationPreferences.getSrtmAutoDownloadEnabled());
+        cbEarthdataEnableAutoDownload.setSelected(ElevationPreferences.getEarthdataAutoDownloadEnabled());
 
-        if (ElevationPreferences.getSrtmServerAuthType() == EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN) {
-            rbSrtmAuthBearer.setSelected(true);
+        if (ElevationPreferences.getEarthdataServerAuthType() == EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN) {
+            rbEarthdataAuthBearer.setSelected(true);
         } else {
-            rbSrtmPasswordAuth.setSelected(true);
+            rbEarthdataPasswordAuth.setSelected(true);
         }
 
-        PasswordAuthentication passwordAuth = ElevationPreferences.lookupEarthdataCredentials();
-        if (passwordAuth != null) {
-            String userName = passwordAuth.getUserName();
-            char[] password = passwordAuth.getPassword();
-            if (userName != null) {
-                tfSrtmUserName.setText(userName);
+        // Earthdata
+        PasswordAuthentication earthdataPasswordAuth = ElevationPreferences.lookupEarthdataCredentials();
+        if (earthdataPasswordAuth != null) {
+            String earthdataUserName = earthdataPasswordAuth.getUserName();
+            char[] earthdataPassword = earthdataPasswordAuth.getPassword();
+            if (earthdataUserName != null) {
+                tfEarthdataUserName.setText(earthdataUserName);
             }
-            if (password != null) {
-                tfSrtmPassword.setText(String.valueOf(password));
+            if (earthdataPassword != null) {
+                tfEarthdataPassword.setText(String.valueOf(earthdataPassword));
             }
         }
 
         OAuth20Token oAuthToken = ElevationPreferences.lookupEarthdataOAuthToken();
         if (oAuthToken != null && oAuthToken.getBearerToken() != null) {
-            tfSrtmAuthBearer.setText(oAuthToken.getBearerToken());
+            tfEarthdataAuthBearer.setText(oAuthToken.getBearerToken());
+        }
+
+        // Copernicus
+        cbCopernicusEnableAutoDownload.setSelected(ElevationPreferences.getCopernicusAutoDownloadEnabled());
+        PasswordAuthentication copernicusPasswordAuth = ElevationPreferences.lookupCopernicusCredentials();
+        if (copernicusPasswordAuth != null) {
+            String copernicusUserName = copernicusPasswordAuth.getUserName();
+            char[] copernicusaPassword = copernicusPasswordAuth.getPassword();
+            if (copernicusUserName != null) {
+                tfCopernicusUserName.setText(copernicusUserName);
+            }
+            if (copernicusaPassword != null) {
+                tfCopernicusPassword.setText(String.valueOf(copernicusaPassword));
+            }
         }
 
         // GeoTIFF Overview Layer
@@ -858,7 +973,6 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
 
     private final void updateSrtmLayerEnabledState() {
         boolean elevationLayerEnabled = cbEnableSrtmElevationLayer.isSelected();
-        boolean autoDownloadEnabled = elevationLayerEnabled && cbSrtmEnableAutoDownload.isSelected();
         lblSrtmRenderingLimit.setEnabled(elevationLayerEnabled);
         spSrtmRenderingLimit.setEnabled(elevationLayerEnabled);
         lblSrtmRenderingLimitUnit.setEnabled(elevationLayerEnabled);
@@ -878,16 +992,28 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         lblSrtmHillshadeAzimuth.setEnabled(elevationLayerEnabled);
         spSrtmHillshadeAzimuth.setEnabled(elevationLayerEnabled);
         lblSrtmHillshadeAzimuthUnit.setEnabled(elevationLayerEnabled);
-        rbSrtmPasswordAuth.setEnabled(autoDownloadEnabled);
-        rbSrtmAuthBearer.setEnabled(autoDownloadEnabled);
-        lblSrtmEarthdataNotes.setEnabled(autoDownloadEnabled);
-        for (Component component : pnlSrtmPasswordAuth.getComponents()) {
-            component.setEnabled(autoDownloadEnabled);
+
+        // Earthdata credentials
+        cbEarthdataEnableAutoDownload.setEnabled(elevationLayerEnabled);
+        boolean earthdataAutoDownloadEnabled = elevationLayerEnabled && cbEarthdataEnableAutoDownload.isSelected();
+        rbEarthdataPasswordAuth.setEnabled(earthdataAutoDownloadEnabled);
+        rbEarthdataAuthBearer.setEnabled(earthdataAutoDownloadEnabled);
+        lblEarthdataNotes.setEnabled(earthdataAutoDownloadEnabled);
+        for (Component component : pnlEarthdataPasswordAuth.getComponents()) {
+            component.setEnabled(earthdataAutoDownloadEnabled);
         }
-        for (Component component : pnlSrtmAuthBearer.getComponents()) {
-            component.setEnabled(autoDownloadEnabled);
+        for (Component component : pnlEarthdataAuthBearer.getComponents()) {
+            component.setEnabled(earthdataAutoDownloadEnabled);
         }
-        lblSrtmEarthdataNotes.setEnabled(autoDownloadEnabled);
+        lblEarthdataNotes.setEnabled(earthdataAutoDownloadEnabled);
+
+        // Copernicus credentials
+        cbCopernicusEnableAutoDownload.setEnabled(elevationLayerEnabled);
+        boolean copernicusAutoDownloadEnabled = elevationLayerEnabled && cbCopernicusEnableAutoDownload.isSelected();
+        for (Component component : pnlCopernicusPasswordAuth.getComponents()) {
+            component.setEnabled(copernicusAutoDownloadEnabled);
+        }
+        lblCopernicusNotes.setEnabled(copernicusAutoDownloadEnabled);
     }
 
     private final void updateGeoTiffLayerEnabledState() {
@@ -940,17 +1066,24 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         ElevationPreferences.setSrtmContourLineColor(btnSrtmStrokeColor.getSelectedColor());
         ElevationPreferences.setSrtmHillshadeAltitude((Integer) spSrtmHillshadeAltitude.getValue());
         ElevationPreferences.setSrtmHillshadeAzimuth((Integer) spSrtmHillshadeAzimuth.getValue());
-        ElevationPreferences.setSrtmAutoDownloadEnabled(cbSrtmEnableAutoDownload.isSelected());
 
-        if (rbSrtmPasswordAuth.isSelected()) {
-            String userName = tfSrtmUserName.getText();
-            char[] password = tfSrtmPassword.getPassword();
-            ElevationPreferences.storeEarthdataCredentials(userName, password);
+        // Earthdata
+        ElevationPreferences.setEarthdataAutoDownloadEnabled(cbEarthdataEnableAutoDownload.isSelected());
+        if (rbEarthdataPasswordAuth.isSelected()) {
+            String earthdataUserName = tfEarthdataUserName.getText();
+            char[] earthdataPassword = tfEarthdataPassword.getPassword();
+            ElevationPreferences.storeEarthdataCredentials(earthdataUserName, earthdataPassword);
             ElevationPreferences.setSrtmServerAuthType(EarthdataSrtmFileDownloader.AuthType.BASIC);
-        } else if (rbSrtmAuthBearer.isSelected()) {
-            ElevationPreferences.storeEarthdataOAuthToken(tfSrtmAuthBearer.getText());
+        } else if (rbEarthdataAuthBearer.isSelected()) {
+            ElevationPreferences.storeEarthdataOAuthToken(tfEarthdataAuthBearer.getText());
             ElevationPreferences.setSrtmServerAuthType(EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN);
         }
+
+        // Copernicus
+        ElevationPreferences.setCopernicusAutoDownloadEnabled(cbCopernicusEnableAutoDownload.isSelected());
+        String copernicusUserName = tfCopernicusUserName.getText();
+        char[] copernicusPassword = tfCopernicusPassword.getPassword();
+        ElevationPreferences.storeCopernicusCredentials(copernicusUserName, copernicusPassword);
 
         // GeoTIFF Overview Layer
         ElevationPreferences.setGeoTiffEnvelopeLayerEnabled(cbEnableGeoTiffEnvelopeLayer.isSelected());
@@ -973,11 +1106,11 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         ElevationPreferences.setGeoTiffGrayscaleImageOpacity(DrawUtils.fromPercent(opacityPercent));
     }
 
-    private class RemoveCredentialsAction extends AbstractAction {
+    private class RemoveEarthdataCredentialsAction extends AbstractAction {
 
         private static final long serialVersionUID = 1L;
 
-        public RemoveCredentialsAction() {
+        public RemoveEarthdataCredentialsAction() {
             putValue(NAME, "Remove credentials");
             putValue(SHORT_DESCRIPTION,
                     "Remove user name and password from JOSM. This does not affect the associated Earthdata account.");
@@ -987,17 +1120,17 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         @Override
         public void actionPerformed(ActionEvent e) {
             if (ElevationPreferences.removeEarthdataCredentials()) {
-                tfSrtmUserName.setText("");
-                tfSrtmPassword.setText("");
+                tfEarthdataUserName.setText("");
+                tfEarthdataPassword.setText("");
             }
         }
     }
 
-    private class RemoveAuthBearerAction extends AbstractAction {
+    private class RemoveEarthdataAuthBearerAction extends AbstractAction {
 
         private static final long serialVersionUID = 1L;
 
-        public RemoveAuthBearerAction() {
+        public RemoveEarthdataAuthBearerAction() {
             putValue(NAME, "Remove bearer token");
             putValue(SHORT_DESCRIPTION, "Remove bearer token from JOSM. This does not revoke the bearer token.");
             new ImageProvider("cancel").getResource().attachImageIcon(this);
@@ -1006,7 +1139,27 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         @Override
         public void actionPerformed(ActionEvent e) {
             if (ElevationPreferences.removeEarthdataOAuthToken()) {
-                tfSrtmAuthBearer.setText("");
+                tfEarthdataAuthBearer.setText("");
+            }
+        }
+    }
+
+    private class RemoveCopernicusCredentialsAction extends AbstractAction {
+
+        private static final long serialVersionUID = 1L;
+
+        public RemoveCopernicusCredentialsAction() {
+            putValue(NAME, "Remove credentials");
+            putValue(SHORT_DESCRIPTION,
+                    "Remove user name and password from JOSM. This does not affect the associated Copernicus Data Space Ecosystem account.");
+            new ImageProvider("cancel").getResource().attachImageIcon(this);
+        }
+
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            if (ElevationPreferences.removeCopernicusCredentials()) {
+                tfCopernicusUserName.setText("");
+                tfCopernicusPassword.setText("");
             }
         }
     }

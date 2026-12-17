@@ -327,8 +327,8 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         LatLonElevationGridTile.Interpolation elevationInterpolation = ElevationPreferences.getSrtmElevationInterpolation();
         // Maximum size of the SRTM tile cache
         int cacheSizeLimit = ElevationPreferences.getSrtmCacheSizeLimit();
-        // Auto-download of SRTM files
-        boolean elevationAutoDownloadEnabled = ElevationPreferences.getSrtmAutoDownloadEnabled();
+        // Auto-download of SRTM files from NASA Earthdata
+        boolean earthdataAutoDownloadEnabled = ElevationPreferences.getEarthdataAutoDownloadEnabled();
         // Configure the elevation data provider
         // Setting the SRTM type also sets the appropriate SRTM data sources and flushes
         // the cache
@@ -350,13 +350,13 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         }
         elevationDataProvider.setElevationInterpolation(elevationInterpolation);
         elevationDataProvider.setCacheSizeLimit(cacheSizeLimit);
-        elevationDataProvider.setAutoDownloadEnabled(elevationAutoDownloadEnabled);
-        if (elevationAutoDownloadEnabled) {
-            ElevationFileDownloader.AuthType authType = ElevationPreferences.getSrtmServerAuthType();
-            if (authType == ElevationFileDownloader.AuthType.BASIC) {
+        elevationDataProvider.setEarthdataAutoDownloadEnabled(earthdataAutoDownloadEnabled);
+        if (earthdataAutoDownloadEnabled) {
+            ElevationFileDownloader.AuthType earthdataAuthType = ElevationPreferences.getEarthdataServerAuthType();
+            if (earthdataAuthType == ElevationFileDownloader.AuthType.BASIC) {
                 earthdataSrtmFileDownloader.setPasswordAuthentication(
                         ElevationPreferences.lookupEarthdataCredentials(), ElevationPreferences.EARTHDATA_SSO_HOST);
-            } else if (authType == ElevationFileDownloader.AuthType.BEARER_TOKEN) {
+            } else if (earthdataAuthType == ElevationFileDownloader.AuthType.BEARER_TOKEN) {
                 earthdataSrtmFileDownloader
                         .setOAuthToken(ElevationPreferences.lookupEarthdataOAuthToken());
             }

@@ -421,7 +421,7 @@ public class ElevationTileCacheEntry {
                         }
                     }
                     // If auto-downloading files is enabled, try to download the missing file
-                    else if (cache.isAutoDownloadEnabled() && dataSource.canAutoDownload()) {
+                    else if (cache.isEarthdataAutoDownloadEnabled() && dataSource.canAutoDownload()) {
                         status = ElevationTileCacheEntry.Status.DOWNLOAD_SCHEDULED;
                         Future<Optional<Path>> downloadFuture = downloadElevationFile(dataSource);
                         fileFetchFuture.set(downloadFuture);

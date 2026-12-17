@@ -28,6 +28,7 @@ import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
+import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
 import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 import jakarta.json.Json;
@@ -112,14 +113,14 @@ public class ElevationPreferences {
     /**
      * Default path, where GLO-30 files from Copernicus DEM are stored locally.
      */
-    public static final Path DEFAULT_COPERNICUS_DEM_GLO30_DIRECTORY = Paths
-            .get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(), "GLO-30");
+    public static final Path DEFAULT_COPERNICUS_DTED_GLO_30_DIRECTORY = Paths
+            .get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(), CopernicusDtedFiles.COPERNICUS_DTED_GLO_30_DATASET_ID);
 
     /**
      * Default path, where GLO-90 files from Copernicus DEM are stored locally.
      */
-    public static final Path DEFAULT_COPERNICUS_DEM_GLO90_DIRECTORY = Paths
-            .get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(), "GLO-90");
+    public static final Path DEFAULT_COPERNICUS_DTED_GLO_90_DIRECTORY = Paths
+            .get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(), CopernicusDtedFiles.COPERNICUS_DTED_GLO_90_DATASET_ID);
 
     /**
      * Property key for SRTM type.
@@ -398,33 +399,33 @@ public class ElevationPreferences {
 
     /**
      * Property key for enabling or disabling automatic download of SRTM elevation
-     * data.
+     * data from NASA Earthdata.
      */
-    public static final String SRTM_AUTO_DOWNLOAD_ENABLED = "elevation.autodownload";
+    public static final String EARTHDATA_AUTO_DOWNLOAD_ENABLED = "elevation.autodownload";
 
     /**
-     * Default property value for enabling automatic download of SRTM elevation
-     * data: {@code false}.
+     * Default property value for enabling automatic download of SRTM elevation data
+     * from NASA Earthdata: {@code false}.
      */
-    private static final boolean DEFAULT_SRTM_AUTO_DOWNLOAD_ENABLED = false;
+    private static final boolean DEFAULT_EARTHDATA_AUTO_DOWNLOAD_ENABLED = false;
 
     /**
      * Legacy property key for authentication bearer token for Earthdata SRTM
      * server.
      */
-    public static final String ELEVATION_SERVER_AUTH_BEARER = "elevation.srtm.server.auth.bearer";
+    public static final String EARTHDATA_SERVER_AUTH_BEARER = "elevation.srtm.server.auth.bearer";
 
     /**
      * Property key for the type of authentication at the SRTM elevation data
      * download server.
      */
-    public static final String SRTM_SERVER_AUTH_TYPE = "elevation.srtm.server.auth.type";
+    public static final String EARTHDATA_SERVER_AUTH_TYPE = "elevation.srtm.server.auth.type";
 
     /**
      * Default property value of the type of authentication at the SRTM elevation
      * data download server.
      */
-    public static final ElevationFileDownloader.AuthType DEFAULT_SRTM_SERVER_AUTH_TYPE = ElevationFileDownloader.AuthType.BEARER_TOKEN;
+    public static final ElevationFileDownloader.AuthType DEFAULT_EARTHDATA_SERVER_AUTH_TYPE = ElevationFileDownloader.AuthType.BEARER_TOKEN;
 
     /**
      * Host name of the NASA Earthdata single sign-on server.
@@ -445,7 +446,7 @@ public class ElevationPreferences {
      * Login User Registration</a> where users need to register and create an
      * authorization bearer token in order to download elevation data.
      */
-    public static final String SRTM_SERVER_REGISTRATION_URL = "https://" + EARTHDATA_SSO_HOST + "/users/new/";
+    public static final String EARTHDATA_SERVER_REGISTRATION_URL = "https://" + EARTHDATA_SSO_HOST + "/users/new/";
 
     /**
      * URL of <a href=
@@ -454,9 +455,9 @@ public class ElevationPreferences {
      * files can be downloaded.
      *
      * Requires registration at
-     * {@link ElevationPreferences#SRTM_SERVER_REGISTRATION_URL}.
+     * {@link ElevationPreferences#EARTHDATA_SERVER_REGISTRATION_URL}.
      */
-    public static final URL SRTM1_SERVER_BASE_URL;
+    public static final URL EARTHDATA_SRTM1_SERVER_BASE_URL;
     static {
         URL url = null;
         try {
@@ -464,7 +465,7 @@ public class ElevationPreferences {
         } catch (MalformedURLException e) {
             throw new IllegalArgumentException("Internal error: hardcoded URL is malformed", e);
         }
-        SRTM1_SERVER_BASE_URL = url;
+        EARTHDATA_SRTM1_SERVER_BASE_URL = url;
     }
 
     /**
@@ -474,9 +475,9 @@ public class ElevationPreferences {
      * files can be downloaded.
      *
      * Requires registration at
-     * {@link ElevationPreferences#SRTM_SERVER_REGISTRATION_URL}.
+     * {@link ElevationPreferences#EARTHDATA_SERVER_REGISTRATION_URL}.
      */
-    public static final URL SRTM3_SERVER_BASE_URL;
+    public static final URL EARTHDATA_SRTM3_SERVER_BASE_URL;
     static {
         URL url = null;
         try {
@@ -484,7 +485,7 @@ public class ElevationPreferences {
         } catch (MalformedURLException e) {
             throw new IllegalArgumentException("Internal error: hardcoded URL is malformed", e);
         }
-        SRTM3_SERVER_BASE_URL = url;
+        EARTHDATA_SRTM3_SERVER_BASE_URL = url;
     }
 
     /**
@@ -546,18 +547,42 @@ public class ElevationPreferences {
     }
 
     /**
+     * Property key for enabling or disabling automatic download of elevation data
+     * from Copernicus Data Space Ecosystem (CDSE).
+     */
+    public static final String COPERNICUS_AUTO_DOWNLOAD_ENABLED = "elevation.cdse.autodownload";
+
+    /**
+     * Default property value for enabling automatic download of elevation data from
+     * Copernicus Data Space Ecosystem (CDSE): {@code false}.
+     */
+    private static final boolean DEFAULT_COPERNICUS_AUTO_DOWNLOAD_ENABLED = false;
+
+    /**
+     * URL of <a href="https://dataspace.copernicus.eu/">Copernicus Data Space
+     * Ecosystem (CDSE)</a>.
+     */
+    public static final String COPERNICUS_URL = "https://dataspace.copernicus.eu/";
+
+    /**
+     * Host name of the Copernicus Data Space Ecosystem (CDSE) single sign-on
+     * server.
+     */
+    public static final String COPERNICUS_SSO_HOST = "identity.dataspace.copernicus.eu";
+
+    /**
      * Data source object for NASA Earthdata SRTM1.
      */
     public static final SrtmDataSource ELEVATION_DATA_SOURCE_EARTHDATA_SRTM1 = new SrtmDataSource(
-            "NASA Earthdata SRTM1", SrtmTile.Type.SRTM1, DEFAULT_EARTHDATA_SRTM1_DIRECTORY, SRTM1_SERVER_BASE_URL,
-            EARTHDATA_SSO_HOST, ElevationPlugin.earthdataSrtmFileDownloader);
+            "NASA Earthdata SRTM1", SrtmTile.Type.SRTM1, DEFAULT_EARTHDATA_SRTM1_DIRECTORY,
+            EARTHDATA_SRTM1_SERVER_BASE_URL, EARTHDATA_SSO_HOST, ElevationPlugin.earthdataSrtmFileDownloader);
 
     /**
      * Data source object for NASA Earthdata SRTM3.
      */
     public static final SrtmDataSource ELEVATION_DATA_SOURCE_EARTHDATA_SRTM3 = new SrtmDataSource(
-            "NASA Earthdata SRTM3", SrtmTile.Type.SRTM3, DEFAULT_EARTHDATA_SRTM3_DIRECTORY, SRTM3_SERVER_BASE_URL,
-            EARTHDATA_SSO_HOST, ElevationPlugin.earthdataSrtmFileDownloader);
+            "NASA Earthdata SRTM3", SrtmTile.Type.SRTM3, DEFAULT_EARTHDATA_SRTM3_DIRECTORY,
+            EARTHDATA_SRTM3_SERVER_BASE_URL, EARTHDATA_SSO_HOST, ElevationPlugin.earthdataSrtmFileDownloader);
 
     /*
      * Data source object for Sonny's LiDAR DTM1.
@@ -1068,22 +1093,24 @@ public class ElevationPreferences {
     }
 
     /**
-     * Returns whether auto-download of SRTM tiles is enabled.
+     * Returns whether auto-download of SRTM tiles from NASA Earthdata is enabled.
      *
      * @return {@code true} if enabled.
      */
-    public static boolean getSrtmAutoDownloadEnabled() {
-        return Config.getPref().getBoolean(SRTM_AUTO_DOWNLOAD_ENABLED, DEFAULT_SRTM_AUTO_DOWNLOAD_ENABLED);
+    public static boolean getEarthdataAutoDownloadEnabled() {
+        return Config.getPref().getBoolean(EARTHDATA_AUTO_DOWNLOAD_ENABLED, DEFAULT_EARTHDATA_AUTO_DOWNLOAD_ENABLED);
     }
 
     /**
-     * Sets auto-download of SRTM tiles to the specified state in the settings.
+     * Sets auto-download of SRTM tiles from NASA Earthdata to the specified state
+     * in the settings.
      *
-     * @param enabled If {@code true}, auto-download of SRTM tiles is enabled.
+     * @param enabled If {@code true}, auto-download of SRTM tiles from NASA
+     *                Earthdata is enabled.
      * @return {@code true} if the enabled state has changed.
      */
-    public static boolean setSrtmAutoDownloadEnabled(boolean enabled) {
-        return Config.getPref().putBoolean(SRTM_AUTO_DOWNLOAD_ENABLED, enabled);
+    public static boolean setEarthdataAutoDownloadEnabled(boolean enabled) {
+        return Config.getPref().putBoolean(EARTHDATA_AUTO_DOWNLOAD_ENABLED, enabled);
     }
 
     /**
@@ -1091,9 +1118,9 @@ public class ElevationPreferences {
      *
      * @return The type of authentication at the SRTM data download server.
      */
-    public static ElevationFileDownloader.AuthType getSrtmServerAuthType() {
-        return ElevationFileDownloader.AuthType
-                .fromString(Config.getPref().get(SRTM_SERVER_AUTH_TYPE, DEFAULT_SRTM_SERVER_AUTH_TYPE.toString()));
+    public static ElevationFileDownloader.AuthType getEarthdataServerAuthType() {
+        return ElevationFileDownloader.AuthType.fromString(
+                Config.getPref().get(EARTHDATA_SERVER_AUTH_TYPE, DEFAULT_EARTHDATA_SERVER_AUTH_TYPE.toString()));
     }
 
     /**
@@ -1104,13 +1131,13 @@ public class ElevationPreferences {
      * @return {@code true} if the value has changed.
      */
     public static boolean setSrtmServerAuthType(ElevationFileDownloader.AuthType authType) {
-        return Config.getPref().put(SRTM_SERVER_AUTH_TYPE, authType.toString());
+        return Config.getPref().put(EARTHDATA_SERVER_AUTH_TYPE, authType.toString());
     }
 
     /**
      * Lookup the Earthdata user name and password in the preferences.
      *
-     * @return The Eearthdata user name and password or {@code null} if these could
+     * @return The Earthdata user name and password or {@code null} if these could
      *         not be retrieved from the preferences.
      */
     public static PasswordAuthentication lookupEarthdataCredentials() {
@@ -1193,14 +1220,14 @@ public class ElevationPreferences {
 
             // Legacy support (bearer stored as normal preferences parameter)
             if (authToken == null) {
-                String bearer = Config.getPref().get(ELEVATION_SERVER_AUTH_BEARER, null);
+                String bearer = Config.getPref().get(EARTHDATA_SERVER_AUTH_BEARER, null);
                 if (bearer == null || bearer.isBlank()) {
                     return null;
                 }
                 Logging.info("Elevation: Migrating authorization bearer token to JOSM OAuth 2.0 format");
                 bearer = bearer.trim();
                 OAuth20Token oAuthToken = storeEarthdataOAuthToken(bearer);
-                Config.getPref().put(ELEVATION_SERVER_AUTH_BEARER, null);
+                Config.getPref().put(EARTHDATA_SERVER_AUTH_BEARER, null);
                 return oAuthToken;
             }
 
@@ -1297,6 +1324,103 @@ public class ElevationPreferences {
         } catch (OAuth20Exception e) {
             Logging.error("Elevation: " + e);
             return null;
+        }
+    }
+
+    /**
+     * Returns whether auto-download of tiles from Copernicus Data Space Ecosystem
+     * (CDSE) is enabled.
+     *
+     * @return {@code true} if enabled.
+     */
+    public static boolean getCopernicusAutoDownloadEnabled() {
+        return Config.getPref().getBoolean(COPERNICUS_AUTO_DOWNLOAD_ENABLED, DEFAULT_COPERNICUS_AUTO_DOWNLOAD_ENABLED);
+    }
+
+    /**
+     * Sets auto-download of tiles from Copernicus Data Space Ecosystem (CDSE) to
+     * the specified state in the settings.
+     *
+     * @param enabled If {@code true}, auto-download of tiles from Copernicus Data
+     *                Space Ecosystem (CDSE) is enabled.
+     * @return {@code true} if the enabled state has changed.
+     */
+    public static boolean setCopernicusAutoDownloadEnabled(boolean enabled) {
+        return Config.getPref().putBoolean(COPERNICUS_AUTO_DOWNLOAD_ENABLED, enabled);
+    }
+
+    /**
+     * Lookup the Copernicus Data Space Ecosystem (CDSE) user name and password in
+     * the preferences.
+     *
+     * @return The CDSE user name and password or {@code null} if these could not be
+     *         retrieved from the preferences.
+     */
+    public static PasswordAuthentication lookupCopernicusCredentials() {
+        CredentialsAgent cm = CredentialsManager.getInstance();
+        try {
+            PasswordAuthentication pa = cm.lookup(RequestorType.SERVER, COPERNICUS_SSO_HOST);
+            return pa;
+        } catch (CredentialsAgentException e) {
+            Logging.error(e);
+            Logging.warn("Failed to retrieve CDSE credentials from credential manager.");
+            Logging.warn("Current credential manager is of type ''{0}''", cm.getClass().getName());
+            return null;
+        }
+    }
+
+    /**
+     * Stores the provided Copernicus Data Space Ecosystem (CDSE) credentials in the
+     * JOSM preferences if the user name is not blank and the password is not empty.
+     *
+     * @param userName The CDSE user name.
+     * @param password The CDSE password.
+     * @return {@code PasswordAuthentication} which was stored or {@code null} if
+     *         the provided user name is blank, the password is empty or an
+     *         exception occurred when trying to store the credentials.
+     */
+    public static PasswordAuthentication storeCopernicusCredentials(String userName, char[] password) {
+        if (userName.trim().isBlank()) {
+            return null;
+        }
+        if (password.length < 1) {
+            return null;
+        }
+        CredentialsAgent cm = CredentialsManager.getInstance();
+        try {
+            PasswordAuthentication pa = new PasswordAuthentication(userName.trim(), password);
+            cm.store(RequestorType.SERVER, COPERNICUS_SSO_HOST, pa);
+            return pa;
+        } catch (CredentialsAgentException e) {
+            Logging.error(e);
+            Logging.warn("Elevation: Failed to save CDSE credentials to credential manager.");
+            Logging.warn("Elevation: Current credential manager is of type ''{0}''", cm.getClass().getName());
+            return null;
+        }
+    }
+
+    /**
+     * Removes stored Copernicus Data Space Ecosystem credentials from JOSM by
+     * setting them to empty strings.
+     *
+     * @return {@code true} if removing the credentials succeeded or no credentials
+     *         were stored.
+     */
+    public static boolean removeCopernicusCredentials() {
+        PasswordAuthentication existingCredentials = lookupEarthdataCredentials();
+        if (existingCredentials == null) {
+            return true;
+        }
+        CredentialsAgent cm = CredentialsManager.getInstance();
+        try {
+            PasswordAuthentication pa = new PasswordAuthentication("", new char[0]);
+            cm.store(RequestorType.SERVER, COPERNICUS_SSO_HOST, pa);
+            return true;
+        } catch (CredentialsAgentException e) {
+            Logging.error(e);
+            Logging.warn("Elevation: Failed to save CDSE credentials to credential manager.");
+            Logging.warn("Elevation: Current credential manager is of type ''{0}''", cm.getClass().getName());
+            return false;
         }
     }
 

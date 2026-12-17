@@ -46,7 +46,7 @@ public class ElevationTileCache {
 
     private final CopyOnWriteArrayList<ElevationTileCacheListener> listeners = new CopyOnWriteArrayList<>();
 
-    private boolean autoDownloadEnabled = false;
+    private boolean earthdataAutoDownloadEnabled = false;
 
     // TODO: Consider relocating / per-source download executor?
     protected static ExecutorService fileDownloadExecutor = Executors.newFixedThreadPool(2);
@@ -470,30 +470,30 @@ public class ElevationTileCache {
     }
 
     /**
-     * Returns whether automatic downloading of missing elevation files is enabled.
+     * Returns whether automatic downloading of missing elevation files from NASA Earthdata is enabled.
      *
      * @return {@code true} if enabled, {@code false} otherwise.
      */
-    public boolean isAutoDownloadEnabled() {
-        return autoDownloadEnabled;
+    public boolean isEarthdataAutoDownloadEnabled() {
+        return earthdataAutoDownloadEnabled;
     }
 
     /**
-     * Enables or disables automatic downloading of missing elevation tiles.
+     * Enables or disables automatic downloading of missing SRTM tiles from NASA Earthdata.
      *
      * @param enabled {@code true} enables auto-download, {@code false} disables it.
      */
-    public void setAutoDownloadEnabled(boolean enabled) {
+    public void setEarthdataAutoDownloadEnabled(boolean enabled) {
         // Nothing else to do if the enabled status is unchanged
-        if (autoDownloadEnabled == enabled) {
+        if (earthdataAutoDownloadEnabled == enabled) {
             return;
         }
-        autoDownloadEnabled = enabled;
+        earthdataAutoDownloadEnabled = enabled;
 
-        if (autoDownloadEnabled) {
+        if (earthdataAutoDownloadEnabled) {
             // TODO: If auto-downloading was (re-)enabled, try to download all SRTM tiles
             // that are missing or previously failed to download.
-            Logging.info("Elevation: Enabled auto-downloading of SRTM files");
+            Logging.info("Elevation: Enabled auto-downloading of SRTM files from NASA Earthdata");
         }
     }
 

@@ -402,15 +402,15 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
         int rasterPixelWidth = Math.abs(p2.x - p1.x);
         int rasterPixelHeight = Math.abs(p2.y - p1.y);
 
-        // Compute grid steps to skip grid points
-        // Skip more grid points if further zoomed out from the map
-        int gridStepLon = (int) Math
-                .round(elevationRaster.getWidth() / (double) rasterPixelWidth * ElevationLayer.PIXELS_PER_GRID_POINT);
-        int gridStepLat = (int) Math
-                .round(elevationRaster.getHeight() / (double) rasterPixelHeight * ElevationLayer.PIXELS_PER_GRID_POINT);
+        // Compute raster steps to skip raster points
+        // Skip more raster points if further zoomed out from the map
+        int rasterStepLon = (int) Math
+                .round(elevationRaster.getWidth() / (double) rasterPixelWidth * ElevationLayer.PIXELS_PER_RASTER_POINT);
+        int rasterStepLat = (int) Math.round(
+                elevationRaster.getHeight() / (double) rasterPixelHeight * ElevationLayer.PIXELS_PER_RASTER_POINT);
         // Ensure that the steps are always at least 1
-        gridStepLon = Math.max(gridStepLon, 1);
-        gridStepLat = Math.max(gridStepLat, 1);
+        rasterStepLon = Math.max(rasterStepLon, 1);
+        rasterStepLat = Math.max(rasterStepLat, 1);
 
         // The size of the marker of an elevation data point in display coordinates
         final int markerSize = 3;
@@ -419,13 +419,13 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
         // Offset initial value outside screen
         int lastLabeledY = rasterPixelHeight - 1 + (eleStringDisplayHeight - eleStringDisplayHeight / 2);
 
-        for (int latIndex = 0; latIndex < elevationRaster.getHeight(); latIndex += gridStepLat) {
+        for (int latIndex = 0; latIndex < elevationRaster.getHeight(); latIndex += rasterStepLat) {
             // Last x position where label text was drawn
             // Offset initial value outside screen
             int lastLabeledX = -(eleStringDisplayWidth + markerSize) - 1;
             int textY = lastLabeledY;
 
-            for (int lonIndex = 0; lonIndex < elevationRaster.getWidth(); lonIndex += gridStepLon) {
+            for (int lonIndex = 0; lonIndex < elevationRaster.getWidth(); lonIndex += rasterStepLon) {
                 LatLonEle latLonEle = elevationRaster.getLatLonEle(latIndex, lonIndex);
 
                 Point p = mapView.getPoint(latLonEle);

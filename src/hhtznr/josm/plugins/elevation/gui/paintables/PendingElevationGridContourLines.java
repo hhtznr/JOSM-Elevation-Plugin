@@ -224,17 +224,17 @@ public class PendingElevationGridContourLines extends ElevationDataConsumer {
             // Determine resolution of elevation grid relative to screen pixels
             int gridViewWidth = gridView.getWidth();
             int gridViewHeight = gridView.getHeight();
-            // Compute grid steps to skip grid points
-            // Skip more grid points if further zoomed out from the map
-            int gridStepLon = (int) Math
-                    .round((double) gridViewWidth / (double) gridViewPixelWidth * ElevationLayer.PIXELS_PER_GRID_POINT);
-            int gridStepLat = (int) Math.round(
-                    (double) gridViewHeight / (double) gridViewPixelHeight * ElevationLayer.PIXELS_PER_GRID_POINT);
+            // Compute raster steps to skip raster points
+            // Skip more raster points if further zoomed out from the map
+            int rasterStepLon = (int) Math
+                    .round((double) gridViewWidth / (double) gridViewPixelWidth * ElevationLayer.PIXELS_PER_RASTER_POINT);
+            int rasterStepLat = (int) Math.round(
+                    (double) gridViewHeight / (double) gridViewPixelHeight * ElevationLayer.PIXELS_PER_RASTER_POINT);
             // Ensure that the steps are always at least 1
-            gridStepLon = Math.max(gridStepLon, 1);
-            gridStepLat = Math.max(gridStepLat, 1);
+            rasterStepLon = Math.max(rasterStepLon, 1);
+            rasterStepLat = Math.max(rasterStepLat, 1);
 
-            ContourLines result = gridView.getContourLines(isostep, gridStepLat, gridStepLon, lowerCutoffElevation,
+            ContourLines result = gridView.getContourLines(isostep, rasterStepLat, rasterStepLon, lowerCutoffElevation,
                     upperCutoffElevation);
             return publishContourLines(result);
         } finally {

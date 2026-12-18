@@ -409,22 +409,22 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
         int rasterPixelWidth = Math.abs(p2.x - p1.x);
         int rasterPixelHeight = Math.abs(p2.y - p1.y);
 
-        // Compute grid steps to skip grid points
-        // Skip more grid points if further zoomed out from the map
-        int gridStepLon = (int) Math
-                .round(currentElevationRaster.getWidth() / (double) rasterPixelWidth * PIXELS_PER_GRID_POINT);
-        int gridStepLat = (int) Math
-                .round(currentElevationRaster.getHeight() / (double) rasterPixelHeight * PIXELS_PER_GRID_POINT);
+        // Compute raster steps to skip raster points
+        // Skip more raster points if further zoomed out from the map
+        int rasterStepLon = (int) Math
+                .round(currentElevationRaster.getWidth() / (double) rasterPixelWidth * PIXELS_PER_RASTER_POINT);
+        int rasterStepLat = (int) Math
+                .round(currentElevationRaster.getHeight() / (double) rasterPixelHeight * PIXELS_PER_RASTER_POINT);
         // Ensure that the steps are always at least 1
-        gridStepLon = Math.max(gridStepLon, 1);
-        gridStepLat = Math.max(gridStepLat, 1);
+        rasterStepLon = Math.max(rasterStepLon, 1);
+        rasterStepLat = Math.max(rasterStepLat, 1);
 
         // The size of the marker of an elevation data point in display coordinates
         final int markerSize = 3;
 
         DrawUtils.NonOverlappingTextRenderer textRenderer = new DrawUtils.NonOverlappingTextRenderer();
-        for (int latIndex = 0; latIndex < currentElevationRaster.getHeight(); latIndex += gridStepLat) {
-            for (int lonIndex = 0; lonIndex < currentElevationRaster.getWidth(); lonIndex += gridStepLon) {
+        for (int latIndex = 0; latIndex < currentElevationRaster.getHeight(); latIndex += rasterStepLat) {
+            for (int lonIndex = 0; lonIndex < currentElevationRaster.getWidth(); lonIndex += rasterStepLon) {
                 LatLonEle latLonEle = currentElevationRaster.getLatLonEle(latIndex, lonIndex);
 
                 Point p = mapView.getPoint(latLonEle);
@@ -574,18 +574,18 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
                         Point p2 = mapView.getPoint(gridViewBounds.getMax());
                         int gridViewPixelWidth = Math.abs(p2.x - p1.x);
                         int gridViewPixelHeight = Math.abs(p2.y - p1.y);
-                        // Compute grid steps to skip grid points
-                        // Skip more grid points if further zoomed out from the map
-                        int gridStepLon = (int) Math
-                                .round((double) gridViewWidth / (double) gridViewPixelWidth * PIXELS_PER_GRID_POINT);
-                        int gridStepLat = (int) Math
-                                .round((double) gridViewHeight / (double) gridViewPixelHeight * PIXELS_PER_GRID_POINT);
+                        // Compute raster steps to skip raster points
+                        // Skip more raster points if further zoomed out from the map
+                        int rasterStepLon = (int) Math
+                                .round((double) gridViewWidth / (double) gridViewPixelWidth * PIXELS_PER_RASTER_POINT);
+                        int rasterStepLat = (int) Math.round(
+                                (double) gridViewHeight / (double) gridViewPixelHeight * PIXELS_PER_RASTER_POINT);
                         // Ensure that the steps are always at least 1
-                        gridStepLon = Math.max(gridStepLon, 1);
-                        gridStepLat = Math.max(gridStepLat, 1);
+                        rasterStepLon = Math.max(rasterStepLon, 1);
+                        rasterStepLat = Math.max(rasterStepLat, 1);
 
-                        computedContourLines = new ContourLines(gridView, contourLineIsostep, gridStepLat, gridStepLon,
-                                lowerCutoffElevation, upperCutoffElevation);
+                        computedContourLines = new ContourLines(gridView, contourLineIsostep, rasterStepLat,
+                                rasterStepLon, lowerCutoffElevation, upperCutoffElevation);
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();

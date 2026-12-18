@@ -26,8 +26,8 @@ public class MarchingSquares {
 
     private final ElevationGridView elevationGridView;
     private final short[] isovalues;
-    private final int gridStepLat;
-    private final int gridStepLon;
+    private final int rsaterStepLat;
+    private final int rasterStepLon;
 
     /**
      * Creates a new instance of the Marching Squares algorithm dedicated to
@@ -43,46 +43,31 @@ public class MarchingSquares {
      *                          elevation raster and less or equal to the maximum
      *                          value of the elevation raster. Otherwise,
      *                          computation effort will be wasted.
-     */
-    public MarchingSquares(ElevationGridView elevationGridView, short[] isovalues) {
-        this(elevationGridView, isovalues, 1, 1);
-    }
-
-    /**
-     * Creates a new instance of the Marching Squares algorithm dedicated to
-     * computing contour lines from elevation raster data.
-     *
-     * @param elevationGridView The view on an elevation grid from which elevation
-     *                          data should be obtained.
-     * @param isovalues         An array of elevation values defining the isolevels,
-     *                          i.e. the elevation values for which contour lines
-     *                          should be generated, e.g.
-     *                          {@code { 650, 660, 670, 680 }}. The isovalues should
-     *                          be greater or equal to the minimum value of the
-     *                          elevation raster and less or equal to the maximum
-     *                          value of the elevation raster. Otherwise,
-     *                          computation effort will be wasted.
-     * @param gridStepLat       The step in latitude direction when iterating over
-     *                          the elevation grid upon computing the contour lines.
-     *                          If the step is {@code 1}, each grid point will be
-     *                          considered. If the step is {@code 2}, only each 2nd
-     *                          grid point will be conidered, etc. Value must be
+     * @param rasterStepLat     The step in latitude direction when iterating over
+     *                          the pixel raster of the elevation grid upon
+     *                          computing the contour lines. If the step is
+     *                          {@code 1}, each grid point will be considered. If
+     *                          the step is {@code 2}, only each 2nd grid point will
+     *                          be conidered, etc. Value must be {@code >= 1}.
+     * @param rasterStepLon     The step in longitude direction when iterating over
+     *                          the pixel raster of the elevation grid upon
+     *                          computing the contour lines. Value must be
      *                          {@code >= 1}.
-     * @param gridStepLon       The step in longitude direction when iterating over
-     *                          the elevation grid upon computing the contour lines.
-     *                          Value must be {@code >= 1}.
      */
-    public MarchingSquares(ElevationGridView elevationGridView, short[] isovalues, int gridStepLat, int gridStepLon) {
-        if (gridStepLat < 1) {
-            throw new IllegalArgumentException("Grid step in latitude direction must be >= 1! Given: " + gridStepLat);
+    public MarchingSquares(ElevationGridView elevationGridView, short[] isovalues, int rasterStepLat,
+            int rasterStepLon) {
+        if (rasterStepLat < 1) {
+            throw new IllegalArgumentException(
+                    "Raster step in latitude direction must be >= 1! Given: " + rasterStepLat);
         }
-        if (gridStepLon < 1) {
-            throw new IllegalArgumentException("Grid step in longitude direction must be >= 1f! Given: " + gridStepLon);
+        if (rasterStepLon < 1) {
+            throw new IllegalArgumentException(
+                    "Raster step in longitude direction must be >= 1f! Given: " + rasterStepLon);
         }
         this.elevationGridView = elevationGridView;
         this.isovalues = isovalues;
-        this.gridStepLat = gridStepLat;
-        this.gridStepLon = gridStepLon;
+        this.rsaterStepLat = rasterStepLat;
+        this.rasterStepLon = rasterStepLon;
     }
 
     /**
@@ -153,14 +138,14 @@ public class MarchingSquares {
         int lastLatIndex = rasterHeight - 1;
         int latIndexNorth = 0;
         for (int latIndexSouth = 0; latIndexSouth < lastLatIndex; latIndexSouth = latIndexNorth) {
-            latIndexNorth = (int) Math.min(lastLatIndex, (long) latIndexSouth + gridStepLat);
+            latIndexNorth = (int) Math.min(lastLatIndex, (long) latIndexSouth + rsaterStepLat);
 
             // The cell to the west of the currently processed cell
             Cell cellToWest = null;
             int lastLonIndex = rasterWidth - 1;
             int lonIndexEast = 0;
             for (int lonIndexWest = 0; lonIndexWest < lastLonIndex; lonIndexWest = lonIndexEast) {
-                lonIndexEast = (int) Math.min(lastLonIndex, (long) lonIndexWest + gridStepLon);
+                lonIndexEast = (int) Math.min(lastLonIndex, (long) lonIndexWest + rasterStepLon);
                 // The cell to the south of the currently processed cell
                 Cell cellToSouth = previousCellRowToSouth[lonIndexWest];
                 // Get the elevation values and the edge coordinates

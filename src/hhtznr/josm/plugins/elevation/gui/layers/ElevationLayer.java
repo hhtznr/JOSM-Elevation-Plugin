@@ -27,7 +27,7 @@ public abstract class ElevationLayer extends Layer {
      * from the map, computation effort can be reduced. At the same time, lowered
      * contour line accuracy is not of concern if zoomed out in the map view.
      */
-    public static final int PIXELS_PER_GRID_POINT = 4;
+    public static final int PIXELS_PER_RASTER_POINT = 4;
 
     private final Icon icon;
 

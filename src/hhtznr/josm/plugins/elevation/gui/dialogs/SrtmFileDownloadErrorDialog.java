@@ -62,8 +62,8 @@ public class SrtmFileDownloadErrorDialog implements ElevationFileDownloadListene
 
         String title = "Error downloading SRTM tile " + srtmTileId;
         String message = exception.getMessage();
-        if (exception instanceof ElevationFileDownloader.HTTPException) {
-            ElevationFileDownloader.HTTPException httpException = (ElevationFileDownloader.HTTPException) exception;
+        if (exception instanceof ElevationFileDownloader.HttpException) {
+            ElevationFileDownloader.HttpException httpException = (ElevationFileDownloader.HttpException) exception;
             String advice = httpException.getAdvice();
             if (advice != null) {
                 message = "<html>" + Utils.escapeReservedCharactersHTML(message) + "<br><br>"

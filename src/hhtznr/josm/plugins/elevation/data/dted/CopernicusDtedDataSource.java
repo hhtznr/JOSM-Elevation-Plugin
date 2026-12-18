@@ -1,6 +1,6 @@
 package hhtznr.josm.plugins.elevation.data.dted;
 
-import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
@@ -50,9 +50,8 @@ public class CopernicusDtedDataSource extends ElevationDataSource {
     }
 
     @Override
-    public Path getLocalElevationDataFile(LatLonElevationGridTileId tileId) throws IOException {
-        String zipFileName = CopernicusDtedFiles.toCopernicusZipFileName(tileId, productType);
-        return getDataDirectory().resolve(zipFileName);
+    public String getElevationFileName(LatLonElevationGridTileId tileId) throws InvalidPathException {
+        return CopernicusDtedFiles.toCopernicusZipFileName(tileId, productType);
     }
 
     @Override

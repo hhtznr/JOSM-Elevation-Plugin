@@ -22,6 +22,7 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.srtm.EarthdataSrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 
@@ -217,15 +218,16 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
             throw new InterruptedException(
                     "Download of SRTM tile " + srtmTileId + " from source " + elevationDataSource + " interrupted.");
         }
-        if (!(elevationDataSource instanceof SrtmDataSource)) {
-            throw new IllegalArgumentException("Data source must be an instance of " + SrtmDataSource.class.toString()
+        if (!(elevationDataSource instanceof EarthdataSrtmDataSource)) {
+            throw new IllegalArgumentException("Data source must be an instance of " + EarthdataSrtmDataSource.class.toString()
                     + ", not " + elevationDataSource.getClass().toString());
         }
-        SrtmDataSource srtmDataSource = (SrtmDataSource) elevationDataSource;
+        EarthdataSrtmDataSource earthdataSrtmDataSource = (EarthdataSrtmDataSource) elevationDataSource;
 
-        SrtmTile.Type srtmType = srtmDataSource.getSrtmTileType();
+        SrtmTile.Type srtmType = earthdataSrtmDataSource.getSrtmTileType();
         // Earthdata URLs look like this:
         // https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/SRTMGL1.003/N00E013.SRTMGL1.hgt/N00E013.SRTMGL1.hgt.zip
+        // TODO: Consider replacing by name generator method from data source
         String srtmFileBaseName = SrtmFiles.getEarthdataSrtmFileName(tileId, srtmType);
         String srtmFileName = srtmFileBaseName + ".zip";
         String urlComponent = String.join("/", srtmFileBaseName, srtmFileName);
@@ -241,14 +243,14 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
         } else {
             Logging.info("Elevation: Tyring to download SRTM file " + srtmFileName + " without authentication.");
         }
-        downloadStarted(tileId, srtmDataSource);
+        downloadStarted(tileId, earthdataSrtmDataSource);
         Path srtmFile = null;
 
         URL url = null;
         try {
-            url = new URL(srtmDataSource.getDownloadBaseURL(), urlComponent);
+            url = new URL(earthdataSrtmDataSource.getDownloadBaseUrl(), urlComponent);
         } catch (MalformedURLException e) {
-            downloadFailed(tileId, srtmDataSource, e);
+            downloadFailed(tileId, earthdataSrtmDataSource, e);
             return Optional.empty();
         }
         HttpClient httpClient = HttpClient.create(url);
@@ -258,7 +260,7 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
                 oAuthToken.sign(httpClient);
             } catch (OAuthException e) {
                 Logging.error("Elevation: " + e.toString());
-                downloadFailed(tileId, srtmDataSource, e);
+                downloadFailed(tileId, earthdataSrtmDataSource, e);
                 return Optional.empty();
             }
         }
@@ -301,7 +303,7 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
                 if (advice != null) {
                     Logging.info("Elevation: " + advice);
                 }
-                downloadFailed(tileId, srtmDataSource, new HTTPException(url, httpClient.getResponse(), advice));
+                downloadFailed(tileId, earthdataSrtmDataSource, new HttpException(url, httpClient.getResponse(), advice));
                 return Optional.empty();
             }
             InputStream in = httpClient.getResponse().getContent();
@@ -311,7 +313,7 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
         } catch (IOException e) {
             Logging.error("Elevation: Downloading SRTM file " + srtmFileName + " failed due to I/O Exception: "
                     + e.toString());
-            downloadFailed(tileId, srtmDataSource, e);
+            downloadFailed(tileId, earthdataSrtmDataSource, e);
             return Optional.empty();
         } finally {
             httpClient.disconnect();
@@ -323,13 +325,13 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
             String errorMessage = "Elevation: Downloaded compressed SRTM file " + srtmFileName
                     + " did not contain a file with the expected SRTM tile ID!";
             Logging.error(errorMessage);
-            downloadFailed(tileId, srtmDataSource, new IOException(errorMessage));
+            downloadFailed(tileId, earthdataSrtmDataSource, new IOException(errorMessage));
             return Optional.empty();
         }
 
         Logging.info("Elevation: Successfully downloaded SRTM file " + srtmFile.getFileName().toString()
                 + " to SRTM directory: " + elevationDataSource.getDataDirectory().toString());
-        downloadSucceeded(tileId, srtmFile, srtmDataSource);
+        downloadSucceeded(tileId, srtmFile, earthdataSrtmDataSource);
         return Optional.of(srtmFile);
     }
 

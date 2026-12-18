@@ -1,7 +1,9 @@
 package hhtznr.josm.plugins.elevation.data;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -136,15 +138,49 @@ public abstract class ElevationDataSource {
     }
 
     /**
-     * Determines the elevation file for the given tile ID from the data directory
-     * of this data source if it exists.
+     * Returns the file name of the elevation file with the specified tile ID
+     * adhering to the file name conventions of this elevation data source.
      *
-     * @param tileId The generic ID of the elevation file.
+     * @param tileId The generic ID of the elevation tile.
+     * @return The file name of the elevation file with the specified tile ID.
+     */
+    public abstract String getElevationFileName(LatLonElevationGridTileId tileId);
+
+    /**
+     * Determines the path of the data file for the specified tile ID in the local
+     * data directory, regardless whether the file exists or not.
+     *
+     * @param tileId The generic ID of the elevation tile.
+     * @return The path of the data file.
+     * @throws InvalidPathException if the path string cannot be converted to a
+     *                              {@code Path}.
+     */
+    public Path getLocalElevationDataFilePath(LatLonElevationGridTileId tileId) throws InvalidPathException {
+        String fileName = getElevationFileName(tileId);
+        return getDataDirectory().resolve(fileName);
+    }
+
+    /**
+     * Determines the elevation file for the specified tile ID from the data
+     * directory of this data source if it exists.
+     *
+     * @param tileId The generic ID of the elevation tile.
      * @return The elevation file for the given tile ID from this source.
      * @throws IOException if no elevation file exists for the provided ID or
      *                     another I/O exception occurs.
      */
-    public abstract Path getLocalElevationDataFile(LatLonElevationGridTileId tileId) throws IOException;
+    public Path getLocalElevationDataFile(LatLonElevationGridTileId tileId) throws IOException {
+        Path filePath = getLocalElevationDataFilePath(tileId);
+        if (!Files.isRegularFile(filePath)) {
+            if (Files.exists(filePath)) {
+                throw new FileNotFoundException("File '" + filePath.toAbsolutePath().toString() + "' does not exist");
+            }
+            throw new IOException(
+                    "File '" + filePath.toAbsolutePath().toString() + "' exists, but is not a regular file");
+        }
+        return filePath;
+
+    }
 
     /**
      * Returns whether the elevation tile identified by the given ID is known to be

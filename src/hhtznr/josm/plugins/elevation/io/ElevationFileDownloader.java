@@ -1,5 +1,7 @@
 package hhtznr.josm.plugins.elevation.io;
 
+import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -34,7 +36,7 @@ public abstract class ElevationFileDownloader {
     /**
      * Exception class for treating HTTP errors as exceptions.
      */
-    public static class HTTPException extends Exception {
+    public static class HttpException extends IOException {
 
         private static final long serialVersionUID = 1L;
         private final URL url;
@@ -48,7 +50,7 @@ public abstract class ElevationFileDownloader {
          * @param response The HTTP error response of the host.
          * @param advice   Advice how to resolve the error.
          */
-        public HTTPException(URL url, HttpClient.Response response, String advice) {
+        public HttpException(URL url, HttpClient.Response response, String advice) {
             super("Host " + url.getHost() + " responded: " + response.getResponseCode() + " - "
                     + response.getResponseMessage());
             this.url = url;
@@ -72,6 +74,18 @@ public abstract class ElevationFileDownloader {
          */
         public HttpClient.Response getResponse() {
             return response;
+        }
+
+        /**
+         * Returns whether a retry makes sense.
+         *
+         * @return {@code true} if a retry makes sense, {@code false} otherwise.
+         */
+        public boolean isRetryable() {
+            int code = response.getResponseCode();
+            // 401, 429, > =500
+            return code == HttpURLConnection.HTTP_UNAUTHORIZED || code == 429
+                    || code >= HttpURLConnection.HTTP_INTERNAL_ERROR;
         }
 
         /**

@@ -24,8 +24,15 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 public class DtedFileReader extends ElevationFileReader {
 
     private static final int UHL_SIZE = 80;
-    // private static final int DSI_SIZE = 648;
-    // private static final int ACC_SIZE = 2700;
+    private static final int UHL_LONGITUDE_ORIGIN_OFFSET = 4;
+    private static final int UHL_LATITUDE_ORIGIN_OFFSET = 12;
+    private static final int UHL_LONGITUDE_INTERVAL_OFFSET = 20;
+    private static final int UHL_LATITUDE_INTERVAL_OFFSET = 24;
+    private static final int UHL_COLUMNS_OFFSET = 47;
+    private static final int UHL_ROWS_OFFSET = 51;
+    private static final double TENTHS_OF_ARCSECONDS_PER_DEGREE = 36000.0;
+    private static final double TILE_EXTENT_TOLERANCE = 1e-6;
+    private static final double ORIGIN_TOLERANCE = 1e-8;
 
     /**
      * Creates a new DTED file reader that reads raw DTED files.
@@ -56,13 +63,15 @@ public class DtedFileReader extends ElevationFileReader {
 
     /**
      * Reads a DTED tile from an input stream. The caller retains ownership of the
-     * stream.
+     * stream.<br>
+     * DTED stores longitude profiles west to east, with each profile's latitude
+     * samples running south to north.
      *
      * @param inputStream    The input stream.
      * @param tileId         The generic ID of the DTED tile.
      * @param dtedDataSource The original data source of the DTED data.
      * @return An in-memory tile containing the elevation data read from the input
-     *         stream.
+     *         stream. The tile data is organized in latitude-major order.
      * @throws IOException                   the stream has been closed and the
      *                                       contained input stream does not support
      *                                       reading after close, or another I/O
@@ -85,19 +94,27 @@ public class DtedFileReader extends ElevationFileReader {
             throw new InvalidElevationDataException("Not a valid DTED file: missing UHL");
         }
 
-        // Number of longitude profiles and latitude samples
-        int columns = parseInt(uhl, 46, 4);
-        int rows = parseInt(uhl, 50, 4);
+        // Validate alignment of the southwesternmost sample with the tile ID.
+        double rasterOriginLon = parseCoordinate(uhl, UHL_LONGITUDE_ORIGIN_OFFSET, true);
+        double rasterOriginLat = parseCoordinate(uhl, UHL_LATITUDE_ORIGIN_OFFSET, false);
+        double longitudeInterval = parseInterval(uhl, UHL_LONGITUDE_INTERVAL_OFFSET);
+        double latitudeInterval = parseInterval(uhl, UHL_LATITUDE_INTERVAL_OFFSET);
 
-        if (columns <= 0 || rows <= 0) {
+        // Number of longitude profiles and latitude samples. UHL field offsets
+        // below are zero-based; the DTED specification numbers fields from one.
+        int columns = parseInt(uhl, UHL_COLUMNS_OFFSET, 4);
+        int rows = parseInt(uhl, UHL_ROWS_OFFSET, 4);
+        if (columns < 2 || rows < 2) {
             throw new InvalidElevationDataException("Invalid DTED dimensions");
         }
+        validateTileGeometry(tileId, rasterOriginLat, rasterOriginLon, latitudeInterval, longitudeInterval, rows,
+                columns);
 
         short[] elevationData = new short[rows * columns];
 
         /**
-         * For DTED, the file is stored as longitude profiles, with each profile
-         * containing latitude samples from south to north Data layout.<br>
+         * For DTED, the file is stored as longitude profiles from west to east, with
+         * each profile containing latitude samples from south to north data layout.<br>
          * {@code columns} is the number of longitude profiles and {@code rows} is the
          * number of latitude samples per profile, following the DTED header
          * terminology.
@@ -124,8 +141,7 @@ public class DtedFileReader extends ElevationFileReader {
 
                 short elevation = (short) (negative ? -magnitude : magnitude);
 
-                // Place elevation sample at row-major destination
-                elevationData[lonIndex * rows + latIndex] = elevation;
+                elevationData[latIndex * columns + lonIndex] = elevation;
             }
 
             dataInputStream.readFully(reservedBytes, 0, 4);
@@ -134,7 +150,55 @@ public class DtedFileReader extends ElevationFileReader {
         int tileWidth = columns;
         int tileHeight = rows;
 
-        return new CopernicusDtedTile(tileId, elevationData, tileWidth, tileHeight, dtedDataSource);
+        return new CopernicusDtedTile(tileId, elevationData, tileWidth, tileHeight, latitudeInterval, longitudeInterval,
+                dtedDataSource);
+    }
+
+    private static double parseCoordinate(byte[] data, int offset, boolean longitude)
+            throws InvalidElevationDataException {
+        String coordinate = new String(data, offset, 8, java.nio.charset.StandardCharsets.US_ASCII);
+        int degrees = parseInt(data, offset, 3);
+        int minutes = parseInt(data, offset + 3, 2);
+        int seconds = parseInt(data, offset + 5, 2);
+        char hemisphere = coordinate.charAt(7);
+        boolean validHemisphere = longitude ? hemisphere == 'E' || hemisphere == 'W'
+                : hemisphere == 'N' || hemisphere == 'S';
+        int maxDegrees = longitude ? 180 : 90;
+        if (!validHemisphere || minutes > 59 || seconds > 59 || degrees > maxDegrees
+                || (degrees == maxDegrees && (minutes != 0 || seconds != 0))) {
+            throw new InvalidElevationDataException(
+                    "Invalid DTED " + (longitude ? "longitude" : "latitude") + " origin in UHL");
+        }
+
+        double value = degrees + minutes / 60.0 + seconds / 3600.0;
+        return hemisphere == 'W' || hemisphere == 'S' ? -value : value;
+    }
+
+    private static double parseInterval(byte[] data, int offset) throws InvalidElevationDataException {
+        int interval = parseInt(data, offset, 4);
+        if (interval <= 0) {
+            throw new InvalidElevationDataException("Invalid DTED raster interval in UHL: " + interval);
+        }
+        // UHL intervals are specified in tenths of an arc-second.
+        return interval / TENTHS_OF_ARCSECONDS_PER_DEGREE;
+    }
+
+    private static void validateTileGeometry(LatLonElevationGridTileId tileId, double rasterOriginLat,
+            double rasterOriginLon, double latitudeInterval, double longitudeInterval, int rows, int columns)
+            throws InvalidElevationDataException {
+        if (Math.abs(rasterOriginLat - tileId.getLatitude()) > ORIGIN_TOLERANCE
+                || Math.abs(rasterOriginLon - tileId.getLongitude()) > ORIGIN_TOLERANCE) {
+            throw new InvalidElevationDataException("DTED UHL origin (" + rasterOriginLat + ", " + rasterOriginLon
+                    + ") does not match tile ID " + tileId.toCopernicusId());
+        }
+
+        double latitudeExtent = (rows - 1) * latitudeInterval;
+        double longitudeExtent = (columns - 1) * longitudeInterval;
+        if (Math.abs(latitudeExtent - CopernicusDtedTile.COPERNICUS_DTED_TILE_ARC_DEGREES) > TILE_EXTENT_TOLERANCE
+                || Math.abs(longitudeExtent
+                        - CopernicusDtedTile.COPERNICUS_DTED_TILE_ARC_DEGREES) > TILE_EXTENT_TOLERANCE) {
+            throw new InvalidElevationDataException("DTED raster dimensions and intervals do not span one degree");
+        }
     }
 
     private static int parseInt(byte[] data, int offset, int length) throws InvalidElevationDataException {

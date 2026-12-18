@@ -44,6 +44,8 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
     public static final double COPERNICUS_DTED_TILE_ARC_DEGREES = 1.0;
 
     private final CopernicusDtedFiles.DtedProductType productType;
+    private final double latitudeInterval;
+    private final double longitudeInterval;
     private short[] elevationData = null;
     private volatile boolean valid = false;
     private final Object lifeCycleLock = new Object();
@@ -51,25 +53,28 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
     /**
      * Creates a new Copernicus DTED tile.
      *
-     * @param tileId        The generic ID of the Copernicus DTED tile.
-     * @param elevationData The elevation data points or {@code null} if no data is
-     *                      available.
-     * @param tileWidth     The number of elevation data points in longitude
-     *                      direction.
-     * @param tileHeight    The number of elevation data points in latitude
-     *                      direction.
-     * @param dataSource    The original source of this Copernicus DTED tile.
+     * @param tileId            The generic ID of the Copernicus DTED tile.
+     * @param elevationData     The elevation data points or {@code null} if no data
+     *                          is available.
+     * @param tileWidth         The number of elevation data points in longitude
+     *                          direction.
+     * @param tileHeight        The number of elevation data points in latitude
+     *                          direction.
+     * @param latitudeInterval  Angular interval between adjacent latitude samples,
+     *                          in degrees.
+     * @param longitudeInterval Angular interval between adjacent longitude samples,
+     *                          in degrees.
+     * @param dataSource        The original source of this Copernicus DTED tile.
      */
     public CopernicusDtedTile(LatLonElevationGridTileId tileId, short[] elevationData, int tileWidth, int tileHeight,
-            CopernicusDtedDataSource dataSource) {
+            double latitudeInterval, double longitudeInterval, CopernicusDtedDataSource dataSource) {
         super(tileId, dataSource, tileWidth, tileHeight);
 
         this.productType = dataSource.getDtedProductType();
+        this.latitudeInterval = latitudeInterval;
+        this.longitudeInterval = longitudeInterval;
         this.elevationData = elevationData;
-
-        if (elevationData == null) {
-            valid = false;
-        }
+        valid = hasValidRasterData();
     }
 
     /**
@@ -82,8 +87,41 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
         super(tileId, null, 0, 0);
 
         this.productType = productType;
+        this.latitudeInterval = 0;
+        this.longitudeInterval = 0;
         this.elevationData = null;
         this.valid = false;
+    }
+
+    private boolean hasValidRasterData() {
+        if (elevationData == null || getTileWidth() < 2 || getTileHeight() < 2
+                || elevationData.length != (long) getTileWidth() * getTileHeight() || !Double.isFinite(latitudeInterval)
+                || !Double.isFinite(longitudeInterval) || latitudeInterval <= 0 || longitudeInterval <= 0) {
+            return false;
+        }
+
+        double extentTolerance = 1e-6;
+        return Math.abs((getTileHeight() - 1) * latitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance
+                && Math.abs(
+                        (getTileWidth() - 1) * longitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance;
+    }
+
+    /**
+     * Returns the angular interval between adjacent latitude samples, in degrees.
+     *
+     * @return The latitude interval.
+     */
+    public double getLatitudeInterval() {
+        return latitudeInterval;
+    }
+
+    /**
+     * Returns the angular interval between adjacent longitude samples, in degrees.
+     *
+     * @return The longitude interval.
+     */
+    public double getLongitudeInterval() {
+        return longitudeInterval;
     }
 
     /**
@@ -130,8 +168,8 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
             return new LatLonEle(latLon);
         }
 
-        double idLat = getId().getLatitude();
-        double idLon = getId().getLongitude();
+        int idLat = getId().getLatitude();
+        int idLon = getId().getLongitude();
 
         // Determine the array index at which to retrieve the elevation at the given
         // location
@@ -150,10 +188,8 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
                     + " is not within longitude range of Copernicus DTED tile from " + idLon + " to " + (idLon + 1));
         }
 
-        int maxLatIndex = getTileHeight() - 1;
-        int maxLonIndex = getTileWidth() - 1;
-        double latEleIndexD = (lat - idLat) * maxLatIndex;
-        double lonEleIndexD = (lon - idLon) * maxLonIndex;
+        double latEleIndexD = (lat - idLat) / latitudeInterval;
+        double lonEleIndexD = (lon - idLon) / longitudeInterval;
         int latEleIndex = (int) Math.round(latEleIndexD);
         int lonEleIndex = (int) Math.round(lonEleIndexD);
 
@@ -263,16 +299,12 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
 
     @Override
     public double getRasterLat(int latIndex) {
-        // Second term would be multiplied with COPERNICUS_DTED_TILE_ARC_DEGREES, which
-        // is 1.0.
-        return getId().getLatitude() + (latIndex / (double) (getTileHeight() - 1));
+        return getId().getLatitude() + latIndex * latitudeInterval;
     }
 
     @Override
     public double getRasterLon(int lonIndex) {
-        // Second term would be multiplied with COPERNICUS_DTED_TILE_ARC_DEGREES, which
-        // is 1.0.
-        return getId().getLongitude() + (lonIndex / (double) (getTileWidth() - 1));
+        return getId().getLongitude() + lonIndex * longitudeInterval;
     }
 
     /**

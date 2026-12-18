@@ -173,15 +173,14 @@ public abstract class ElevationDataSource {
      */
     public Path getLocalElevationDataFile(LatLonElevationGridTileId tileId) throws IOException {
         Path filePath = getLocalElevationDataFilePath(tileId);
-        if (!Files.isRegularFile(filePath)) {
-            if (Files.exists(filePath)) {
-                throw new FileNotFoundException("File '" + filePath.toAbsolutePath().toString() + "' does not exist");
+        if (Files.exists(filePath)) {
+            if (!Files.isRegularFile(filePath)) {
+                throw new IOException(
+                        "File '" + filePath.toAbsolutePath().toString() + "' exists, but is not a regular file");
             }
-            throw new IOException(
-                    "File '" + filePath.toAbsolutePath().toString() + "' exists, but is not a regular file");
+            return filePath;
         }
-        return filePath;
-
+        throw new FileNotFoundException("File '" + filePath.toAbsolutePath().toString() + "' does not exist");
     }
 
     /**

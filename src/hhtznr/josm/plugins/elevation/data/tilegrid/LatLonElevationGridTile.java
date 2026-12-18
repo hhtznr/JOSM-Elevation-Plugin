@@ -248,7 +248,8 @@ public abstract class LatLonElevationGridTile {
      *                 {@link #getTileHeight}{@code - 1}.
      * @param lonIndex The index in longitude direction. Range {@code 0} to
      *                 {@link #getTileWidth}{@code - 1}.
-     * @return The elevation value stored at the indices.
+     * @return The elevation value stored at the indices. No-data values are
+     *         provided as {@link LatLonEle#NO_VALID_ELEVATION}.
      */
     public abstract double getElevation(int latIndex, int lonIndex);
 

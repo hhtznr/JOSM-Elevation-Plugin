@@ -418,11 +418,8 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
         }
 
         LatLonElevationGridTile tile = elevationTiles[gridLatIndex * gridWidth + gridLonIndex];
-        double elevation = tile.getElevation(tileLatIndex, tileLonIndex);
-        if (isNoDataValue(elevation)) {
-            return LatLonEle.NO_VALID_ELEVATION;
-        }
-        return elevation;
+        // Either returns valid elevation or LatLonEle.NO_VALID_ELEVATION
+        return tile.getElevation(tileLatIndex, tileLonIndex);
     }
 
     @Override

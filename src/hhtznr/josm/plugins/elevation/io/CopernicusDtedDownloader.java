@@ -1,0 +1,265 @@
+package hhtznr.josm.plugins.elevation.io;
+
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.StringReader;
+import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.openstreetmap.josm.gui.progress.ProgressMonitor;
+import org.openstreetmap.josm.tools.HttpClient;
+import org.openstreetmap.josm.tools.Logging;
+
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
+import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedDataSource;
+import jakarta.json.Json;
+import jakarta.json.JsonArray;
+import jakarta.json.JsonObject;
+import jakarta.json.JsonReader;
+
+/**
+ * An instance of this class downloads files with elevation data in the DTED
+ * format from Copernicus Data Space Ecosystem (CDSE).
+ *
+ * @author Harald Hetzner
+ */
+public class CopernicusDtedDownloader extends ElevationFileDownloader {
+
+    /**
+     * The CDSE URL from which the IDs and other metadata of data products available for download can be requested.
+     */
+    public static final String CATALOGUE_URL = "https://catalogue.dataspace.copernicus.eu/odata/v1/Products";
+
+    private static final int MAX_ATTEMPTS = 3;
+
+    private final CopernicusAuth copernicusAuth;
+
+
+    /**
+     * Creates a new Copernicus DTED file downloader.
+     */
+    public CopernicusDtedDownloader() {
+        super();
+        copernicusAuth = new CopernicusAuth();
+    }
+
+    /**
+     * Tries to download a file for the specified tile ID from the specified source.
+     *
+     * @param tileId     The generic ID of the elevation file to download.
+     * @param dataSource The elevation data source from which to download.
+     * @return An optional either holding the downloaded path of the downloaded file
+     *         if download succeeded or being empty if it failed.
+     * @throws InterruptedException if the thread was interrupted while downloading.
+     */
+    @Override
+    public Optional<Path> download(LatLonElevationGridTileId tileId, ElevationDataSource dataSource)
+            throws InterruptedException {
+        String copernicusTileId = tileId.toCopernicusId();
+
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException(
+                    "Download of Copernicus tile " + copernicusTileId + " from source " + dataSource + " interrupted.");
+        }
+
+        if (!(dataSource instanceof CopernicusDtedDataSource)) {
+            throw new IllegalArgumentException("Data source must be an instance of "
+                    + CopernicusDtedDataSource.class.toString() + ", not " + dataSource.getClass().toString());
+        }
+        CopernicusDtedDataSource copernicusDtedDataSource = (CopernicusDtedDataSource) dataSource;
+
+        String copernicusDatasetId = copernicusDtedDataSource.getDtedProductType().toString();
+
+        // Try to find the most recent online product ID of the tile
+        Optional<String> productId;
+        try {
+            productId = findProductId(copernicusTileId, copernicusDatasetId);
+        } catch (IOException e) {
+            Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
+                    + " failed due to I/O Exception attempting to find Copernicus product: " + e.toString());
+            downloadFailed(tileId, copernicusDtedDataSource, e);
+            return Optional.empty();
+        }
+
+        // If no product ID was returned
+        if (productId.isEmpty()) {
+            String message = "No data product found for Copernicus DTED tile " + copernicusTileId + " in dataset "
+                    + copernicusDatasetId;
+            Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
+                    + " failed because no Copernicus product could be found for it");
+            downloadFailed(tileId, copernicusDtedDataSource, new FileNotFoundException(message));
+            return Optional.empty();
+        }
+
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Download of Copernicus DTED tile " + copernicusTileId + " from source "
+                    + copernicusDtedDataSource + " interrupted.");
+        }
+
+        Path zipFilePath;
+        try {
+            zipFilePath = copernicusDtedDataSource.getLocalElevationDataFilePath(tileId);
+        } catch (InvalidPathException e) {
+            Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
+                    + " failed because the download file path could not be created");
+            downloadFailed(tileId, copernicusDtedDataSource, e);
+            return Optional.empty();
+        }
+        try {
+            // May also throw InterruptedException
+            downloadProduct(tileId, copernicusDtedDataSource, productId.get(), zipFilePath, null);
+            Logging.info("Elevation: Successfully downloaded DTED file " + zipFilePath.getFileName().toString()
+                    + " to directory: " + dataSource.getDataDirectory().toString());
+            downloadSucceeded(tileId, zipFilePath, dataSource);
+            return Optional.of(zipFilePath);
+        } catch (IllegalArgumentException e) {
+            Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
+                    + " failed due to invalid product UUID: " + productId.get());
+            downloadFailed(tileId, copernicusDtedDataSource, e);
+            return Optional.empty();
+        } catch (HttpException e) {
+            int code = e.getResponse().getResponseCode();
+            String advice = null;
+            switch (code) {
+            case HttpURLConnection.HTTP_UNAUTHORIZED:
+                advice = "You may need to set up or correct your Copernicus Data Space Ecosystem credentials";
+                break;
+            default:
+                break;
+            }
+            Logging.warn("Elevation: Copernicus Data Space Ecosystem server responded: " + code + " "
+                    + e.getResponse().getResponseMessage());
+            if (advice != null) {
+                Logging.info("Elevation: " + advice);
+            }
+            return Optional.empty();
+        } catch (IOException e) {
+            Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
+                    + " failed due to I/O Exception: " + e.toString());
+            downloadFailed(tileId, copernicusDtedDataSource, e);
+            return Optional.empty();
+        }
+    }
+
+    private Optional<String> findProductId(String copernicusTileId, String copernicusDatasetId) throws IOException {
+        String filter = "Attributes/OData.CSC.StringAttribute/any(att:att/Name eq 'gridId'"
+                + " and att/OData.CSC.StringAttribute/Value eq '" + copernicusTileId + "')"
+                + " and Attributes/OData.CSC.StringAttribute/any(att:att/Name eq 'productType'"
+                + " and att/OData.CSC.StringAttribute/Value eq '" + copernicusDatasetId + "')" + " and Online eq true";
+
+        String query = "$filter=" + encode(filter) + "&$select=" + encode("Id,Name,PublicationDate") + "&$orderby="
+                + encode("PublicationDate desc") + "&$top=1";
+
+        String accessToken = copernicusAuth.getValidAccessToken();
+
+        HttpClient client = HttpClient.create(new URL(CATALOGUE_URL + "?" + query), "GET")
+                .setHeader("Authorization", "Bearer " + accessToken).setHeader("Accept", "application/json");
+
+        HttpClient.Response response = client.connect();
+        try {
+            String content = response.fetchContent();
+            if (response.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                throw new IOException("Catalogue request failed: " + response.getResponseCode() + " " + content);
+            }
+            try (JsonReader reader = Json.createReader(new StringReader(content))) {
+                JsonArray values = reader.readObject().getJsonArray("value");
+                if (values == null || values.isEmpty()) {
+                    return Optional.empty();
+                }
+                JsonObject first = values.getJsonObject(0);
+                return Optional.of(first.getString("Id"));
+            }
+        } finally {
+            response.disconnect();
+        }
+    }
+
+    private void downloadProduct(LatLonElevationGridTileId tileId, CopernicusDtedDataSource dataSource,
+            String productId, Path targetFilePath, ProgressMonitor monitor)
+            throws IllegalArgumentException, IOException, InterruptedException {
+        // The id ends up in a URL, so make sure it really is a UUID
+        // may throw IllegalArgumentException
+        UUID.fromString(productId);
+
+        Path tempFilePath = targetFilePath.resolveSibling(targetFilePath.getFileName() + ".part");
+        IOException last = null;
+
+        for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+            try {
+                fetchToFile(tileId, dataSource, productId, tempFilePath, monitor);
+                Files.move(tempFilePath, targetFilePath, StandardCopyOption.REPLACE_EXISTING);
+                return;
+            } catch (IOException e) {
+                last = e;
+                Files.deleteIfExists(tempFilePath);
+                if ((monitor != null && monitor.isCanceled())
+                        || (e instanceof HttpException && !((HttpException) e).isRetryable())) {
+                    throw e;
+                }
+                // May throw InterruptedException
+                Thread.sleep(2000L * attempt);
+            }
+        }
+        throw last;
+    }
+
+    private void fetchToFile(LatLonElevationGridTileId tileId, CopernicusDtedDataSource dataSource, String productId,
+            Path tempFilePath, ProgressMonitor monitor) throws IOException {
+        URL url = getDownloadURL(productId);
+        // fetch the token per attempt, so a refresh or re-login happens if needed
+        String accessToken = copernicusAuth.getValidAccessToken();
+        HttpClient client = HttpClient.create(url, "GET").setHeader("Authorization", "Bearer " + accessToken)
+                .setConnectTimeout(30_000).setReadTimeout(60_000);
+
+        HttpClient.Response response = client.connect();
+        try {
+            int code = response.getResponseCode();
+            if (code != HttpURLConnection.HTTP_OK) {
+                throw new HttpException(url, response, "");
+            }
+            long total = response.getContentLength(); // -1 if unknown
+            if (monitor != null && total > 0) {
+                monitor.setTicksCount((int) Math.min(Integer.MAX_VALUE, total / 1024));
+            }
+            try (InputStream in = response.getContent(); OutputStream out = Files.newOutputStream(tempFilePath)) {
+                downloadStarted(tileId, dataSource);
+                byte[] buf = new byte[64 * 1024];
+                long done = 0;
+                int n;
+                while ((n = in.read(buf)) >= 0) {
+                    if (monitor != null && monitor.isCanceled()) {
+                        throw new IOException("Download cancelled");
+                    }
+                    out.write(buf, 0, n);
+                    done += n;
+                    if (monitor != null && total > 0) {
+                        monitor.setTicks((int) Math.min(Integer.MAX_VALUE, done / 1024));
+                    }
+                }
+            }
+        } finally {
+            response.disconnect();
+        }
+    }
+
+    private static String encode(String s) {
+        return URLEncoder.encode(s, StandardCharsets.UTF_8);
+    }
+
+    private static URL getDownloadURL(String productId) throws MalformedURLException {
+        String url = String.format("https://download.dataspace.copernicus.eu/odata/v1/Products(%s)/$value", productId);
+        return new URL(url);
+    }
+}

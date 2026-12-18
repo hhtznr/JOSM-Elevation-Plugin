@@ -22,8 +22,8 @@ import org.openstreetmap.josm.tools.HttpClient;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedDataSource;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
@@ -38,14 +38,14 @@ import jakarta.json.JsonReader;
 public class CopernicusDtedDownloader extends ElevationFileDownloader {
 
     /**
-     * The CDSE URL from which the IDs and other metadata of data products available for download can be requested.
+     * The CDSE URL from which the IDs and other metadata of data products available
+     * for download can be requested.
      */
     public static final String CATALOGUE_URL = "https://catalogue.dataspace.copernicus.eu/odata/v1/Products";
 
     private static final int MAX_ATTEMPTS = 3;
 
     private final CopernicusAuth copernicusAuth;
-
 
     /**
      * Creates a new Copernicus DTED file downloader.

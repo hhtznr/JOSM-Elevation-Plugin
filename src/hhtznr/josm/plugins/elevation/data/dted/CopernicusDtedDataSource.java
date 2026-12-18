@@ -4,8 +4,8 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFileReader;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
 import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;

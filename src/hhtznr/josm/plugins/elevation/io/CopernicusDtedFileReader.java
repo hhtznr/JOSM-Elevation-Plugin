@@ -8,9 +8,9 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedDataSource;
 import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 
 /**
  * This class reads elevation data from a DTED file contained in a ZIP archive

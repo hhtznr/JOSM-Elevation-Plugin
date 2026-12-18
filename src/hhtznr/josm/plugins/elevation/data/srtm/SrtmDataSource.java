@@ -4,8 +4,8 @@ import java.net.URL;
 import java.nio.file.Path;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 

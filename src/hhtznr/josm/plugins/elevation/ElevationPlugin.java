@@ -29,8 +29,8 @@ import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.concurrent.ParallelExecutorService;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.gui.actions.AddGeoTiffEnvelopeLayerAction;
 import hhtznr.josm.plugins.elevation.gui.actions.AddSrtmElevationLayerAction;
 import hhtznr.josm.plugins.elevation.gui.actions.GeoTiffSyncIndexFromDiskAction;
@@ -160,8 +160,8 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
 
     private static void createElevationDataDirectories() {
         List<ElevationDataSource> elevationDataSources = new ArrayList<>();
-        elevationDataSources.addAll(ElevationPreferences.ELEVATION_DATA_SOURCES_SRTM1);
-        elevationDataSources.addAll(ElevationPreferences.ELEVATION_DATA_SOURCES_SRTM3);
+        elevationDataSources.addAll(ElevationPreferences.ELEVATION_DATA_SOURCES_ARC_SECOND_1);
+        elevationDataSources.addAll(ElevationPreferences.ELEVATION_DATA_SOURCES_ARC_SECOND_3);
         for (ElevationDataSource elevationDataSource : elevationDataSources) {
             if (!Files.exists(elevationDataSource.getDataDirectory())) {
                 Path path = elevationDataSource.getDataDirectory();
@@ -323,10 +323,9 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         // SRTM file type to read and download
         SrtmTile.Type srtmType = ElevationPreferences.getSrtmType();
         // Elevation interpolation method
-        LatLonElevationGridTile.Interpolation elevationInterpolation = ElevationPreferences
-                .getSrtmElevationInterpolation();
+        LatLonElevationGridTile.Interpolation elevationInterpolation = ElevationPreferences.getElevationInterpolation();
         // Maximum size of the SRTM tile cache
-        int cacheSizeLimit = ElevationPreferences.getSrtmCacheSizeLimit();
+        int cacheSizeLimit = ElevationPreferences.getElevationTileCacheSizeLimit();
         // Auto-download of SRTM files from NASA Earthdata
         boolean earthdataAutoDownloadEnabled = ElevationPreferences.getEarthdataAutoDownloadEnabled();
         // Configure the elevation data provider

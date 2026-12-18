@@ -2,7 +2,7 @@ package hhtznr.josm.plugins.elevation.io;
 
 import java.util.regex.Pattern;
 
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 
 /**
  * This class provides common fields and methods for handling of Copernicus DTED

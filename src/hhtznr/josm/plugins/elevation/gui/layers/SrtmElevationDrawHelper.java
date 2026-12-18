@@ -35,7 +35,7 @@ import hhtznr.josm.plugins.elevation.gui.paintables.ContourLines;
 import hhtznr.josm.plugins.elevation.gui.paintables.ElevationRaster;
 import hhtznr.josm.plugins.elevation.gui.paintables.HillshadeImageTile;
 import hhtznr.josm.plugins.elevation.gui.paintables.LowestAndHighestPoints;
-import hhtznr.josm.plugins.elevation.gui.paintables.PendingSrtmContourLines;
+import hhtznr.josm.plugins.elevation.gui.paintables.PendingElevationGridContourLines;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 import hhtznr.josm.plugins.elevation.util.DrawUtils;
 import hhtznr.josm.plugins.elevation.util.DrawUtils.NonOverlappingTextRenderer;
@@ -68,7 +68,7 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
     private short lowerCutoffElevation;
     private short upperCutoffElevation;
     private ContourLines contourLines = null;
-    private PendingSrtmContourLines pendingContourLines = null;
+    private PendingElevationGridContourLines pendingContourLines = null;
     private final Object pendingContourLinesLock = new Object();
     private int hillshadeAltitude;
     private int hillshadeAzimuth;
@@ -329,7 +329,6 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
             return;
         }
 
-
         ContourLines.IsolinePath[] isolinePaths = currentContourLines.getIsolinePaths(mapView);
         if (isolinePaths.length < 1) {
             return;
@@ -568,8 +567,8 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
 
                     Runnable repaintTask = () -> layer.triggerRepaint();
 
-                    pendingContourLines = layer.getElevationDataProvider().getPendingSrtmContourLines(mapView, bounds,
-                            contourLineIsostep, lowerCutoffElevation, upperCutoffElevation, repaintTask);
+                    pendingContourLines = layer.getElevationDataProvider().getPendingElevationGridContourLines(mapView,
+                            bounds, contourLineIsostep, lowerCutoffElevation, upperCutoffElevation, repaintTask);
                 } catch (AsyncOperationException | ElevationGridException e) {
                     Logging.warn("Elevation: Exception while waiting for contour lines to be computed for drawing: "
                             + e.toString());

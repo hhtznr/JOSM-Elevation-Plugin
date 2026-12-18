@@ -10,26 +10,26 @@ import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.ElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGridView;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.gui.layers.ElevationLayer;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
- * This class implements a pending contour lines task which computes requested
- * SRTM contour lines and executes a provided task after successful contour line
- * computation. This task should be used to initiate a repaint of the map view
- * when contour lines have been computed. The pending contour lines task keeps
- * track of a number of parameters used as input for contour line computation.
- * This way, a caller can decide whether the result of the task is still needed,
- * if the map view has changed.
+ * This class implements a pending contour lines task which computes contour
+ * lines requested from an elevation tile grid and executes a provided task
+ * after successful contour line computation. This task should be used to
+ * initiate a repaint of the map view when contour lines have been computed. The
+ * pending contour lines task keeps track of a number of parameters used as
+ * input for contour line computation. This way, a caller can decide whether the
+ * result of the task is still needed, if the map view has changed.
  *
  * @author Harald Hetzner
  */
-public class PendingSrtmContourLines extends ElevationDataConsumer {
+public class PendingElevationGridContourLines extends ElevationDataConsumer {
 
     private static final IncrementalNumberedNameCreator namer = new IncrementalNumberedNameCreator(
-            "Pending SRTM contour lines");
+            "Pending elevation tile grid contour lines");
 
     private final Bounds requestBounds;
     private final Bounds renderingBounds;
@@ -52,8 +52,8 @@ public class PendingSrtmContourLines extends ElevationDataConsumer {
     /**
      * Creates a new pending contour lines task.
      *
-     * @param srtmTileGrid         The SRTM tile grid from which the contour lines
-     *                             shall be computed.
+     * @param elevationTileGrid    The elevation tile grid from which the contour
+     *                             lines shall be computed.
      * @param requestBounds        The geographical bounds for which the contour
      *                             lines are requested (the effective bounds of the
      *                             contour lines are slightly larger).
@@ -83,10 +83,11 @@ public class PendingSrtmContourLines extends ElevationDataConsumer {
      *                             the contour lines. This task should be used to
      *                             initiate a repaint of the map view.
      */
-    public PendingSrtmContourLines(SrtmTileGrid srtmTileGrid, Bounds requestBounds, Bounds renderingBounds,
-            int requestPixelWidth, int requestPixelHeight, int gridViewPixelWidth, int gridViewPixelHeight, int isostep,
-            int lowerCutoffElevation, int upperCutoffElevation, Runnable repaintTask) {
-        super(namer.nextName(), srtmTileGrid);
+    public PendingElevationGridContourLines(LatLonElevationTileGrid elevationTileGrid, Bounds requestBounds,
+            Bounds renderingBounds, int requestPixelWidth, int requestPixelHeight, int gridViewPixelWidth,
+            int gridViewPixelHeight, int isostep, int lowerCutoffElevation, int upperCutoffElevation,
+            Runnable repaintTask) {
+        super(namer.nextName(), elevationTileGrid);
         this.requestBounds = requestBounds;
         this.renderingBounds = renderingBounds;
         this.isostep = isostep;
@@ -211,23 +212,24 @@ public class PendingSrtmContourLines extends ElevationDataConsumer {
                 throw new InterruptedException(getName() + " interrupted prior to task execution");
             }
 
-            SrtmTileGrid tileGrid = (SrtmTileGrid) getElevationGrid();
+            LatLonElevationTileGrid tileGrid = (LatLonElevationTileGrid) getElevationGrid();
 
             tileGrid.waitForTilesCached();
             if (Thread.currentThread().isInterrupted()) {
-                throw new InterruptedException(getName() + " interrupted while waiting for SRTM tiles to be cached");
+                throw new InterruptedException(
+                        getName() + " interrupted while waiting for elevation tiles to be cached");
             }
-            SrtmTileGridView gridView = tileGrid.getView(renderingBounds);
+            LatLonElevationTileGridView gridView = tileGrid.getView(renderingBounds);
 
             // Determine resolution of elevation grid relative to screen pixels
             int gridViewWidth = gridView.getWidth();
             int gridViewHeight = gridView.getHeight();
             // Compute grid steps to skip grid points
             // Skip more grid points if further zoomed out from the map
-            int gridStepLon = (int) Math.round((double) gridViewWidth / (double) gridViewPixelWidth
-                    * ElevationLayer.PIXELS_PER_GRID_POINT);
-            int gridStepLat = (int) Math.round((double) gridViewHeight / (double) gridViewPixelHeight
-                    * ElevationLayer.PIXELS_PER_GRID_POINT);
+            int gridStepLon = (int) Math
+                    .round((double) gridViewWidth / (double) gridViewPixelWidth * ElevationLayer.PIXELS_PER_GRID_POINT);
+            int gridStepLat = (int) Math.round(
+                    (double) gridViewHeight / (double) gridViewPixelHeight * ElevationLayer.PIXELS_PER_GRID_POINT);
             // Ensure that the steps are always at least 1
             gridStepLon = Math.max(gridStepLon, 1);
             gridStepLat = Math.max(gridStepLat, 1);

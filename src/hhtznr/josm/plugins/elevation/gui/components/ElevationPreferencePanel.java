@@ -44,8 +44,8 @@ import org.openstreetmap.josm.tools.OpenBrowser;
 
 import hhtznr.josm.plugins.elevation.ElevationPluginTexts;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 import hhtznr.josm.plugins.elevation.util.DrawUtils;
@@ -82,9 +82,9 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
             LatLonElevationGridTile.Interpolation.values());
 
     private final JLabel lblSrtmCacheSize = new JLabel("Target Size of In-Memory SRTM Tile Cache:");
-    private final JSpinner spSrtmCacheSize = UIFactory.createSpinner(ElevationPreferences.getSrtmCacheSizeLimit(),
-            ElevationPreferences.MIN_SRTM_CACHE_SIZE_LIMIT, ElevationPreferences.MAX_SRTM_CACHE_SIZE_LIMIT,
-            ElevationPreferences.INCR_SRTM_CACHE_SIZE_LIMIT);
+    private final JSpinner spSrtmCacheSize = UIFactory.createSpinner(
+            ElevationPreferences.getElevationTileCacheSizeLimit(), ElevationPreferences.MIN_TILE_CACHE_SIZE_LIMIT,
+            ElevationPreferences.MAX_TILE_CACHE_SIZE_LIMIT, ElevationPreferences.INCR_TILE_CACHE_SIZE_LIMIT);
 
     private final JCheckBox cbEnableSrtmElevationLayer = new JCheckBox("Enable SRTM Elevation Visualization Layer");
 
@@ -159,9 +159,9 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
     private final JCheckBox cbCopernicusEnableAutoDownload = new JCheckBox(
             "Enable Automatic Downloading of DTED Elevation Data from Copernicus Data Space Ecosystem");
 
-    private final JMultilineLabel lblCopernicusNotes = new JMultilineLabel(I18n.tr(
-            "You need to register as user at <a href=\"{0}\">{1}</a>",
-            ElevationPreferences.COPERNICUS_URL, "Copernicus Data Space Ecosystem (CDSE)"));
+    private final JMultilineLabel lblCopernicusNotes = new JMultilineLabel(
+            I18n.tr("You need to register as user at <a href=\"{0}\">{1}</a>", ElevationPreferences.COPERNICUS_URL,
+                    "Copernicus Data Space Ecosystem (CDSE)"));
 
     private final JPanel pnlCopernicusPasswordAuth = new AutoSizePanel();
     private final JLabel lblCopernicusUserName = new JLabel("CDSE User Name:");
@@ -179,9 +179,9 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
 
     // GeoTIFF Elevation Layers
     private final JLabel lblGeoTiffIsostep = new JLabel("Contour Line Isostep:");
-    private final JSpinner spGeoTiffIsostep = UIFactory.createSpinner(ElevationPreferences.getGeoTiffContourLineIsostep(),
-            ElevationPreferences.MIN_CONTOUR_LINE_ISOSTEP, ElevationPreferences.MAX_CONTOUR_LINE_ISOSTEP,
-            ElevationPreferences.INCR_CONTOUR_LINE_ISOSTEP);
+    private final JSpinner spGeoTiffIsostep = UIFactory.createSpinner(
+            ElevationPreferences.getGeoTiffContourLineIsostep(), ElevationPreferences.MIN_CONTOUR_LINE_ISOSTEP,
+            ElevationPreferences.MAX_CONTOUR_LINE_ISOSTEP, ElevationPreferences.INCR_CONTOUR_LINE_ISOSTEP);
     private final JLabel lblGeoTiffIsostepUnit = new JLabel("m");
 
     private final JLabel lblGeoTiffStrokeWidth = new JLabel("Contour Line Stroke Width:");
@@ -199,12 +199,14 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
 
     private final JLabel lblGeoTiffStrokeColor = new JLabel("Contour Line Constant Color:");
 
-    private final ColorChooserButton btnGeoTiffStrokeColor = new ColorChooserButton(this, "Choose Color of Contour Lines",
-            ElevationPreferences.getGeoTiffContourLineColor());
+    private final ColorChooserButton btnGeoTiffStrokeColor = new ColorChooserButton(this,
+            "Choose Color of Contour Lines", ElevationPreferences.getGeoTiffContourLineColor());
 
     private final JSpinner spGeoTiffGrayscaleImageOpacity = UIFactory.createSpinner(
-            DrawUtils.toPercent(ElevationPreferences.getGeoTiffGrayscaleImageOpacity()), DrawUtils.toPercent(ElevationPreferences.MIN_IMAGE_OPACITY),
-            DrawUtils.toPercent(ElevationPreferences.MAX_IMAGE_OPACITY), DrawUtils.toPercent(ElevationPreferences.INCR_IMAGE_OPACITY));
+            DrawUtils.toPercent(ElevationPreferences.getGeoTiffGrayscaleImageOpacity()),
+            DrawUtils.toPercent(ElevationPreferences.MIN_IMAGE_OPACITY),
+            DrawUtils.toPercent(ElevationPreferences.MAX_IMAGE_OPACITY),
+            DrawUtils.toPercent(ElevationPreferences.INCR_IMAGE_OPACITY));
 
     /**
      * Constructs a new {@code ElevationPreferencePanel}.
@@ -262,7 +264,8 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         spSrtmHillshadeAzimuth.setToolTipText(ElevationPluginTexts.TOOL_TIP_HILLSHADE_AZIMUTH);
 
         cbEarthdataEnableAutoDownload.setToolTipText(I18n.tr("SRTM files will be downloaded from {0} or {1}",
-                ElevationPreferences.EARTHDATA_SRTM1_SERVER_BASE_URL, ElevationPreferences.EARTHDATA_SRTM3_SERVER_BASE_URL));
+                ElevationPreferences.EARTHDATA_SRTM1_SERVER_BASE_URL,
+                ElevationPreferences.EARTHDATA_SRTM3_SERVER_BASE_URL));
         cbEarthdataEnableAutoDownload.addItemListener(event -> updateSrtmLayerEnabledState());
 
         JPanel pnlEarthdataAuthButtons = new JPanel(new FlowLayout(FlowLayout.LEADING));
@@ -284,9 +287,11 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
             }
         };
 
-        rbEarthdataPasswordAuth.setToolTipText("Select to use your Earthdata user name and password for authentication");
+        rbEarthdataPasswordAuth
+                .setToolTipText("Select to use your Earthdata user name and password for authentication");
         rbEarthdataPasswordAuth.addItemListener(earthdataAuthChangeListener);
-        rbEarthdataAuthBearer.setToolTipText("Select to use an Earthdata authorization bearer token for authentication");
+        rbEarthdataAuthBearer
+                .setToolTipText("Select to use an Earthdata authorization bearer token for authentication");
         rbEarthdataAuthBearer.addItemListener(earthdataAuthChangeListener);
 
         ButtonGroup bg = new ButtonGroup();
@@ -681,7 +686,6 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.weightx = 1.0;
         pnl.add(new JPanel(), gc);
 
-
         // Row "Grayscale image opacity
         gc.gridy++;
         gc.gridx = 0;
@@ -916,7 +920,7 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
     private final void initFromPreferences() {
         // SRTM Elevation Layer
         cbSrtmType.setSelectedItem(ElevationPreferences.getSrtmType());
-        cbSrtmInterpolation.setSelectedItem(ElevationPreferences.getSrtmElevationInterpolation());
+        cbSrtmInterpolation.setSelectedItem(ElevationPreferences.getElevationInterpolation());
         cbEnableSrtmElevationLayer.setSelected(ElevationPreferences.getSrtmElevationLayerEnabled());
         cbSrtmContourLineColoring.setSelectedItem(ElevationPreferences.getSrtmContourLineColoringScheme());
         cbEarthdataEnableAutoDownload.setSelected(ElevationPreferences.getEarthdataAutoDownloadEnabled());
@@ -1054,9 +1058,9 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
     public void saveToPreferences() {
         // SRTM Elevation Layer
         ElevationPreferences.setSrtmType((SrtmTile.Type) cbSrtmType.getSelectedItem());
-        ElevationPreferences
-                .setSrtmElevationInterpolation((LatLonElevationGridTile.Interpolation) cbSrtmInterpolation.getSelectedItem());
-        ElevationPreferences.setSrtmCacheSizeLimit((Integer) spSrtmCacheSize.getValue());
+        ElevationPreferences.setElevationInterpolation(
+                (LatLonElevationGridTile.Interpolation) cbSrtmInterpolation.getSelectedItem());
+        ElevationPreferences.setElevationTileCacheSizeLimit((Integer) spSrtmCacheSize.getValue());
         ElevationPreferences.setSrtmElevationLayerEnabled(cbEnableSrtmElevationLayer.isSelected());
         ElevationPreferences.setSrtmElevationLayerRenderingLimit((Double) spSrtmRenderingLimit.getValue());
         ElevationPreferences.setSrtmContourLineIsostep((Integer) spSrtmIsostep.getValue());

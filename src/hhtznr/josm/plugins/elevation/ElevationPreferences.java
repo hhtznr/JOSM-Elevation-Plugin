@@ -23,11 +23,11 @@ import org.openstreetmap.josm.tools.ColorHelper;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.srtm.EarthdataSrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SonnyLidarDtmSrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
@@ -136,39 +136,39 @@ public class ElevationPreferences {
     /**
      * Property key for defining the elevation interpolation method.
      */
-    public static final String SRTM_ELEVATION_INTERPOLATION = "elevation.interpolation";
+    public static final String ELEVATION_INTERPOLATION = "elevation.interpolation";
 
     /**
      * Default property value of the elevation interpolation method.
      */
-    private static final LatLonElevationGridTile.Interpolation DEFAULT_SRTM_ELEVATION_INTERPOLATION = LatLonElevationGridTile.Interpolation.BILINEAR;
+    private static final LatLonElevationGridTile.Interpolation DEFAULT_ELEVATION_INTERPOLATION = LatLonElevationGridTile.Interpolation.BILINEAR;
 
     /**
-     * Property key for size limit of the in-memory SRTM tile cache.
+     * Property key for size limit of the in-memory elevation tile cache.
      */
-    public static final String SRTM_CACHE_SIZE_LIMIT = "elevation.cache.ram.size.limit";
+    public static final String TILE_CACHE_SIZE_LIMIT = "elevation.cache.ram.size.limit";
 
     /**
-     * Default property value for the size limit of the in-memory SRTM tile cache in
-     * MiB: 128.
+     * Default property value for the size limit of the in-memory elevation tile
+     * cache in MiB: 128.
      */
-    private static final int DEFAULT_SRTM_CACHE_SIZE_LIMIT = 128;
+    private static final int DEFAULT_TILE_CACHE_SIZE_LIMIT = 128;
 
     /**
-     * Minimum size limit of the in-memory SRTM tile cache in MiB: 32.
+     * Minimum size limit of the in-memory elevation tile cache in MiB: 32.
      */
-    public static final int MIN_SRTM_CACHE_SIZE_LIMIT = 32;
+    public static final int MIN_TILE_CACHE_SIZE_LIMIT = 32;
 
     /**
-     * Maximum size limit of the in-memory SRTM tile cache in MiB: 8192.
+     * Maximum size limit of the in-memory elevation tile cache in MiB: 8192.
      */
-    public static final int MAX_SRTM_CACHE_SIZE_LIMIT = 8192;
+    public static final int MAX_TILE_CACHE_SIZE_LIMIT = 8192;
 
     /**
-     * Increment of the size limit of the in-memory SRTM tile cache used by the
+     * Increment of the size limit of the in-memory elevation tile cache used by the
      * spinner in the elevation preferences in MiB: 1.
      */
-    public static final int INCR_SRTM_CACHE_SIZE_LIMIT = 1;
+    public static final int INCR_TILE_CACHE_SIZE_LIMIT = 1;
 
     /**
      * Property key for enabling or disabling SRTM elevation visualization layer.
@@ -588,31 +588,33 @@ public class ElevationPreferences {
     /*
      * Data source object for Sonny's LiDAR DTM1.
      */
-    public static final SonnyLidarDtmSrtmDataSource ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM1 = new SonnyLidarDtmSrtmDataSource("Sonny's LiDAR DTM1",
-            SrtmTile.Type.SRTM1, DEFAULT_SONNY_LIDAR_DTM1_DIRECTORY, SONNY_LIDAR_DTM1_BASE_URL);
+    public static final SonnyLidarDtmSrtmDataSource ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM1 = new SonnyLidarDtmSrtmDataSource(
+            "Sonny's LiDAR DTM1", SrtmTile.Type.SRTM1, DEFAULT_SONNY_LIDAR_DTM1_DIRECTORY, SONNY_LIDAR_DTM1_BASE_URL);
 
     /*
      * Data source object for Sonny's LiDAR DTM3.
      */
-    public static final SonnyLidarDtmSrtmDataSource ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM3 = new SonnyLidarDtmSrtmDataSource("Sonny's LiDAR DTM3",
-            SrtmTile.Type.SRTM3, DEFAULT_SONNY_LIDAR_DTM3_DIRECTORY, SONNY_LIDAR_DTM3_BASE_URL);
+    public static final SonnyLidarDtmSrtmDataSource ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM3 = new SonnyLidarDtmSrtmDataSource(
+            "Sonny's LiDAR DTM3", SrtmTile.Type.SRTM3, DEFAULT_SONNY_LIDAR_DTM3_DIRECTORY, SONNY_LIDAR_DTM3_BASE_URL);
 
     /**
-     * List of elevation data sources for SRM1 data.
+     * List of elevation data sources for data with a spatial resolution of 1
+     * arc-second.
      */
-    public static final List<ElevationDataSource> ELEVATION_DATA_SOURCES_SRTM1 = new LinkedList<>();
+    public static final List<ElevationDataSource> ELEVATION_DATA_SOURCES_ARC_SECOND_1 = new LinkedList<>();
     static {
-        ELEVATION_DATA_SOURCES_SRTM1.add(ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM1);
-        ELEVATION_DATA_SOURCES_SRTM1.add(ELEVATION_DATA_SOURCE_EARTHDATA_SRTM1);
+        ELEVATION_DATA_SOURCES_ARC_SECOND_1.add(ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM1);
+        ELEVATION_DATA_SOURCES_ARC_SECOND_1.add(ELEVATION_DATA_SOURCE_EARTHDATA_SRTM1);
     }
 
     /**
-     * List of elevation data sources for SRTM3 data.
+     * List of elevation data sources for data with a spatial resolution of 3
+     * arc-seconds.
      */
-    public static final List<ElevationDataSource> ELEVATION_DATA_SOURCES_SRTM3 = new LinkedList<>();
+    public static final List<ElevationDataSource> ELEVATION_DATA_SOURCES_ARC_SECOND_3 = new LinkedList<>();
     static {
-        ELEVATION_DATA_SOURCES_SRTM3.add(ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM3);
-        ELEVATION_DATA_SOURCES_SRTM3.add(ELEVATION_DATA_SOURCE_EARTHDATA_SRTM3);
+        ELEVATION_DATA_SOURCES_ARC_SECOND_3.add(ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM3);
+        ELEVATION_DATA_SOURCES_ARC_SECOND_3.add(ELEVATION_DATA_SOURCE_EARTHDATA_SRTM3);
     }
 
     /**
@@ -798,42 +800,42 @@ public class ElevationPreferences {
     }
 
     /**
-     * Returns the SRTM elevation interpolation method.
+     * Returns the elevation interpolation method.
      *
-     * @return The method for interpolation of SRTM elevation values.
+     * @return The method for interpolation of elevation values.
      */
-    public static LatLonElevationGridTile.Interpolation getSrtmElevationInterpolation() {
-        return LatLonElevationGridTile.Interpolation.fromString(
-                Config.getPref().get(SRTM_ELEVATION_INTERPOLATION, DEFAULT_SRTM_ELEVATION_INTERPOLATION.toString()));
+    public static LatLonElevationGridTile.Interpolation getElevationInterpolation() {
+        return LatLonElevationGridTile.Interpolation
+                .fromString(Config.getPref().get(ELEVATION_INTERPOLATION, DEFAULT_ELEVATION_INTERPOLATION.toString()));
     }
 
     /**
-     * Sets the specified SRTM elevation interpolation in the settings.
+     * Sets the specified elevation interpolation in the settings.
      *
      * @param interpolation The interpolation type.
      * @return {@code true} if the interpolation type has changed.
      */
-    public static boolean setSrtmElevationInterpolation(LatLonElevationGridTile.Interpolation interpolation) {
-        return Config.getPref().put(SRTM_ELEVATION_INTERPOLATION, interpolation.toString());
+    public static boolean setElevationInterpolation(LatLonElevationGridTile.Interpolation interpolation) {
+        return Config.getPref().put(ELEVATION_INTERPOLATION, interpolation.toString());
     }
 
     /**
-     * Returns the size limit of the in-memory SRTM tile cache.
+     * Returns the size limit of the in-memory elevation tile cache.
      *
-     * @return Size limit of the in-memory SRTM tile cache in MiB.
+     * @return Size limit of the in-memory elevation tile cache in MiB.
      */
-    public static int getSrtmCacheSizeLimit() {
-        return Config.getPref().getInt(SRTM_CACHE_SIZE_LIMIT, DEFAULT_SRTM_CACHE_SIZE_LIMIT);
+    public static int getElevationTileCacheSizeLimit() {
+        return Config.getPref().getInt(TILE_CACHE_SIZE_LIMIT, DEFAULT_TILE_CACHE_SIZE_LIMIT);
     }
 
     /**
-     * Sets the sitze limit of the in-memory SRTM tile cache in the settings.
+     * Sets the sitze limit of the in-memory elevation tile cache in the settings.
      *
-     * @param limit Size limit of the in-memory SRTM tile cache in MiB.
+     * @param limit Size limit of the in-memory elevation tile cache in MiB.
      * @return {@code true} if the limit value has changed.
      */
-    public static boolean setSrtmCacheSizeLimit(int limit) {
-        return Config.getPref().putInt(SRTM_CACHE_SIZE_LIMIT, limit);
+    public static boolean setElevationTileCacheSizeLimit(int limit) {
+        return Config.getPref().putInt(TILE_CACHE_SIZE_LIMIT, limit);
     }
 
     /**
@@ -1434,9 +1436,9 @@ public class ElevationPreferences {
      */
     public static List<ElevationDataSource> getElevationDataSources() {
         if (getSrtmType() == SrtmTile.Type.SRTM1) {
-            return ELEVATION_DATA_SOURCES_SRTM1;
+            return ELEVATION_DATA_SOURCES_ARC_SECOND_1;
         }
-        return ELEVATION_DATA_SOURCES_SRTM3;
+        return ELEVATION_DATA_SOURCES_ARC_SECOND_3;
     }
 
     /**

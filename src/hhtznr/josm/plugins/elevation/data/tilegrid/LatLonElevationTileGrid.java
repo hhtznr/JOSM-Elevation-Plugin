@@ -1,4 +1,4 @@
-package hhtznr.josm.plugins.elevation.data.srtm;
+package hhtznr.josm.plugins.elevation.data.tilegrid;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,22 +16,23 @@ import hhtznr.josm.plugins.elevation.data.ElevationGridException;
 import hhtznr.josm.plugins.elevation.data.ElevationTileCacheEntry;
 import hhtznr.josm.plugins.elevation.data.ElevationTileCacheListener;
 import hhtznr.josm.plugins.elevation.data.ElevationTileConsumer;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
+import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
- * A 2D grid of SRTM tiles arranged in their geographic order to cover given
- * latitude-longitude bounds with elevation data. This class provides a method
- * to generate isolines from the elevation data within the bounds using the
- * Marching Squares algorithm.
+ * A 2D grid of elevation tiles arranged in their geographic order to cover
+ * given latitude-longitude bounds with elevation data. This class provides a
+ * method to generate isolines from the elevation data within the bounds using
+ * the Marching Squares algorithm.
  *
  * @author Harald Hetzner
  */
-public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid, ElevationTileCacheListener {
+public class LatLonElevationTileGrid extends ElevationTileConsumer
+        implements ElevationGrid, ElevationTileCacheListener {
 
-    private static final IncrementalNumberedNameCreator namer = new IncrementalNumberedNameCreator("SRTM tile grid");
+    private static final IncrementalNumberedNameCreator namer = new IncrementalNumberedNameCreator(
+            "Elevation tile grid");
 
     private final Bounds gridBounds;
     private final int gridIntLatSouth;
@@ -42,7 +43,7 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     private final int gridHeight;
 
     private final LatLonElevationGridTile.SpatialResolution spatialResolution;
-    // Stores the SRTM tiles of this grid in row-major order. Southernmost tile
+    // Stores the elevation tiles of this grid in row-major order. Southernmost tile
     // first, within a row from west to east.
     private LatLonElevationGridTile[] elevationTiles = null;
     private final int rasterWidth;
@@ -53,8 +54,8 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     private final int tileLength;
 
     /**
-     * Creates a new 2D grid of SRTM tiles to cover the given latitude-longitude
-     * bound with elevation data.
+     * Creates a new 2D grid of elevation tiles to cover the given
+     * latitude-longitude bound with elevation data.
      *
      * @param elevationDataProvider The elevation data provider providing tiles for
      *                              this grid.
@@ -64,7 +65,8 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
      *                                 completed exceptionally or canceled or the
      *                                 thread was interrupted.
      */
-    public SrtmTileGrid(ElevationDataProvider elevationDataProvider, Bounds bounds) throws AsyncOperationException {
+    public LatLonElevationTileGrid(ElevationDataProvider elevationDataProvider, Bounds bounds)
+            throws AsyncOperationException {
         super(namer.nextName(), elevationDataProvider);
 
         // Set a dummy consumer to prevent disposal of this grid
@@ -100,7 +102,7 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
                 for (int gridLon = gridIntLonWest; gridLon < gridIntLonEast; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    ElevationTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
+                    ElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId, this);
                     addCacheEntry(entry);
                 }
             }
@@ -111,7 +113,7 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
                 for (int gridLon = gridIntLonWest; gridLon <= 179; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    ElevationTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
+                    ElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId, this);
                     addCacheEntry(entry);
                 }
             }
@@ -119,7 +121,7 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
                 for (int gridLon = -180; gridLon < gridIntLonEast; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    ElevationTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
+                    ElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId, this);
                     addCacheEntry(entry);
                 }
             }
@@ -140,34 +142,33 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Returns the width of this SRTM tile grid, i.e. its number of SRTM tiles in
-     * longitude direction.
+     * Returns the width of this elevation tile grid, i.e. its number of elevation
+     * tiles in longitude direction.
      *
-     * @return The width of this SRTM tile grid.
+     * @return The width of this elevation tile grid.
      */
     public int getGridWidth() {
         return gridWidth;
     }
 
     /**
-     * Returns the height of this SRTM tile grid, i.e. its number of SRTM tiles in
-     * latitude direction.
+     * Returns the height of this elevation tile grid, i.e. its number of elevation
+     * tiles in latitude direction.
      *
-     * @return The height of this SRTM tile grid.
+     * @return The height of this elevation tile grid.
      */
     public int getGridHeight() {
         return gridHeight;
     }
 
     /**
-     * Returns the dimensions of the SRTM tile grid used by this elevation data
-     * provider.
+     * Returns the dimensions of this elevation tile grid.
      *
-     * @return An array of length {@code 2}, which provides the dimensions of the
-     *         SRTM tile grid: grid width (index {@code 0}) and grid height (index
-     *         {@code 1}).
+     * @return An array of length {@code 2}, which provides the dimensions of this
+     *         elevation tile grid: grid width (index {@code 0}) and grid height
+     *         (index {@code 1}).
      */
-    public synchronized int[] getSRTMTileGridDimensions() {
+    public synchronized int[] getGridDimensions() {
         int[] dimensions = new int[2];
         dimensions[0] = 0;
         dimensions[1] = 0;
@@ -179,14 +180,13 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Returns the dimensions of the elevation raster of the SRTM tile grid used by
-     * this elevation data provider.
+     * Returns the dimensions of the elevation raster of this elevation tile grid.
      *
      * @return An array of length {@code 2}, which provides the dimensions of the
-     *         elevation raster of the SRTM tile grid: raster width (index
+     *         elevation raster of this elevation tile grid: raster width (index
      *         {@code 0}) and raster height (index {@code 1}).
      */
-    public synchronized int[] getSRTMTileGridRasterDimensions() {
+    public synchronized int[] getGridRasterDimensions() {
         int[] dimensions = new int[2];
         dimensions[0] = 0;
         dimensions[1] = 0;
@@ -198,10 +198,10 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Returns the width of the elevation data raster of this SRTM tile grid.
+     * Returns the width of the elevation data raster of this elevation tile grid.
      *
-     * @return The width of the elevation data raster of this SRTM tile grid across
-     *         all SRTM tiles covered by this grid.
+     * @return The width of the elevation data raster of this elevation tile grid
+     *         across all elevation tiles covered by this grid.
      */
     @Override
     public int getWidth() {
@@ -209,10 +209,10 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Returns the height of the elevation data raster of this SRTM tile grid.
+     * Returns the height of the elevation data raster of this elevation tile grid.
      *
-     * @return The height of the elevation data raster of this SRTM tile grid across
-     *         all SRTM tiles covered by this grid.
+     * @return The height of the elevation data raster of this elevation tile grid
+     *         across all elevation tiles covered by this grid.
      */
     @Override
     public int getHeight() {
@@ -220,20 +220,20 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Returns a view for convenient index-based access to a subarea of this SRTM
-     * tile grid.
+     * Returns a view for convenient index-based access to a subarea of this
+     * elevation tile grid.
      *
      * @param bounds The coordinate bounds of the subarea.
      * @return The tile grid view corresponding to the specified subarea.
      * @throws
      */
     @Override
-    public SrtmTileGridView getView(Bounds bounds) throws ElevationGridException {
+    public LatLonElevationTileGridView getView(Bounds bounds) throws ElevationGridException {
         // TODO: Update method to provide a view for the intersection of provided bounds
         // and grid bounds
         if (!gridBounds.contains(bounds)) {
             String message = "Bounds " + gridBounds.toString()
-                    + " of this SRTM tile grid do not contain the request view bounds " + bounds.toString();
+                    + " of this elevation tile grid do not contain the request view bounds " + bounds.toString();
             throw new ElevationGridException(message);
         }
 
@@ -278,8 +278,8 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
         int rasterIndexEast = gridIndexEast * effectiveTileLength + tileIndexEast;
 
         Bounds viewBounds = getBounds(rasterIndexSouth, rasterIndexNorth, rasterIndexWest, rasterIndexEast);
-        return new SrtmTileGridView(this, rasterIndexSouth, rasterIndexNorth, rasterIndexWest, rasterIndexEast,
-                viewBounds);
+        return new LatLonElevationTileGridView(this, rasterIndexSouth, rasterIndexNorth, rasterIndexWest,
+                rasterIndexEast, viewBounds);
     }
 
     /**
@@ -322,15 +322,15 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
         double lat = latLon.lat();
         if (lat < gridIntLatSouth || lat > gridIntLatNorth) {
             throw new IllegalArgumentException(
-                    "Given latitude " + lat + " is not within latitude range of SRTM tile grid from " + gridIntLatSouth
-                            + " to " + gridIntLatNorth);
+                    "Given latitude " + lat + " is not within latitude range of elevation tile grid from "
+                            + gridIntLatSouth + " to " + gridIntLatNorth);
         }
 
         double lon = latLon.lon();
         if (lon < gridIntLonWest || lon > gridIntLonEast) {
             throw new IllegalArgumentException(
-                    "Given longitude " + lon + " is not within longitude range of SRTM tile grid from " + gridIntLonWest
-                            + " to " + gridIntLonEast);
+                    "Given longitude " + lon + " is not within longitude range of elevation tile grid from "
+                            + gridIntLonWest + " to " + gridIntLonEast);
         }
 
         // gridHeight = gridIntLatNorth - gridIntLatSouth
@@ -341,9 +341,9 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Returns the bounds of the SRTM tiles of this grid.
+     * Returns the overall bounds of the elevation tiles of this grid.
      *
-     * @return The bounds of this SRTM tile grid.
+     * @return The bounds of this elevation tile grid.
      */
     @Override
     public Bounds getBounds() {
@@ -461,11 +461,11 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
      * indices, and its elevation value.
      *
      * @param latIndex The index of the point in latitude direction within this tile
-     *                 grid's elevation raster spanning across all included SRTM
-     *                 tiles.
+     *                 grid's elevation raster spanning across all included
+     *                 elevation tiles.
      * @param lonIndex The index of the point in longitude direction within this
      *                 tile grid's elevation raster spanning across all included
-     *                 SRTM tiles.
+     *                 elevation tiles.
      * @return The coordinates of the raster point and its elevation.
      */
     @Override
@@ -511,15 +511,15 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Checks whether this SRTM tile grid is exactly suitable to cover the provided
-     * bounds with SRTM tiles. This is the case if this grid contains SRTM tiles to
-     * cover the bounds and, at the same time, it does not contain unneeded SRTM
-     * tiles.
+     * Checks whether this elevation tile grid is exactly suitable to cover the
+     * provided bounds with elevation tiles. This is the case if this grid contains
+     * elevation tiles to cover the bounds and, at the same time, it does not
+     * contain unneeded elevation tiles.
      *
-     * @param bounds The bounds for which to check whether this SRTM tile grid
+     * @param bounds The bounds for which to check whether this elevation tile grid
      *               matches them.
-     * @return {@code true} if this SRTM tile grid is neither too small nor too
-     *         large for covering the provided bounds with SRTM tiles.
+     * @return {@code true} if this elevation tile grid is neither too small nor too
+     *         large for covering the provided bounds with elevation tiles.
      */
     public boolean matchesGridBounds(Bounds bounds) {
         int[] intBounds = getGridIntBounds(bounds);
@@ -537,8 +537,8 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
      * @param tile The tile for which to check if it is technically contained in
      *             this grid.
      * @return {@code true} if the coordinates of the tile are within the bounds of
-     *         this grid and the SRTM type of the tile corresponds to this grid's
-     *         SRTM type.
+     *         this grid and the spatial resolution of the tile corresponds to this
+     *         grid's spatial resolution.
      */
     public boolean contains(LatLonElevationGridTile tile) {
         int idLat = tile.getId().getLatitude();
@@ -608,7 +608,7 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Blocks the calling thread until all SRTM tiles for this grid have been
+     * Blocks the calling thread until all elevation tiles for this grid have been
      * cached.
      * <p>
      * This method should be used by threads that require the grid to be fully
@@ -636,10 +636,10 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Returns whether all SRTM tiles required to form this grid are available and
-     * in memory.
+     * Returns whether all elevation tiles required to form this grid are available
+     * and in memory.
      *
-     * @return {@code true} if all SRTM tiles required to form this grid are
+     * @return {@code true} if all elevation tiles required to form this grid are
      *         available and in memory.
      */
     public boolean areAllTilesCached() {
@@ -732,8 +732,8 @@ public class SrtmTileGrid extends ElevationTileConsumer implements ElevationGrid
     }
 
     /**
-     * Returns a string with information on the bounds and dimensions of this SRTM
-     * tile grid.
+     * Returns a string with information on the bounds and dimensions of this
+     * elevation tile grid.
      *
      * @return The info string.
      */

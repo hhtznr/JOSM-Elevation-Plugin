@@ -19,6 +19,8 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;
 
 /**
@@ -76,8 +78,8 @@ public class ElevationTileCacheEntry {
 
         /**
          * Status indicating that the elevation data file that should contain the
-         * elevation data of the SRTM tile was considered for reading, but was found to
-         * be invalid.
+         * elevation data of the SRTM elevation was considered for reading, but was
+         * found to be invalid.
          */
         FILE_INVALID("file invalid"),
 
@@ -95,7 +97,7 @@ public class ElevationTileCacheEntry {
 
         /**
          * Status indicating that the elevation tile is currently being downloaded from
-         * the SRTM server.
+         * the elevation data server.
          */
         DOWNLOADING("downloading"),
 
@@ -116,7 +118,7 @@ public class ElevationTileCacheEntry {
         }
 
         /**
-         * Returns the name associated with this SRTM status.
+         * Returns the name associated with this elevation tile status.
          *
          * @return The name of the status.
          */
@@ -381,11 +383,13 @@ public class ElevationTileCacheEntry {
             try {
                 LatLonElevationGridTile tile = null;
                 for (ElevationDataSource dataSource : dataSources) {
+                    String sourceFormatTileId = dataSource.toSourceFormatString(tileId);
                     if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
-                        throw new CancellationException("Loading of SRTM tile " + tileId.toString() + " was canceled.");
+                        throw new CancellationException(
+                                "Loading of elevation tile " + sourceFormatTileId + " was canceled.");
                     }
                     if (dataSource.isTilePermanentlyMissing(tileId)) {
-                        Logging.info("Elevation: SRTM tile with ID " + tileId.toString()
+                        Logging.info("Elevation: Elevation tile with ID " + sourceFormatTileId
                                 + " is permanently missing for source " + dataSource.toString());
                         continue;
                     }
@@ -395,9 +399,10 @@ public class ElevationTileCacheEntry {
                     } catch (FileNotFoundException e) {
                         status = ElevationTileCacheEntry.Status.FILE_MISSING;
                     }
+
                     // If an SRTM file with the data exists on disk, read it in
                     if (elevationFile != null) {
-                        Logging.info("Elevation: Caching data of SRTM tile " + tileId.toSrtmId() + " from file "
+                        Logging.info("Elevation: Caching data of elevation tile " + sourceFormatTileId + " from file "
                                 + elevationFile.toString());
                         // Read the SRTM file as task in a separate thread
                         status = ElevationTileCacheEntry.Status.READING_SCHEDULED;
@@ -408,7 +413,7 @@ public class ElevationTileCacheEntry {
                             fileFetchFuture.set(null);
                             if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
                                 throw new CancellationException(
-                                        "Loading of SRTM tile " + tileId.toSrtmId() + " was canceled.");
+                                        "Loading of elevation tile " + sourceFormatTileId + " was canceled.");
                             }
                             break;
                         } catch (ExecutionException e) {
@@ -429,7 +434,7 @@ public class ElevationTileCacheEntry {
                         fileFetchFuture.set(null);
                         if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
                             throw new CancellationException(
-                                    "Loading of SRTM tile " + tileId.toSrtmId() + " was canceled.");
+                                    "Loading of elevation tile " + sourceFormatTileId + " was canceled.");
                         }
                         if (optionalFile.isPresent()) {
                             elevationFile = optionalFile.get();
@@ -440,7 +445,7 @@ public class ElevationTileCacheEntry {
                                 fileFetchFuture.set(null);
                                 if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
                                     throw new CancellationException(
-                                            "Loading of SRTM tile " + tileId.toSrtmId() + " was canceled.");
+                                            "Loading of elevation tile " + sourceFormatTileId + " was canceled.");
                                 }
                                 break;
                             } catch (ExecutionException e) {
@@ -458,7 +463,8 @@ public class ElevationTileCacheEntry {
                 }
 
                 if (tileFuture.isCancelled() || tileFuture.isCompletedExceptionally()) {
-                    throw new CancellationException("Loading of SRTM tile " + tileId.toSrtmId() + " was canceled.");
+                    throw new CancellationException(
+                            "Loading of elevation tile " + tileId.toString() + " was canceled.");
                 }
 
                 if (status == null) {
@@ -471,8 +477,9 @@ public class ElevationTileCacheEntry {
                     status = ElevationTileCacheEntry.Status.VALID;
                 }
                 complete(tile); // Wakes up all waiters
-                cache.srtmTileCached(this);
-                Logging.info("Elevation: SRTM tile " + tileId.toSrtmId() + " loaded with status " + status.toString());
+                cache.elevationTileCached(this);
+                Logging.info(
+                        "Elevation: Elevation tile " + tileId.toString() + " loaded with status " + status.toString());
             } catch (Exception e) {
                 if (e instanceof CancellationException) {
                     status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
@@ -481,11 +488,11 @@ public class ElevationTileCacheEntry {
                 }
                 completeExceptionally(e);
                 if (!(e instanceof CancellationException)) {
-                    Logging.error(
-                            "Elevation: Exception retrieving SRTM tile " + tileId.toSrtmId() + ": " + e.toString());
+                    Logging.error("Elevation: Exception retrieving elevation tile " + tileId.toString() + ": "
+                            + e.toString());
                     e.printStackTrace();
                 }
-                cache.srtmTileCached(this);
+                cache.elevationTileCached(this);
             }
             asyncLoadFuture = null;
         });
@@ -526,14 +533,15 @@ public class ElevationTileCacheEntry {
                 message = "Task for reading elevation file " + elevationFile.toAbsolutePath().toString()
                         + "' rejected by thread executor";
             } catch (IOException ex) {
-                message = "Task for reading elevation file for tile ID " + tileId.toSrtmId()
+                message = "Task for reading elevation file for tile ID " + tileId.toString()
                         + "' rejected by thread executor";
             }
             throw new AsyncOperationException(message, e);
         }
     }
 
-    private Future<Optional<Path>> downloadElevationFile(ElevationDataSource elevationDataSource) throws InterruptedException, RejectedExecutionException {
+    private Future<Optional<Path>> downloadElevationFile(ElevationDataSource elevationDataSource)
+            throws InterruptedException, RejectedExecutionException {
         Callable<Optional<Path>> downloadTask = () -> {
             status = ElevationTileCacheEntry.Status.DOWNLOADING;
             return elevationDataSource.downloadElevationFile(tileId);
@@ -542,9 +550,9 @@ public class ElevationTileCacheEntry {
     }
 
     /**
-     * Disposes this SRTM tile cache entry by canceling the asynchronous tile
-     * loading operation if still running and disposing the SRTM tile if already
-     * loaded. <br>
+     * Disposes this elevation tile cache entry by canceling the asynchronous tile
+     * loading operation if still running and disposing the elevation tile if
+     * already loaded. <br>
      * Disposing is intended to free memory.
      */
     protected synchronized void disposeTile() {

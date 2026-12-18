@@ -11,13 +11,13 @@ import hhtznr.josm.plugins.elevation.data.ElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationGrid;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGridLease;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridLease;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
- * This class implements an elevation data consumer that ensures that SRTM tiles
- * for the current map view will be cached.
+ * This class implements an elevation data consumer that ensures that elevation
+ * tiles for the current map view will be cached.
  *
  * @author Harald Hetzner
  */
@@ -61,10 +61,10 @@ public class MapViewElevationDataConsumer extends ElevationDataConsumer implemen
         // TODO: Resolve this temporary compatibility workaround
         ElevationGrid elevationGrid = getElevationGrid();
         String tileGridInfo = "NONE";
-        if (elevationGrid instanceof SrtmTileGrid) {
-            SrtmTileGrid srtmTileGrid = (SrtmTileGrid) elevationGrid;
-            tileGridInfo = srtmTileGrid.toString();
-            srtmTileGrid.release();
+        if (elevationGrid instanceof LatLonElevationTileGrid) {
+            LatLonElevationTileGrid elevationTileGrid = (LatLonElevationTileGrid) elevationGrid;
+            tileGridInfo = elevationTileGrid.toString();
+            elevationTileGrid.release();
         }
         this.elevationDataProvider = elevationDataProvider;
         this.switchOffMapDimension = switchOffMapDimension;
@@ -123,20 +123,21 @@ public class MapViewElevationDataConsumer extends ElevationDataConsumer implemen
     public void zoomChanged() {
         // TODO: Resolve this temporary compatibility workaround
         ElevationGrid elevationGrid = getElevationGrid();
-        if (!(elevationGrid instanceof SrtmTileGrid)) {
+        if (!(elevationGrid instanceof LatLonElevationTileGrid)) {
             return;
         }
-        SrtmTileGrid srtmTileGrid = (SrtmTileGrid) elevationGrid;
+        LatLonElevationTileGrid elevationTileGrid = (LatLonElevationTileGrid) elevationGrid;
 
         final Bounds bounds = mapFrame.mapView.getLatLonBounds(mapFrame.mapView.getBounds());
         boolean elevationZoomLevelEnabled = bounds.getHeight() <= switchOffMapDimension
                 && bounds.getWidth() <= switchOffMapDimension;
 
-        if (elevationZoomLevelEnabled && !srtmTileGrid.matchesGridBounds(bounds)) {
-            try (SrtmTileGridLease lease = elevationDataProvider.getGridMatchingLease(bounds)) {
-                SrtmTileGrid tileGrid = lease.getTileGrid();
+        if (elevationZoomLevelEnabled && !elevationTileGrid.matchesGridBounds(bounds)) {
+            try (LatLonElevationTileGridLease lease = elevationDataProvider.getGridMatchingLease(bounds)) {
+                LatLonElevationTileGrid tileGrid = lease.getTileGrid();
                 setElevationGrid(tileGrid);
-                Logging.info("Elevation: Map view elevation data provider changed SRTM tile grid to " + tileGrid.toString());
+                Logging.info("Elevation: Map view elevation data provider changed elevation tile grid to "
+                        + tileGrid.toString());
             } catch (AsyncOperationException e) {
                 return;
             }

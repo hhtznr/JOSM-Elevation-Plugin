@@ -7,9 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedDataSource;
 import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 
 /**
  * This class reads elevation data from DTED files as they are provided by

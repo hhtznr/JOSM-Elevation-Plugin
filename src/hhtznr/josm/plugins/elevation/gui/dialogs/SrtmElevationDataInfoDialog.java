@@ -19,7 +19,7 @@ import org.openstreetmap.josm.tools.GBC;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 import hhtznr.josm.plugins.elevation.gui.components.UIFactory;
 
 /**
@@ -48,7 +48,7 @@ public class SrtmElevationDataInfoDialog extends ExtendedDialog {
         panel.add(new JLabel("SRTM Elevation Layer"), GBC.eol());
         List<String[]> content = new ArrayList<>();
         // Active tile grid
-        Set<SrtmTileGrid> activeTileGrids = elevationDataProvider.getActiveSrtmTileGrids();
+        Set<LatLonElevationTileGrid> activeTileGrids = elevationDataProvider.getActiveElevationTileGrids();
         List<String[]> tileGridInfo = getTileGridInfo(activeTileGrids);
         for (String[] info : tileGridInfo) {
             content.add(info);
@@ -81,10 +81,10 @@ public class SrtmElevationDataInfoDialog extends ExtendedDialog {
      *         contain the name of the grid at index {@code 0} and information onf
      *         the grid at index {@code 1}.
      */
-    private static List<String[]> getTileGridInfo(Set<SrtmTileGrid> activeTileGrids) {
+    private static List<String[]> getTileGridInfo(Set<LatLonElevationTileGrid> activeTileGrids) {
         List<String[]> infoList = new ArrayList<>();
         synchronized (activeTileGrids) {
-            for (SrtmTileGrid tileGrid : activeTileGrids) {
+            for (LatLonElevationTileGrid tileGrid : activeTileGrids) {
                 String[] tileGridInfo = new String[2];
                 tileGridInfo[0] = tileGrid.getName();
                 tileGridInfo[1] = tileGrid.getInfoString();

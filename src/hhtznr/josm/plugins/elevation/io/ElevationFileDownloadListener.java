@@ -3,7 +3,7 @@ package hhtznr.josm.plugins.elevation.io;
 import java.nio.file.Path;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 
 /**
  * Listener interface to be implemented by classes with instances that should be

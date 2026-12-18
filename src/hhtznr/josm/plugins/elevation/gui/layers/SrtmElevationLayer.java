@@ -20,8 +20,8 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProviderListener;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 import hhtznr.josm.plugins.elevation.gui.dialogs.SrtmElevationDataInfoDialog;
 import hhtznr.josm.plugins.elevation.gui.dialogs.SrtmElevationLayerAdjustmentDialog;
 import hhtznr.josm.plugins.elevation.util.Coloring;
@@ -85,7 +85,7 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         this.hillshadeAltitude = hillshadeAltitude;
         this.hillshadeAzimuth = hillshadeAzimuth;
         this.elevationDataProvider = elevationDataProvider;
-        elevationDataProvider.addSrtmElevationDataProviderListener(this);
+        elevationDataProvider.addElevationDataProviderListener(this);
         hillshadeEnabled = ElevationPreferences.getSrtmHillshadeEnabled();
         elevationRasterEnabled = ElevationPreferences.getSrtmElevationRasterEnabled();
     }
@@ -210,7 +210,7 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
 
     @Override
     public synchronized void destroy() {
-        elevationDataProvider.removeSrtmElevationDataProviderListener(this);
+        elevationDataProvider.removeElevationDataProviderListener(this);
         layerPainter.dispose();
         if (layerAdjustmentDialog != null) {
             layerAdjustmentDialog.setVisible(false);
@@ -221,7 +221,7 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
     }
 
     @Override
-    public void elevationDataAvailable(SrtmTileGrid tileGrid) {
+    public void elevationDataAvailable(LatLonElevationTileGrid tileGrid) {
         // TODO: We should only repaint if the grid is of relevance to us
         // But consider that contour line bounds are slightly larger than the map view
         triggerRepaint();

@@ -6,9 +6,9 @@ import java.util.regex.Pattern;
 import org.openstreetmap.josm.data.coor.ILatLon;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
 import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
 
@@ -466,7 +466,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      *         is stored at array index {@code 0}. The value's index in longitude
      *         dimension is stored at array index {@code 1}.
      */
-    protected static int[] getClosestIndices(ILatLon latLon, SpatialResolution resolution) {
+    public static int[] getClosestIndices(ILatLon latLon, SpatialResolution resolution) {
         return getClosestIndices(latLon.lat(), latLon.lon(), resolution);
     }
 
@@ -482,7 +482,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      *         is stored at array index {@code 0}. The value's index in longitude
      *         dimension is stored at array index {@code 1}.
      */
-    protected static int[] getClosestIndices(double lat, double lon, SpatialResolution resolution) {
+    public static int[] getClosestIndices(double lat, double lon, SpatialResolution resolution) {
         int tileLength;
         if (resolution == SpatialResolution.ARC_SECOND_1) {
             tileLength = SRTM1_TILE_LENGTH;

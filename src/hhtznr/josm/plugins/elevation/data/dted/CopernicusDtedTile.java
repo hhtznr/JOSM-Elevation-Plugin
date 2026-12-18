@@ -6,10 +6,10 @@ import java.util.regex.Pattern;
 import org.openstreetmap.josm.data.coor.ILatLon;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTile;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFileReader;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
 import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;

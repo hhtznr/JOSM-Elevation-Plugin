@@ -14,6 +14,8 @@ import java.util.stream.Stream;
 
 import org.openstreetmap.josm.tools.Logging;
 
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
 import hhtznr.josm.plugins.elevation.io.ElevationFileReader;
 import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;

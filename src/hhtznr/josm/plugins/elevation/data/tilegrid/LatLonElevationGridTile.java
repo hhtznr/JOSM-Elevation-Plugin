@@ -1,8 +1,9 @@
-package hhtznr.josm.plugins.elevation.data;
+package hhtznr.josm.plugins.elevation.data.tilegrid;
 
 import org.openstreetmap.josm.data.coor.ILatLon;
 import org.openstreetmap.josm.data.coor.LatLon;
 
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 
 /**

@@ -18,8 +18,8 @@ import hhtznr.josm.plugins.elevation.data.ElevationGrid;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonLine;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGridView;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.gui.paintables.ContourLines;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
@@ -96,22 +96,23 @@ public class TopographicIsolationFinder extends AbstractElevationTool {
         Bounds searchBounds = getBounds();
         // TODO: Resolve this temporary compatibility workaround
         ElevationGrid elevationGrid = getElevationGrid();
-        if (!(elevationGrid instanceof SrtmTileGrid)) {
+        if (!(elevationGrid instanceof LatLonElevationTileGrid)) {
             Logging.error(
                     "Elevation: Cannot establish topographic prominence search: Topographic prominence finder currently only works with "
-                            + SrtmTileGrid.class.toString() + ", not with " + elevationGrid.getClass().toString());
+                            + LatLonElevationTileGrid.class.toString() + ", not with "
+                            + elevationGrid.getClass().toString());
             return null;
         }
-        SrtmTileGrid srtmTileGrid = (SrtmTileGrid) elevationGrid;
-        SrtmTileGridView tileGridView;
+        LatLonElevationTileGrid elevationTileGrid = (LatLonElevationTileGrid) elevationGrid;
+        LatLonElevationTileGridView tileGridView;
         try {
-            tileGridView = srtmTileGrid.getView(searchBounds);
+            tileGridView = elevationTileGrid.getView(searchBounds);
         } catch (ElevationGridException e) {
             Logging.error("Elevation: Cannot establish topographic prominence search: " + e.toString());
             return null;
         }
 
-        informListenersAboutStatus("Waiting for all needed SRTM tiles to be cached");
+        informListenersAboutStatus("Waiting for all needed elevation tiles to be cached");
         // Wait for the tiles being cached
         // May throw AsyncOperationException or InterruptedException
         try {
@@ -123,7 +124,7 @@ public class TopographicIsolationFinder extends AbstractElevationTool {
             Logging.info("Elevation: Topographic isolation finder: " + message);
             throw e;
         }
-        informListenersAboutStatus("All needed SRTM tiles cached");
+        informListenersAboutStatus("All needed elevation tiles cached");
 
         short isolationReferenceElevation = (short) (peak.ele() + 1);
 

@@ -17,6 +17,8 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 
 /**
  * In-memory cache for elevation tiles which can be limited in size. If the
@@ -122,14 +124,14 @@ public class ElevationTileCache {
             return false;
         }
 
-        // Set the elevation data sources according to the SRTM type
+        // Set the elevation data sources according to the spatial resolution
         synchronized (elevationDataSourcesLock) {
             if (resolution == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
                 // TODO: Update field name
-                elevationDataSources = ElevationPreferences.ELEVATION_DATA_SOURCES_SRTM1;
+                elevationDataSources = ElevationPreferences.ELEVATION_DATA_SOURCES_ARC_SECOND_1;
             } else {
                 // TODO: Update field name
-                elevationDataSources = ElevationPreferences.ELEVATION_DATA_SOURCES_SRTM3;
+                elevationDataSources = ElevationPreferences.ELEVATION_DATA_SOURCES_ARC_SECOND_3;
             }
             spatialResolution = resolution;
             flush();
@@ -153,11 +155,11 @@ public class ElevationTileCache {
     }
 
     /**
-     * Returns a map that provides information on the currently cached SRTM tiles.
-     * The tiles are ordered by their name.
+     * Returns a map that provides information on the currently cached elevation
+     * tiles. The tiles are ordered by their name.
      *
-     * @return A map providing information on the currently cached SRTM tiles: Tile
-     *         IDs, type, status, size and source.
+     * @return A map providing information on the currently cached elevation tiles:
+     *         Tile IDs, type, status, size and source.
      */
     public synchronized Map<String, String> getCachedTilesInfo() {
         Map<String, String> tileInfo = new TreeMap<>();
@@ -172,7 +174,7 @@ public class ElevationTileCache {
                         info += ", status: " + cacheEntry.getStatus().toString();
                         info += ", size: " + getSizeString(tile.getDataSize());
                         info += ", source: " + (tile.getDataSource() == null ? "none" : tile.getDataSource().getName());
-                        tileInfo.put("SRTM tile " + tile.getIdString(), info);
+                        tileInfo.put("Elevation tile " + tile.getIdString(), info);
                     }
                 }
             }
@@ -190,13 +192,13 @@ public class ElevationTileCache {
         if (limit == cacheSizeLimit) {
             return;
         }
-        if (limit < ElevationPreferences.MIN_SRTM_CACHE_SIZE_LIMIT) {
-            limit = ElevationPreferences.MIN_SRTM_CACHE_SIZE_LIMIT;
-        } else if (limit > ElevationPreferences.MAX_SRTM_CACHE_SIZE_LIMIT) {
-            limit = ElevationPreferences.MAX_SRTM_CACHE_SIZE_LIMIT;
+        if (limit < ElevationPreferences.MIN_TILE_CACHE_SIZE_LIMIT) {
+            limit = ElevationPreferences.MIN_TILE_CACHE_SIZE_LIMIT;
+        } else if (limit > ElevationPreferences.MAX_TILE_CACHE_SIZE_LIMIT) {
+            limit = ElevationPreferences.MAX_TILE_CACHE_SIZE_LIMIT;
         }
         cacheSizeLimit = limit * 1024 * 1024;
-        Logging.info("Elevation: Maximum size of the SRTM tile cache set to " + getSizeString(cacheSizeLimit));
+        Logging.info("Elevation: Maximum size of the elevation tile cache set to " + getSizeString(cacheSizeLimit));
         if (cacheSize > cacheSizeLimit) {
             clean();
         }
@@ -293,7 +295,7 @@ public class ElevationTileCache {
      * is not cached (or cannot be cached, e.g. because it does not exist).
      *
      * @param tileId The ID of the elevation tile to retrieve.
-     * @return An {@code Optional} holding the SRTM tile or being empty.
+     * @return An {@code Optional} holding the elevation tile or being empty.
      */
     public Optional<LatLonElevationGridTile> getTileIfPresent(LatLonElevationGridTileId tileId) {
         // Map editing is often done in the very same place for a while.
@@ -313,18 +315,18 @@ public class ElevationTileCache {
     }
 
     /**
-     * Returns an SRTM tile cache entry enabling access to the requested SRMT tile
-     * as soon as it is loaded. Asynchronously loads the SRTM tile if it is not
-     * cached yet. Registers the provided SRTM tile consumer with the cache entry.
-     * This ensures that the cache entry is not cleaned up as long as the consumer
-     * is registered.
+     * Returns an elevation tile cache entry enabling access to the requested SRMT
+     * tile as soon as it is loaded. Asynchronously loads the elevation tile if it
+     * is not cached yet. Registers the provided elevation tile consumer with the
+     * cache entry. This ensures that the cache entry is not cleaned up as long as
+     * the consumer is registered.
      *
-     * @param tileId   The ID of the requested SRTM tile.
-     * @param consumer The SRTM tile consumer to register with the cache entry of
-     *                 the requested SRTM tile.
-     * @return An SRTM tile cache entry that enables access to the SRTM tile as soon
-     *         as it is loaded.
-     * @throws CancellationException if loading of the SRTM tile was canceled.
+     * @param tileId   The generic ID of the requested elevation tile.
+     * @param consumer The elevation tile consumer to register with the cache entry
+     *                 of the requested elevation tile.
+     * @return An elevation tile cache entry that enables access to the elevation
+     *         tile as soon as it is loaded.
+     * @throws CancellationException if loading of the elevation tile was canceled.
      */
     public synchronized ElevationTileCacheEntry getTileCacheEntryFor(LatLonElevationGridTileId tileId,
             ElevationTileConsumer consumer) throws CancellationException {
@@ -334,7 +336,8 @@ public class ElevationTileCache {
                 synchronized (entry) {
                     if (entry.getStatus() == ElevationTileCacheEntry.Status.LOADING_CANCELED) {
                         cache.remove(tileId);
-                        throw new CancellationException("Loading of SRTM tile " + tileId.toString() + " was canceled.");
+                        throw new CancellationException(
+                                "Loading of elevation tile " + tileId.toString() + " was canceled.");
                     } else {
                         entry.addTileConsumer(consumer);
                         return entry;
@@ -375,12 +378,12 @@ public class ElevationTileCache {
             }
         }
 
-        Logging.info("Elevation: SRTM tile cache flushed");
+        Logging.info("Elevation: Elevation tile cache flushed");
     }
 
     /**
-     * Removes least recently used SRTM tiles actually holding elevation data from
-     * the cache ensuring that the cache size limit is not exceeded.
+     * Removes least recently used elevation tiles actually holding elevation data
+     * from the cache ensuring that the cache size limit is not exceeded.
      */
     public synchronized void clean() {
         if (cacheSize <= cacheSizeLimit) {
@@ -429,7 +432,7 @@ public class ElevationTileCache {
                 if (dataSize > 0) {
                     updateCacheSize(-dataSize);
                 }
-                Logging.info("Elevation: Removed SRTM tile " + tileId.toString() + " with status '"
+                Logging.info("Elevation: Removed elevation tile " + tileId.toString() + " with status '"
                         + entry.getStatus().toString() + "' and size " + getSizeString(dataSize)
                         + " from cache; cache size: " + getSizeString(cacheSize));
             }
@@ -470,7 +473,8 @@ public class ElevationTileCache {
     }
 
     /**
-     * Returns whether automatic downloading of missing elevation files from NASA Earthdata is enabled.
+     * Returns whether automatic downloading of missing elevation files from NASA
+     * Earthdata is enabled.
      *
      * @return {@code true} if enabled, {@code false} otherwise.
      */
@@ -479,7 +483,8 @@ public class ElevationTileCache {
     }
 
     /**
-     * Enables or disables automatic downloading of missing SRTM tiles from NASA Earthdata.
+     * Enables or disables automatic downloading of missing SRTM tiles from NASA
+     * Earthdata.
      *
      * @param enabled {@code true} enables auto-download, {@code false} disables it.
      */
@@ -498,13 +503,14 @@ public class ElevationTileCache {
     }
 
     /**
-     * Removes the provided SRTM tile consumer from the provided tile cache entry.
-     * Empty entries are removed when they have no consumers.
+     * Removes the provided elevation tile consumer from the provided tile cache
+     * entry. Empty entries are removed when they have no consumers.
      *
      * @param entry    The cache entry from which to remove the consumer.
      * @param consumer The consumer to remove.
      */
-    public synchronized void removeSRTMTileConsumer(ElevationTileCacheEntry entry, ElevationTileConsumer consumer) {
+    public synchronized void removeElevationTileConsumer(ElevationTileCacheEntry entry,
+            ElevationTileConsumer consumer) {
         synchronized (entry) {
             if (!entry.removeTileConsumer(consumer) || entry.getTileConsumerCount() != 0) {
                 return;
@@ -517,12 +523,12 @@ public class ElevationTileCache {
     }
 
     /**
-     * Informs all SRTM tile cache listeners registered with this tile cache about
-     * caching of an SRTM tile and updates the cache size.
+     * Informs all elevation tile cache listeners registered with this tile cache
+     * about caching of an elevation tile and updates the cache size.
      *
      * @param entry The cache entry holding the cached tile.
      */
-    protected void srtmTileCached(ElevationTileCacheEntry entry) {
+    protected void elevationTileCached(ElevationTileCacheEntry entry) {
         LatLonElevationGridTile tile;
         ElevationTileCacheEntry.Status status;
 

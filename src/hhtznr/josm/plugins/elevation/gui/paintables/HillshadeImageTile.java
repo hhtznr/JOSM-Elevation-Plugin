@@ -7,7 +7,7 @@ import java.awt.image.BufferedImage;
 import org.openstreetmap.josm.data.Bounds;
 
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGridView;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.math.Hillshade;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
@@ -28,15 +28,15 @@ public class HillshadeImageTile extends AbstractElevationGridPaintable {
 
     /**
      * Reference to the hillshade bounds, which - for conceptual reasons - are
-     * slightly offset with regard to the SRTM tile grid bounds.
+     * slightly offset with regard to the elevation tile grid bounds.
      */
     private final Bounds bounds;
 
     /**
      * Creates a new hillshade image tile.
      *
-     * @param tileGridView  The SRTM tile grid view from which elevation data should
-     *                      be obtained.
+     * @param tileGridView  The elevation tile grid view from which elevation data
+     *                      should be obtained.
      * @param altitudeDeg   The altitude is the angle of the illumination source
      *                      above the horizon. The units are in degrees, from 0 (on
      *                      the horizon) to 90 (overhead).
@@ -52,7 +52,7 @@ public class HillshadeImageTile extends AbstractElevationGridPaintable {
      * @throws InterruptedException  if computation of the hillshade image was
      *                               interrupted.
      */
-    public HillshadeImageTile(SrtmTileGridView tileGridView, double altitudeDeg, double azimuthDeg,
+    public HillshadeImageTile(LatLonElevationTileGridView tileGridView, double altitudeDeg, double azimuthDeg,
             boolean withPerimeter) throws AsyncOperationException, InterruptedException {
         super(namer.nextName(), tileGridView);
         Hillshade hillshade = new Hillshade(tileGridView, altitudeDeg, azimuthDeg);
@@ -104,7 +104,7 @@ public class HillshadeImageTile extends AbstractElevationGridPaintable {
      */
     public double getLatLonStep() {
         // TODO: Resolve this temporary compatibility workaround
-        // This is safe as long as the constructor requires SRTMTileGridView
-        return ((SrtmTileGridView) elevationGridView).getLatLonStep();
+        // This is safe as long as the constructor requires LatLonElevationTileGridView
+        return ((LatLonElevationTileGridView) elevationGridView).getLatLonStep();
     }
 }

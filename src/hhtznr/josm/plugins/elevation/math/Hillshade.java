@@ -14,7 +14,7 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGridView;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 
 /**
  * This class implements hill shading.
@@ -37,7 +37,7 @@ public class Hillshade {
      */
     public static final int MAX_HILLSHADE = 0;
 
-    private final SrtmTileGridView tileGridView;
+    private final LatLonElevationTileGridView tileGridView;
     private Bounds bounds = null;
 
     private double zenithRad;
@@ -50,15 +50,15 @@ public class Hillshade {
     /**
      * Creates a new hillshade instance.
      *
-     * @param tileGridView The SRTM tile grid view from which elevation data should
-     *                     be obtained.
+     * @param tileGridView The elevation tile grid view from which elevation data
+     *                     should be obtained.
      * @param altitudeDeg  The altitude is the angle of the illumination source
      *                     above the horizon. The units are in degrees, from 0 (on
      *                     the horizon) to 90 (overhead).
      * @param azimuthDeg   The azimuth is the angular direction of the sun, measured
      *                     from north in clockwise degrees from 0 to 360.
      */
-    public Hillshade(SrtmTileGridView tileGridView, double altitudeDeg, double azimuthDeg) {
+    public Hillshade(LatLonElevationTileGridView tileGridView, double altitudeDeg, double azimuthDeg) {
         this.tileGridView = tileGridView;
         // Will be fine-adjusted once getHillshadeImage() was called
         bounds = tileGridView.getBounds();
@@ -258,7 +258,7 @@ public class Hillshade {
 
     /**
      * Creates a buffered image with the computed hillshade ARGB values for the
-     * elevation values of the SRTM tile grid.
+     * elevation values of the elevation tile grid.
      *
      * <b>Note:</b> A hillshade value can only be computed for the central elevation
      * value within a 3 x 3 grid of elevation values. Therefore, if
@@ -277,8 +277,8 @@ public class Hillshade {
      *                      that of the input data. If {@code false}, these rows and
      *                      columns will be omitted.
      * @return An image with the computed hillshade values or {@code null} if the
-     *         SRTM tile grid cannot deliver elevation values or there are less than
-     *         3 elevation values in one of the two dimensions.
+     *         elevation tile grid cannot deliver elevation values or there are less
+     *         than 3 elevation values in one of the two dimensions.
      * @throws AsyncOperationException if submitting a compute task to the thread
      *                                 executor is rejected or if an exception
      *                                 occured during computation of the hillshade

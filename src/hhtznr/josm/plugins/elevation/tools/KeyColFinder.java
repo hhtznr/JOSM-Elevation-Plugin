@@ -11,9 +11,8 @@ import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationGrid;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGridView;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
@@ -214,20 +213,20 @@ public class KeyColFinder extends AbstractElevationTool {
 
         // TODO: Resolve this temporary compatibility workaround
         ElevationGrid elevationGrid = getElevationGrid();
-        if (!(elevationGrid instanceof SrtmTileGrid)) {
+        if (!(elevationGrid instanceof LatLonElevationTileGrid)) {
             Logging.error("Elevation: Cannot establish key col search: Key col finder currently only works with "
-                    + SrtmTileGrid.class.toString() + ", not with " + elevationGrid.getClass().toString());
+                    + LatLonElevationTileGrid.class.toString() + ", not with " + elevationGrid.getClass().toString());
             return null;
         }
-        SrtmTileGrid srtmTileGrid = (SrtmTileGrid) elevationGrid;
-        SrtmTileGridView tileGridView;
+        LatLonElevationTileGrid elevationTileGrid = (LatLonElevationTileGrid) elevationGrid;
+        LatLonElevationTileGridView tileGridView;
         try {
-            tileGridView = srtmTileGrid.getView(getBounds());
+            tileGridView = elevationTileGrid.getView(getBounds());
         } catch (ElevationGridException e) {
             Logging.error("Elevation: Cannot establish key col search: " + e.toString());
             return null;
         }
-        informListenersAboutStatus("Waiting for SRTM tiles to be cached");
+        informListenersAboutStatus("Waiting for elevation tiles to be cached");
         // May throw AsyncOperationException or InterruptedException
         try {
             tileGridView.waitForTilesCached();
@@ -238,7 +237,7 @@ public class KeyColFinder extends AbstractElevationTool {
             Logging.info("Elevation: " + message);
             throw e;
         }
-        informListenersAboutStatus("All needed SRTM tiles cached");
+        informListenersAboutStatus("All needed elevation tiles cached");
 
         int width = tileGridView.getWidth();
         int height = tileGridView.getHeight();
@@ -261,8 +260,8 @@ public class KeyColFinder extends AbstractElevationTool {
             }
             for (int lonIndex = 0; lonIndex < width; lonIndex++) {
                 double elevation = tileGridView.getElevation(latIndex, lonIndex);
-                // Skip SRTM data voids
-                if (elevation == SrtmTile.SRTM_DATA_VOID) {
+                // Skip data voids
+                if (!LatLonEle.isValidEle(elevation)) {
                     continue;
                 }
                 validCount++;
@@ -326,7 +325,7 @@ public class KeyColFinder extends AbstractElevationTool {
             int latOffset = latIndex * width;
             for (int lonIndex = 0; lonIndex < width; lonIndex++) {
                 double elevation = tileGridView.getElevation(latIndex, lonIndex);
-                if (elevation == SrtmTile.SRTM_DATA_VOID) {
+                if (!LatLonEle.isValidEle(elevation)) {
                     continue;
                 }
                 // Determine the bucket
@@ -446,7 +445,7 @@ public class KeyColFinder extends AbstractElevationTool {
      * square-ring search. Returns linear index (row * width + col) or -1 if no
      * non-void cell is found within the raster.
      */
-    private int findNearestNonVoidIndex(SrtmTileGridView tileGridView, int latIndex, int lonIndex) {
+    private int findNearestNonVoidIndex(LatLonElevationTileGridView tileGridView, int latIndex, int lonIndex) {
         if (latIndex < 0 || lonIndex < 0 || latIndex >= height || lonIndex >= width) {
             return -1;
         }

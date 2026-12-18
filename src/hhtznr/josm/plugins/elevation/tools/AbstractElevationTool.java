@@ -9,7 +9,7 @@ import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.ElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationGrid;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 
 /**
  * This is the abstract super class of elevation tools that use an elevation
@@ -41,9 +41,9 @@ public abstract class AbstractElevationTool extends ElevationDataConsumer {
         super(name, elevationDataProvider.getGridMatching(bounds));
         // TODO: Resolve this temporary compatibility workaround
         ElevationGrid elevationGrid = getElevationGrid();
-        if (elevationGrid instanceof SrtmTileGrid) {
-            SrtmTileGrid srtmTileGrid = (SrtmTileGrid) elevationGrid;
-            srtmTileGrid.release();
+        if (elevationGrid instanceof LatLonElevationTileGrid) {
+            LatLonElevationTileGrid elevationTileGrid = (LatLonElevationTileGrid) elevationGrid;
+            elevationTileGrid.release();
         }
         this.elevationDataProvider = elevationDataProvider;
         this.bounds = bounds;

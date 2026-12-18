@@ -1,4 +1,4 @@
-package hhtznr.josm.plugins.elevation.data;
+package hhtznr.josm.plugins.elevation.data.tilegrid;
 
 import java.util.Objects;
 

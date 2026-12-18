@@ -10,7 +10,7 @@ import java.util.Optional;
 import org.openstreetmap.josm.tools.HttpClient;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 
 /**
  * Abstract superclass of download managers used to retrieve elevation data

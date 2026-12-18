@@ -3,8 +3,8 @@ package hhtznr.josm.plugins.elevation.io;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 
 /**
  * Static methods for working with SRTM files.

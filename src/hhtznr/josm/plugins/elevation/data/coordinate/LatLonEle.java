@@ -46,6 +46,7 @@ public class LatLonEle extends LatLon {
      * @param ele The elevation in meters.
      */
     public LatLonEle(double lat, double lon, short ele) {
+        // TODO: Is SRTM specific constructor still needed?
         this(lat, lon, ele == SrtmTile.SRTM_DATA_VOID ? NO_VALID_ELEVATION : ele);
     }
 

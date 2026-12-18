@@ -1,6 +1,7 @@
 package hhtznr.josm.plugins.elevation.data;
 
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 
 /**
  * Listener interface to be implemented by classes with instances that should be
@@ -16,7 +17,7 @@ public interface ElevationDataProviderListener {
      *
      * @param tileGrid The elevation tile grid with available elevation data.
      */
-    public void elevationDataAvailable(SrtmTileGrid tileGrid);
+    public void elevationDataAvailable(LatLonElevationTileGrid tileGrid);
 
     /**
      * Informs the implementing class that the spatial resolution of the provided

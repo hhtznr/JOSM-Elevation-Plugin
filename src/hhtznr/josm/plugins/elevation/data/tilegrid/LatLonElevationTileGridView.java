@@ -1,4 +1,4 @@
-package hhtznr.josm.plugins.elevation.data.srtm;
+package hhtznr.josm.plugins.elevation.data.tilegrid;
 
 import org.openstreetmap.josm.data.Bounds;
 import org.openstreetmap.josm.data.coor.ILatLon;
@@ -15,13 +15,13 @@ import hhtznr.josm.plugins.elevation.gui.paintables.LowestAndHighestPoints;
 
 /**
  * This class implements a view for convenient index-based access to a subarea
- * of an SRTM tile grid.
+ * of an elevation tile grid.
  *
  * @author Harald Hetzner
  */
-public class SrtmTileGridView implements ElevationGridView {
+public class LatLonElevationTileGridView implements ElevationGridView {
 
-    private final SrtmTileGrid tileGrid;
+    private final LatLonElevationTileGrid tileGrid;
 
     /**
      * The minimum (southernmost) grid raster index in latitude direction.
@@ -54,7 +54,7 @@ public class SrtmTileGridView implements ElevationGridView {
     private LowestAndHighestPoints lowestAndHighestPoints = null;
 
     /**
-     * Creates a new SRTM tile grid view.
+     * Creates a new elevation tile grid view.
      *
      * @param tileGrid      The underlying tile grid for which this view is created.
      * @param latIndexSouth The minimum (southernmost) grid raster index in latitude
@@ -65,11 +65,11 @@ public class SrtmTileGridView implements ElevationGridView {
      *                      longitude direction.
      * @param lonIndexEast  The maximum (easternmost) grid raster index in longitude
      *                      direction.
-     * @param bounds        The coordinate bounds corresponding to this SRTM tile
-     *                      grid view.
+     * @param bounds        The coordinate bounds corresponding to this elevation
+     *                      tile grid view.
      */
-    protected SrtmTileGridView(SrtmTileGrid tileGrid, int latIndexSouth, int latIndexNorth, int lonIndexWest,
-            int lonIndexEast, Bounds bounds) {
+    protected LatLonElevationTileGridView(LatLonElevationTileGrid tileGrid, int latIndexSouth, int latIndexNorth,
+            int lonIndexWest, int lonIndexEast, Bounds bounds) {
         this.tileGrid = tileGrid;
         gridRasterLatIndexSouth = latIndexSouth;
         gridRasterLonIndexWest = lonIndexWest;
@@ -79,7 +79,7 @@ public class SrtmTileGridView implements ElevationGridView {
     }
 
     /**
-     * Returns the raster height of this SRTM tile grid view.
+     * Returns the raster height of this elevation tile grid view.
      *
      * @return The raster height, i.e. the difference between northernmost and
      *         southernmost index {@code +1}.
@@ -90,7 +90,7 @@ public class SrtmTileGridView implements ElevationGridView {
     }
 
     /**
-     * Returns the raster width of this SRTM tile grid view.
+     * Returns the raster width of this elevation tile grid view.
      *
      * @return The raster width, i.e. the difference between easternmost and
      *         westernmost index {@code +1}.
@@ -115,8 +115,7 @@ public class SrtmTileGridView implements ElevationGridView {
 
     @Override
     public boolean isNoDataValue(double ele) {
-        // SRTM_DATA_VOID is -32768. This value is properly represented as double.
-        return ele == SrtmTile.SRTM_DATA_VOID || !LatLonEle.isValidEle(ele);
+        return !LatLonEle.isValidEle(ele);
     }
 
     @Override
@@ -139,7 +138,7 @@ public class SrtmTileGridView implements ElevationGridView {
     }
 
     /**
-     * Returns the coordinate bounds corresponding to this SRTM tile grid view.
+     * Returns the coordinate bounds corresponding to this elevation tile grid view.
      *
      * @return The coordinate bounds.
      */
@@ -181,9 +180,9 @@ public class SrtmTileGridView implements ElevationGridView {
 
     /**
      * Returns a list of isoline segments defining elevation contour lines within
-     * the bounds of this SRTM tile grid view. The segments do not have a useful
-     * order. This method will slightly adjust the bounds to the closest coordinates
-     * of the elevation raster.
+     * the bounds of this elevation tile grid view. The segments do not have a
+     * useful order. This method will slightly adjust the bounds to the closest
+     * coordinates of the elevation raster.
      *
      * @param isostep              Step between two adjacent elevation contour
      *                             lines.
@@ -201,9 +200,9 @@ public class SrtmTileGridView implements ElevationGridView {
      * @param upperCutoffElevation The elevation value above which contour lines
      *                             will not be returned.
      * @return A list of isoline segments defining elevation contour lines within
-     *         the bounds or {@code null} if not all of the SRTM tiles have the same
-     *         type (i.e. different raster dimensions) or if at least one of the
-     *         tiles is not valid (i.e. the data was not loaded yet or is not
+     *         the bounds or {@code null} if not all of the elevation tiles have the
+     *         same type (i.e. different raster dimensions) or if at least one of
+     *         the tiles is not valid (i.e. the data was not loaded yet or is not
      *         available at all).
      * @throws AsyncOperationException if asynchronous computation of the contour
      *                                 lines is rejected
@@ -221,11 +220,11 @@ public class SrtmTileGridView implements ElevationGridView {
     /**
      * Returns an object with two lists providing the coordinate points from the
      * elevation raster, which have the lowest and highest elevation within the
-     * bounds of this SRTM tile grid view, respectively.
+     * bounds of this elevation tile grid view, respectively.
      *
      * @return An object with two lists providing the coordinate points with the
      *         lowest and highest elevation within the given bounds. {@code null} is
-     *         returned if not all SRTM tiles are cached yet.
+     *         returned if not all elevation tiles are cached yet.
      */
     @Override
     public LowestAndHighestPoints getLowestAndHighestPoints() {
@@ -240,7 +239,7 @@ public class SrtmTileGridView implements ElevationGridView {
 
     /**
      * Creates a buffered image with the computed hillshade ARGB values for the
-     * elevation values within the bounds this SRTM tile grid view.
+     * elevation values within the bounds this elevation tile grid view.
      *
      * @param altitudeDeg   The altitude is the angle of the illumination source
      *                      above the horizon. The units are in degrees, from 0 (on
@@ -253,8 +252,8 @@ public class SrtmTileGridView implements ElevationGridView {
      *                      that of the input data. If {@code false}, these rows and
      *                      columns will be omitted.
      * @return An image with the computed hillshade values or {@code null} if this
-     *         SRTM tile grid cannot deliver elevation values or there are less than
-     *         3 elevation values in one of the two dimensions.
+     *         elevation tile grid cannot deliver elevation values or there are less
+     *         than 3 elevation values in one of the two dimensions.
      * @throws AsyncOperationException if an exception occured during asynchronous
      *                                 computation of the hillshade image.
      * @throws InterruptedException    if computation of the hillshade image was
@@ -270,12 +269,12 @@ public class SrtmTileGridView implements ElevationGridView {
 
     /**
      * Returns all raster coordinates and the associated elevation values within the
-     * bounds of this SRTM tile grid view.
+     * bounds of this elevation tile grid view.
      *
      * @return All raster coordinates and the associated elevation values within the
-     *         bounds or {@code null} if not all of the SRTM tiles have the same
-     *         type (i.e. different raster dimensions) or if at least one of the
-     *         tiles is not valid (i.e. the data was not loaded yet or is not
+     *         bounds or {@code null} if not all of the elevation tiles have the
+     *         same type (i.e. different raster dimensions) or if at least one of
+     *         the tiles is not valid (i.e. the data was not loaded yet or is not
      *         available at all).
      */
     public ElevationRaster getElevationRaster() {
@@ -286,8 +285,8 @@ public class SrtmTileGridView implements ElevationGridView {
     }
 
     /**
-     * Blocks the calling thread until all SRTM tiles for the underlying grid have
-     * been cached. See {@link SrtmTileGrid#waitForTilesCached}.
+     * Blocks the calling thread until all elevation tiles for the underlying grid
+     * have been cached. See {@link LatLonElevationTileGrid#waitForTilesCached}.
      *
      * @throws AsyncOperationException if the {@code CompletableFuture} was
      *                                 completed exceptionally or canceled
@@ -299,23 +298,24 @@ public class SrtmTileGridView implements ElevationGridView {
     }
 
     /**
-     * Returns whether all SRTM tiles required to form the underlying grid are
-     * available and in memory. See {@link SrtmTileGrid#areAllTilesCached}.
+     * Returns whether all elevation tiles required to form the underlying grid are
+     * available and in memory. See
+     * {@link LatLonElevationTileGrid#areAllTilesCached}.
      *
      *
-     * @return {@code true} if all SRTM tiles required to form the underlying grid
-     *         are available and in memory.
+     * @return {@code true} if all elevation tiles required to form the underlying
+     *         grid are available and in memory.
      */
     public boolean areAllTilesCached() {
         return tileGrid.areAllTilesCached();
     }
 
     /**
-     * Returns the SRTM tile grid this view is based on.
+     * Returns the elevation tile grid this view is based on.
      *
-     * @return The SRTM tile grid.
+     * @return The elevation tile grid.
      */
-    public SrtmTileGrid getTileGrid() {
+    public LatLonElevationTileGrid getTileGrid() {
         return tileGrid;
     }
 

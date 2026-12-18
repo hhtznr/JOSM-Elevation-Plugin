@@ -2,7 +2,7 @@ package hhtznr.josm.plugins.elevation.gui.paintables;
 
 import hhtznr.josm.plugins.elevation.data.ElevationGridView;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGridView;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
@@ -36,10 +36,10 @@ public class ElevationRaster extends AbstractElevationGridPaintable {
      */
     public int getHeight() {
         // TODO: Resolve this temporary compatibility workaround
-        // This is safe as long as the constructor requires SRTMTileGridView
-        if (elevationGridView instanceof SrtmTileGridView) {
-            SrtmTileGridView srtmTileGridView = (SrtmTileGridView) elevationGridView;
-            if (!srtmTileGridView.areAllTilesCached() || srtmTileGridView.getTileGrid().isDisposed()) {
+        // This is safe as long as the constructor requires LatLonElevationTileGridView
+        if (elevationGridView instanceof LatLonElevationTileGridView) {
+            LatLonElevationTileGridView elevationTileGridView = (LatLonElevationTileGridView) elevationGridView;
+            if (!elevationTileGridView.areAllTilesCached() || elevationTileGridView.getTileGrid().isDisposed()) {
                 return 0;
             }
         }
@@ -54,10 +54,10 @@ public class ElevationRaster extends AbstractElevationGridPaintable {
      */
     public int getWidth() {
         // TODO: Resolve this temporary compatibility workaround
-        // This is safe as long as the constructor requires SRTMTileGridView
-        if (elevationGridView instanceof SrtmTileGridView) {
-            SrtmTileGridView srtmTileGridView = (SrtmTileGridView) elevationGridView;
-            if (!srtmTileGridView.areAllTilesCached() || srtmTileGridView.getTileGrid().isDisposed()) {
+        // This is safe as long as the constructor requires LatLonElevationTileGridView
+        if (elevationGridView instanceof LatLonElevationTileGridView) {
+            LatLonElevationTileGridView elevationTileGridView = (LatLonElevationTileGridView) elevationGridView;
+            if (!elevationTileGridView.areAllTilesCached() || elevationTileGridView.getTileGrid().isDisposed()) {
                 return 0;
             }
         }
@@ -84,14 +84,14 @@ public class ElevationRaster extends AbstractElevationGridPaintable {
      */
     public double getLatLonStep() {
         // TODO: Resolve this temporary compatibility workaround
-        // This is safe as long as the constructor requires SRTMTileGridView
-        if (elevationGridView instanceof SrtmTileGridView) {
+        // This is safe as long as the constructor requires LatLonElevationTileGridView
+        if (elevationGridView instanceof LatLonElevationTileGridView) {
             // TODO: Resolve this temporary compatibility workaround
-            // This is safe as long as the constructor requires SRTMTileGridView
-            SrtmTileGridView srtmTileGridView = (SrtmTileGridView) elevationGridView;
-            return srtmTileGridView.getLatLonStep();
+            // This is safe as long as the constructor requires LatLonElevationTileGridView
+            LatLonElevationTileGridView elevationTileGridView = (LatLonElevationTileGridView) elevationGridView;
+            return elevationTileGridView.getLatLonStep();
         }
         throw new IllegalStateException(
-                "Method is only applicable to an instance of " + SrtmTileGridView.class.toString());
+                "Method is only applicable to an instance of " + LatLonElevationTileGridView.class.toString());
     }
 }

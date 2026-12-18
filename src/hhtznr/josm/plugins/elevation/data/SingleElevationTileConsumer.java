@@ -4,13 +4,15 @@ import java.util.concurrent.CancellationException;
 
 import org.openstreetmap.josm.data.coor.ILatLon;
 
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTileGrid;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
  * This class implements an elevation tile consumer that uses only a single
- * elevation tile. It can be used in cases where no {@link SrtmTileGrid} is
- * need. For example to obtain the elevation at a specified coordinate location.
+ * elevation tile. It can be used in cases where no
+ * {@link LatLonElevationTileGrid} is need. For example to obtain the elevation
+ * at a specified coordinate location.
  *
  * @author Harald Hetzner
  */
@@ -33,7 +35,7 @@ public class SingleElevationTileConsumer extends ElevationTileConsumer {
         super(namer.nextName(), elevationDataProvider);
         LatLonElevationGridTileId tileId = LatLonElevationGridTileId.fromCoordinates(latLon);
         // May throw CancellationException
-        ElevationTileCacheEntry entry = elevationDataProvider.getSRTMTileCacheEntryFor(tileId, this);
+        ElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId, this);
         synchronized (entry) {
             addCacheEntry(entry);
         }

@@ -20,9 +20,9 @@ import org.openstreetmap.josm.tools.HttpClient;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.srtm.EarthdataSrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 
 /**
  * An instance of this class downloads files with elevation data from SRTM
@@ -190,8 +190,8 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
                     "Download of SRTM tile " + srtmTileId + " from source " + elevationDataSource + " interrupted.");
         }
         if (!(elevationDataSource instanceof EarthdataSrtmDataSource)) {
-            throw new IllegalArgumentException("Data source must be an instance of " + EarthdataSrtmDataSource.class.toString()
-                    + ", not " + elevationDataSource.getClass().toString());
+            throw new IllegalArgumentException("Data source must be an instance of "
+                    + EarthdataSrtmDataSource.class.toString() + ", not " + elevationDataSource.getClass().toString());
         }
         EarthdataSrtmDataSource earthdataSrtmDataSource = (EarthdataSrtmDataSource) elevationDataSource;
 
@@ -274,7 +274,8 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
                 if (advice != null) {
                     Logging.info("Elevation: " + advice);
                 }
-                downloadFailed(tileId, earthdataSrtmDataSource, new HttpException(url, httpClient.getResponse(), advice));
+                downloadFailed(tileId, earthdataSrtmDataSource,
+                        new HttpException(url, httpClient.getResponse(), advice));
                 return Optional.empty();
             }
             InputStream in = httpClient.getResponse().getContent();

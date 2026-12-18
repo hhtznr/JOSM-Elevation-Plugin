@@ -1,5 +1,7 @@
 package hhtznr.josm.plugins.elevation.data;
 
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+
 /**
  * Listener interface to be implemented by classes with instances that should be
  * informed if elevation data from an elevation tile is available.

@@ -46,7 +46,6 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
     private final int rasterWidth;
     private final int rasterHeight;
 
-    private final double latLonStep;
     // TODO: Replace by tileWidth and tileHeight; allow to be adaptive
     private final int tileLength;
 
@@ -73,10 +72,8 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
 
         spatialResolution = elevationDataProvider.getSpatialResolution();
         if (spatialResolution == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
-            latLonStep = SrtmTile.SRTM1_ANGULAR_STEP;
             tileLength = SrtmTile.SRTM1_TILE_LENGTH;
         } else {
-            latLonStep = SrtmTile.SRTM3_ANGULAR_STEP;
             tileLength = SrtmTile.SRTM3_TILE_LENGTH;
         }
 
@@ -358,7 +355,10 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
      *         latitude or longitude direction.
      */
     public double getLatLonStep() {
-        return latLonStep;
+        // TODO: Replace by cleaner solution also working for DTED
+        if (spatialResolution == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
+            return SrtmTile.SRTM1_SAMPLE_INTERVAL;
+        } return SrtmTile.SRTM3_SAMPLE_INTERVAL;
     }
 
     @Override
@@ -590,12 +590,14 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
 
     private static Bounds scaleBoundsByRasterStep(Bounds bounds, int rasterStep,
             LatLonElevationGridTile.SpatialResolution resolution) {
+        // TODO: Replace by cleaner solution also working for DTED
         double latLonStep;
         if (resolution == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
-            latLonStep = SrtmTile.SRTM1_ANGULAR_STEP;
+            latLonStep = SrtmTile.SRTM1_SAMPLE_INTERVAL;
         } else {
-            latLonStep = SrtmTile.SRTM3_ANGULAR_STEP;
+            latLonStep = SrtmTile.SRTM3_SAMPLE_INTERVAL;
         }
+
         // Increase or decreases the bounds by the amount of raster steps. But in case
         // of increase not more as the maximum
         // possible coordinate range (-90 <= lat <= 90, -180 <= lon <= 180)

@@ -106,20 +106,12 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
                         (getTileWidth() - 1) * longitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance;
     }
 
-    /**
-     * Returns the angular interval between adjacent latitude samples, in degrees.
-     *
-     * @return The latitude interval.
-     */
+    @Override
     public double getLatitudeInterval() {
         return latitudeInterval;
     }
 
-    /**
-     * Returns the angular interval between adjacent longitude samples, in degrees.
-     *
-     * @return The longitude interval.
-     */
+    @Override
     public double getLongitudeInterval() {
         return longitudeInterval;
     }

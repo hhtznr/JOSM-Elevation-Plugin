@@ -206,6 +206,20 @@ public abstract class LatLonElevationGridTile {
     }
 
     /**
+     * Returns the angular interval between adjacent latitude samples, in degrees.
+     *
+     * @return The latitude interval.
+     */
+    public abstract double getLatitudeInterval();
+
+    /**
+     * Returns the angular interval between adjacent longitude samples, in degrees.
+     *
+     * @return The longitude interval.
+     */
+    public abstract double getLongitudeInterval();
+
+    /**
      * Returns an interpolated elevation value ({@link Interpolation#BILINEAR}) or
      * the elevation value of the tile raster location that is closest to the given
      * location ({@link Interpolation#NONE}) along with the coordinate the

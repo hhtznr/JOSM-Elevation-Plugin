@@ -95,13 +95,13 @@ public class SrtmTile extends LatLonElevationGridTile {
      * The angular step in latitude and longitude in between two adjacent SRTM1 data
      * points.
      */
-    public static final double SRTM1_ANGULAR_STEP = SRTM_TILE_ARC_DEGREES / (SRTM1_TILE_LENGTH - 1);
+    public static final double SRTM1_SAMPLE_INTERVAL = SRTM_TILE_ARC_DEGREES / (SRTM1_TILE_LENGTH - 1);
 
     /**
      * The angular step in latitude and longitude in between two adjacent SRTM3 data
      * points.
      */
-    public static final double SRTM3_ANGULAR_STEP = SRTM_TILE_ARC_DEGREES / (SRTM3_TILE_LENGTH - 1);
+    public static final double SRTM3_SAMPLE_INTERVAL = SRTM_TILE_ARC_DEGREES / (SRTM3_TILE_LENGTH - 1);
 
     /**
      * Regular expression pattern for matching the components of an SRTM tile ID
@@ -299,6 +299,24 @@ public class SrtmTile extends LatLonElevationGridTile {
         }
         // Data size in bytes
         return elevationData.length * Short.BYTES;
+    }
+
+
+    @Override
+    public  double getLatitudeInterval() {
+        if (type == Type.SRTM1) {
+            return SRTM1_SAMPLE_INTERVAL;
+        }
+        return SRTM3_SAMPLE_INTERVAL;
+    }
+
+
+    @Override
+    public double getLongitudeInterval() {
+        if (type == Type.SRTM1) {
+            return SRTM1_SAMPLE_INTERVAL;
+        }
+        return SRTM3_SAMPLE_INTERVAL;
     }
 
     /**

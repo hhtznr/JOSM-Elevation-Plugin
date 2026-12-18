@@ -119,7 +119,7 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
 
     @Override
     public String getType() {
-        return CopernicusDtedFiles.getDatasetId(productType);
+        return CopernicusDtedFiles.getPrettyDatasetId(productType);
     }
 
     @Override

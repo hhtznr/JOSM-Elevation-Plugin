@@ -127,7 +127,7 @@ public class CopernicusDtedFiles {
     public static String toCopernicusZipFileName(LatLonElevationGridTileId tileId, DtedProductType productType) {
         int lat = tileId.getLatitude();
         int lon = tileId.getLongitude();
-        String datasetId = getDatasetId(productType);
+        String datasetId = getPrettyDatasetId(productType);
         return String.format("%s_%c%02d%c%03d.zip", datasetId, lat >= 0 ? 'N' : 'S', Math.abs(lat),
                 lon >= 0 ? 'E' : 'W', Math.abs(lon));
     }
@@ -141,7 +141,7 @@ public class CopernicusDtedFiles {
      * @param productType The Copernicus DTED product type.
      * @return The pretty dataset identifier.
      */
-    public static String getDatasetId(DtedProductType productType) {
+    public static String getPrettyDatasetId(DtedProductType productType) {
         if (productType == DtedProductType.COPERNICUS_GLO_30_DTED_PRODUCT) {
             return COPERNICUS_DTED_GLO_30_DATASET_ID;
         }

@@ -12,7 +12,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.Base64;
-import java.util.LinkedList;
 import java.util.Optional;
 
 import org.openstreetmap.josm.data.oauth.OAuth20Token;
@@ -23,7 +22,6 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.srtm.EarthdataSrtmDataSource;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 
 /**
@@ -34,8 +32,6 @@ import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
  * @author Harald Hetzner
  */
 public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
-
-    private final LinkedList<ElevationFileDownloadListener> downloadListeners = new LinkedList<>();
 
     private String authRedirectLocation = null;
 
@@ -175,31 +171,6 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
     }
 
     /**
-     * Adds a download listener to this SRTM file downloader. All listeners are
-     * informed if a download starts, succeeds or fails.
-     *
-     * @param listener The download listener to add.
-     */
-    public void addDownloadListener(ElevationFileDownloadListener listener) {
-        synchronized (downloadListeners) {
-            if (!downloadListeners.contains(listener)) {
-                downloadListeners.add(listener);
-            }
-        }
-    }
-
-    /**
-     * Removes a download listener.
-     *
-     * @param listener The download listener to be removed;
-     */
-    public void removeDownloadListener(ElevationFileDownloadListener listener) {
-        synchronized (downloadListeners) {
-            downloadListeners.remove(listener);
-        }
-    }
-
-    /**
      * Tries to download an SRTM file for the specified tile ID from the specified
      * source.
      *
@@ -333,29 +304,5 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
                 + " to SRTM directory: " + elevationDataSource.getDataDirectory().toString());
         downloadSucceeded(tileId, srtmFile, earthdataSrtmDataSource);
         return Optional.of(srtmFile);
-    }
-
-    private void downloadStarted(LatLonElevationGridTileId tileId, SrtmDataSource dataSource) {
-        synchronized (downloadListeners) {
-            for (ElevationFileDownloadListener listener : downloadListeners) {
-                listener.elevationFileDownloadStarted(tileId, dataSource);
-            }
-        }
-    }
-
-    private void downloadFailed(LatLonElevationGridTileId tileId, SrtmDataSource dataSource, Exception exception) {
-        synchronized (downloadListeners) {
-            for (ElevationFileDownloadListener listener : downloadListeners) {
-                listener.elevationFileDownloadFailed(tileId, dataSource, exception);
-            }
-        }
-    }
-
-    private void downloadSucceeded(LatLonElevationGridTileId tileId, Path srtmFile, SrtmDataSource dataSource) {
-        synchronized (downloadListeners) {
-            for (ElevationFileDownloadListener listener : downloadListeners) {
-                listener.elevationFileDownloadSucceeded(tileId, srtmFile, dataSource);
-            }
-        }
     }
 }

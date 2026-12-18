@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.file.Path;
+import java.util.LinkedList;
 import java.util.Optional;
 
 import org.openstreetmap.josm.tools.HttpClient;
@@ -32,6 +33,92 @@ public abstract class ElevationFileDownloader {
      */
     public abstract Optional<Path> download(LatLonElevationGridTileId tileId, ElevationDataSource elevationDataSource)
             throws InterruptedException;
+
+    private final LinkedList<ElevationFileDownloadListener> downloadListeners = new LinkedList<>();
+
+    /**
+     * Creates a new elevation file downloader.
+     */
+    public ElevationFileDownloader() {
+    }
+
+    /**
+     * Adds a download listener to this elevation file downloader. All listeners are
+     * informed if a download starts, succeeds or fails.
+     *
+     * @param listener The download listener to add.
+     */
+    public void addDownloadListener(ElevationFileDownloadListener listener) {
+        synchronized (downloadListeners) {
+            if (!downloadListeners.contains(listener)) {
+                downloadListeners.add(listener);
+            }
+        }
+    }
+
+    /**
+     * Removes a download listener from this elevation file downloader.
+     *
+     * @param listener The download listener to be removed.
+     */
+    public void removeDownloadListener(ElevationFileDownloadListener listener) {
+        synchronized (downloadListeners) {
+            downloadListeners.remove(listener);
+        }
+    }
+
+    /**
+     * Informs all listeners that the download of an elevation data file has
+     * started.
+     *
+     * @param tileId     The generic ID of the elevation tile provided by the
+     *                   elevation data file.
+     * @param dataSource The elevation data source from which the elevation data
+     *                   file is to be downloaded.
+     */
+    protected void downloadStarted(LatLonElevationGridTileId tileId, ElevationDataSource dataSource) {
+        synchronized (downloadListeners) {
+            for (ElevationFileDownloadListener listener : downloadListeners) {
+                listener.elevationFileDownloadStarted(tileId, dataSource);
+            }
+        }
+    }
+
+    /**
+     * Informs all listeners that the download of an elevation data file has failed.
+     *
+     * @param tileId     The generic ID of the elevation tile provided by the
+     *                   elevation data file.
+     * @param dataSource The elevation data source from which the elevation data
+     *                   file was to be downloaded.
+     * @param exception  The exception that caused the download attempt to fail.
+     */
+    protected void downloadFailed(LatLonElevationGridTileId tileId, ElevationDataSource dataSource,
+            Exception exception) {
+        synchronized (downloadListeners) {
+            for (ElevationFileDownloadListener listener : downloadListeners) {
+                listener.elevationFileDownloadFailed(tileId, dataSource, exception);
+            }
+        }
+    }
+
+    /**
+     * Informs all listeners that the download of an elevation data file has
+     * succeeded.
+     *
+     * @param tileId     The generic ID of the elevation tile provided by the
+     *                   elevation data file.
+     * @param filePath   The local path of the downloaded file.
+     * @param dataSource The elevation data source from which the elevation data
+     *                   file was downloaded.
+     */
+    protected void downloadSucceeded(LatLonElevationGridTileId tileId, Path filePath, ElevationDataSource dataSource) {
+        synchronized (downloadListeners) {
+            for (ElevationFileDownloadListener listener : downloadListeners) {
+                listener.elevationFileDownloadSucceeded(tileId, filePath, dataSource);
+            }
+        }
+    }
 
     /**
      * Exception class for treating HTTP errors as exceptions.

@@ -13,9 +13,6 @@ import hhtznr.josm.plugins.elevation.data.DummyElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationGrid;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
-import hhtznr.josm.plugins.elevation.data.ElevationTileCacheEntry;
-import hhtznr.josm.plugins.elevation.data.ElevationTileCacheListener;
-import hhtznr.josm.plugins.elevation.data.ElevationTileConsumer;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
@@ -28,8 +25,8 @@ import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
  *
  * @author Harald Hetzner
  */
-public class LatLonElevationTileGrid extends ElevationTileConsumer
-        implements ElevationGrid, ElevationTileCacheListener {
+public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
+        implements ElevationGrid, LatLonElevationTileCacheListener {
 
     private static final IncrementalNumberedNameCreator namer = new IncrementalNumberedNameCreator(
             "Elevation tile grid");
@@ -102,7 +99,8 @@ public class LatLonElevationTileGrid extends ElevationTileConsumer
                 for (int gridLon = gridIntLonWest; gridLon < gridIntLonEast; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    ElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId, this);
+                    LatLonElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId,
+                            this);
                     addCacheEntry(entry);
                 }
             }
@@ -113,7 +111,8 @@ public class LatLonElevationTileGrid extends ElevationTileConsumer
                 for (int gridLon = gridIntLonWest; gridLon <= 179; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    ElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId, this);
+                    LatLonElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId,
+                            this);
                     addCacheEntry(entry);
                 }
             }
@@ -121,7 +120,8 @@ public class LatLonElevationTileGrid extends ElevationTileConsumer
                 for (int gridLon = -180; gridLon < gridIntLonEast; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
                     // May throw CancellationException
-                    ElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId, this);
+                    LatLonElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId,
+                            this);
                     addCacheEntry(entry);
                 }
             }
@@ -621,13 +621,13 @@ public class LatLonElevationTileGrid extends ElevationTileConsumer
      * @throws InterruptedException    if the thread was interrupted.
      */
     public void waitForTilesCached() throws AsyncOperationException, InterruptedException {
-        List<ElevationTileCacheEntry> cacheEntries = getCacheEntryList();
+        List<LatLonElevationTileCacheEntry> cacheEntries = getCacheEntryList();
         if (cacheEntries == null) {
             return;
         }
         for (int gridLatIndex = 0; gridLatIndex < gridHeight; gridLatIndex++) {
             for (int gridLonIndex = 0; gridLonIndex < gridWidth; gridLonIndex++) {
-                ElevationTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
+                LatLonElevationTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
                 // Blocks until the tile is cached or caching is interrupted
                 // May throw AsyncOperationException
                 entry.waitUntilLoadingCompleted();
@@ -647,11 +647,11 @@ public class LatLonElevationTileGrid extends ElevationTileConsumer
             Logging.info("Elevation: " + toString() + " is already disposed.");
             return true;
         }
-        List<ElevationTileCacheEntry> cacheEntries = getCacheEntryList();
+        List<LatLonElevationTileCacheEntry> cacheEntries = getCacheEntryList();
         synchronized (cacheEntries) {
             for (int gridLatIndex = 0; gridLatIndex < gridHeight; gridLatIndex++) {
                 for (int gridLonIndex = 0; gridLonIndex < gridWidth; gridLonIndex++) {
-                    ElevationTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
+                    LatLonElevationTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
                     // Note: "Done" does not necessarily mean that the tiles hold valid data
                     // However, we can deal with no-data tiles by treating them like big data voids
                     if (!entry.isLoadingCompleted()) {
@@ -663,7 +663,7 @@ public class LatLonElevationTileGrid extends ElevationTileConsumer
         }
     }
 
-    private synchronized boolean assembleGrid(List<ElevationTileCacheEntry> cacheEntries) {
+    private synchronized boolean assembleGrid(List<LatLonElevationTileCacheEntry> cacheEntries) {
         // We only assemble the grid once
         if (elevationTiles != null) {
             return true;
@@ -753,7 +753,7 @@ public class LatLonElevationTileGrid extends ElevationTileConsumer
     }
 
     @Override
-    public void elevationTileCached(LatLonElevationGridTile tile, ElevationTileCacheEntry.Status status) {
+    public void elevationTileCached(LatLonElevationGridTile tile, LatLonElevationTileCacheEntry.Status status) {
         if (contains(tile)) {
             areAllTilesCached();
         }

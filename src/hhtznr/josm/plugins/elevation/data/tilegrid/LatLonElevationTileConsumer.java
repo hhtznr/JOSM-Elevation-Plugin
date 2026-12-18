@@ -1,4 +1,4 @@
-package hhtznr.josm.plugins.elevation.data;
+package hhtznr.josm.plugins.elevation.data.tilegrid;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -6,6 +6,10 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.openstreetmap.josm.tools.Logging;
+
+import hhtznr.josm.plugins.elevation.data.DummyElevationDataConsumer;
+import hhtznr.josm.plugins.elevation.data.ElevationDataConsumer;
+import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 
 /**
  * This is the abstract superclass of classes using elevation tiles to directly
@@ -17,11 +21,11 @@ import org.openstreetmap.josm.tools.Logging;
  *
  * @author Harald Hetzner
  */
-public abstract class ElevationTileConsumer {
+public abstract class LatLonElevationTileConsumer {
 
     private final String name;
     protected final ElevationDataProvider elevationDataProvider;
-    private List<ElevationTileCacheEntry> cacheEntries = null;
+    private List<LatLonElevationTileCacheEntry> cacheEntries = null;
     private final CopyOnWriteArrayList<ElevationDataConsumer> elevationDataConsumers = new CopyOnWriteArrayList<>();
 
     private enum State {
@@ -42,7 +46,7 @@ public abstract class ElevationTileConsumer {
      *                              elevation tile cache entries to access elevation
      *                              tiles.
      */
-    public ElevationTileConsumer(String name, ElevationDataProvider elevationDataProvider) {
+    public LatLonElevationTileConsumer(String name, ElevationDataProvider elevationDataProvider) {
         this.name = name;
         this.elevationDataProvider = elevationDataProvider;
         cacheEntries = Collections.synchronizedList(new ArrayList<>());
@@ -71,7 +75,7 @@ public abstract class ElevationTileConsumer {
      *
      * @param entry The elevation tile cache entry to add.
      */
-    protected synchronized void addCacheEntry(ElevationTileCacheEntry entry) {
+    protected synchronized void addCacheEntry(LatLonElevationTileCacheEntry entry) {
         if (entry == null) {
             return;
         }
@@ -89,7 +93,7 @@ public abstract class ElevationTileConsumer {
      * @return The list of elevation tile cache entries, from which the
      *         corresponding elevation tiles can be obtained.
      */
-    public synchronized List<ElevationTileCacheEntry> getCacheEntryList() {
+    public synchronized List<LatLonElevationTileCacheEntry> getCacheEntryList() {
         return cacheEntries;
     }
 

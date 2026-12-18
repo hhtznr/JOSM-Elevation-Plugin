@@ -1,11 +1,10 @@
-package hhtznr.josm.plugins.elevation.data;
+package hhtznr.josm.plugins.elevation.data.tilegrid;
 
 import java.util.concurrent.CancellationException;
 
 import org.openstreetmap.josm.data.coor.ILatLon;
 
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
+import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
@@ -16,7 +15,7 @@ import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
  *
  * @author Harald Hetzner
  */
-public class SingleElevationTileConsumer extends ElevationTileConsumer {
+public class SingleLatLonElevationTileConsumer extends LatLonElevationTileConsumer {
 
     private static final IncrementalNumberedNameCreator namer = new IncrementalNumberedNameCreator(
             "Single elevation tile consumer");
@@ -30,12 +29,12 @@ public class SingleElevationTileConsumer extends ElevationTileConsumer {
      *                              corresponding elevation tile shall be obtained.
      * @throws CancellationException if loading of the elevation tile was canceled.
      */
-    public SingleElevationTileConsumer(ElevationDataProvider elevationDataProvider, ILatLon latLon)
+    public SingleLatLonElevationTileConsumer(ElevationDataProvider elevationDataProvider, ILatLon latLon)
             throws CancellationException {
         super(namer.nextName(), elevationDataProvider);
         LatLonElevationGridTileId tileId = LatLonElevationGridTileId.fromCoordinates(latLon);
         // May throw CancellationException
-        ElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId, this);
+        LatLonElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId, this);
         synchronized (entry) {
             addCacheEntry(entry);
         }
@@ -48,7 +47,7 @@ public class SingleElevationTileConsumer extends ElevationTileConsumer {
      *
      * @return The elevation tile cache entry.
      */
-    public ElevationTileCacheEntry getCacheEntry() {
+    public LatLonElevationTileCacheEntry getCacheEntry() {
         return getCacheEntryList().get(0);
     }
 }

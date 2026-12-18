@@ -1,4 +1,4 @@
-package hhtznr.josm.plugins.elevation.data;
+package hhtznr.josm.plugins.elevation.data.tilegrid;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -19,16 +19,15 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;
 
 /**
- * This class implements a cache entry for the {@link ElevationTileCache}.
+ * This class implements a cache entry for the {@link LatLonElevationTileCache}.
  *
  * @author Harald Hetzner
  */
-public class ElevationTileCacheEntry {
+public class LatLonElevationTileCacheEntry {
 
     // TODO: Remove again
     private static final Cleaner CLEANER = Cleaner.create();
@@ -44,7 +43,7 @@ public class ElevationTileCacheEntry {
 
     private volatile long accessTime;
 
-    private final ArrayList<ElevationTileConsumer> tileConsumers = new ArrayList<>();
+    private final ArrayList<LatLonElevationTileConsumer> tileConsumers = new ArrayList<>();
 
     /**
      * Life cycle status of elevation tiles.
@@ -133,7 +132,7 @@ public class ElevationTileCacheEntry {
      *
      * @param tileId The ID of the associated elevation tile.
      */
-    public ElevationTileCacheEntry(LatLonElevationGridTileId tileId) {
+    public LatLonElevationTileCacheEntry(LatLonElevationGridTileId tileId) {
         this.tileId = tileId;
         status = Status.NEW;
         accessTime = System.currentTimeMillis();
@@ -341,7 +340,7 @@ public class ElevationTileCacheEntry {
      * @param consumer The tile consumer.
      * @return {@code true} if the tile consumer is not already registered.
      */
-    public boolean addTileConsumer(ElevationTileConsumer consumer) {
+    public boolean addTileConsumer(LatLonElevationTileConsumer consumer) {
         synchronized (tileConsumers) {
             if (tileConsumers.contains(consumer)) {
                 return false;
@@ -357,7 +356,7 @@ public class ElevationTileCacheEntry {
      * @param consumer The tile consumer.
      * @return {@code true} if the tile consumer was actually registered.
      */
-    public boolean removeTileConsumer(ElevationTileConsumer consumer) {
+    public boolean removeTileConsumer(LatLonElevationTileConsumer consumer) {
         synchronized (tileConsumers) {
             return tileConsumers.remove(consumer);
         }
@@ -374,7 +373,7 @@ public class ElevationTileCacheEntry {
         }
     }
 
-    protected void loadAsync(ElevationTileCache cache) {
+    protected void loadAsync(LatLonElevationTileCache cache) {
         asyncLoadFuture = CompletableFuture.runAsync(() -> {
             List<ElevationDataSource> dataSources = cache.getElevationDataSources();
             if (dataSources.isEmpty()) {
@@ -397,7 +396,7 @@ public class ElevationTileCacheEntry {
                     try {
                         elevationFile = dataSource.getLocalElevationDataFile(tileId);
                     } catch (FileNotFoundException e) {
-                        status = ElevationTileCacheEntry.Status.FILE_MISSING;
+                        status = LatLonElevationTileCacheEntry.Status.FILE_MISSING;
                     }
 
                     // If an SRTM file with the data exists on disk, read it in
@@ -405,7 +404,7 @@ public class ElevationTileCacheEntry {
                         Logging.info("Elevation: Caching data of elevation tile " + sourceFormatTileId + " from file "
                                 + elevationFile.toString());
                         // Read the SRTM file as task in a separate thread
-                        status = ElevationTileCacheEntry.Status.READING_SCHEDULED;
+                        status = LatLonElevationTileCacheEntry.Status.READING_SCHEDULED;
                         try {
                             Future<LatLonElevationGridTile> readFuture = readElevationFile(dataSource);
                             fileFetchFuture.set(readFuture);
@@ -418,16 +417,16 @@ public class ElevationTileCacheEntry {
                             break;
                         } catch (ExecutionException e) {
                             if (e.getCause() instanceof IOException) {
-                                status = ElevationTileCacheEntry.Status.FILE_INVALID;
+                                status = LatLonElevationTileCacheEntry.Status.FILE_INVALID;
                             }
                             if (e.getCause() instanceof InvalidElevationDataException) {
-                                status = ElevationTileCacheEntry.Status.DATA_INVALID;
+                                status = LatLonElevationTileCacheEntry.Status.DATA_INVALID;
                             }
                         }
                     }
                     // If auto-downloading files is enabled, try to download the missing file
                     else if (cache.isEarthdataAutoDownloadEnabled() && dataSource.canAutoDownload()) {
-                        status = ElevationTileCacheEntry.Status.DOWNLOAD_SCHEDULED;
+                        status = LatLonElevationTileCacheEntry.Status.DOWNLOAD_SCHEDULED;
                         Future<Optional<Path>> downloadFuture = downloadElevationFile(dataSource);
                         fileFetchFuture.set(downloadFuture);
                         Optional<Path> optionalFile = downloadFuture.get();
@@ -450,14 +449,14 @@ public class ElevationTileCacheEntry {
                                 break;
                             } catch (ExecutionException e) {
                                 if (e.getCause() instanceof IOException) {
-                                    status = ElevationTileCacheEntry.Status.FILE_INVALID;
+                                    status = LatLonElevationTileCacheEntry.Status.FILE_INVALID;
                                 }
                                 if (e.getCause() instanceof InvalidElevationDataException) {
-                                    status = ElevationTileCacheEntry.Status.DATA_INVALID;
+                                    status = LatLonElevationTileCacheEntry.Status.DATA_INVALID;
                                 }
                             }
                         } else {
-                            status = ElevationTileCacheEntry.Status.DOWNLOAD_FAILED;
+                            status = LatLonElevationTileCacheEntry.Status.DOWNLOAD_FAILED;
                         }
                     }
                 }
@@ -468,13 +467,13 @@ public class ElevationTileCacheEntry {
                 }
 
                 if (status == null) {
-                    status = ElevationTileCacheEntry.Status.FILE_MISSING;
+                    status = LatLonElevationTileCacheEntry.Status.FILE_MISSING;
                 }
 
                 if (tile == null) {
                     tile = dataSources.get(dataSources.size() - 1).createInvalidTile(tileId);
                 } else {
-                    status = ElevationTileCacheEntry.Status.VALID;
+                    status = LatLonElevationTileCacheEntry.Status.VALID;
                 }
                 complete(tile); // Wakes up all waiters
                 cache.elevationTileCached(this);
@@ -482,9 +481,9 @@ public class ElevationTileCacheEntry {
                         "Elevation: Elevation tile " + tileId.toString() + " loaded with status " + status.toString());
             } catch (Exception e) {
                 if (e instanceof CancellationException) {
-                    status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
+                    status = LatLonElevationTileCacheEntry.Status.LOADING_CANCELED;
                 } else {
-                    status = ElevationTileCacheEntry.Status.DATA_INVALID;
+                    status = LatLonElevationTileCacheEntry.Status.DATA_INVALID;
                 }
                 completeExceptionally(e);
                 if (!(e instanceof CancellationException)) {
@@ -503,30 +502,30 @@ public class ElevationTileCacheEntry {
         Callable<LatLonElevationGridTile> fileReadTask = () -> {
             if (Thread.currentThread().isInterrupted()) {
                 Path elevationFile = dataSource.getLocalElevationDataFile(tileId);
-                status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
+                status = LatLonElevationTileCacheEntry.Status.LOADING_CANCELED;
                 throw new InterruptedException("Reading of elevation file '" + elevationFile.toAbsolutePath().toString()
                         + "' interrupted prior to execution");
             }
-            status = ElevationTileCacheEntry.Status.READING;
+            status = LatLonElevationTileCacheEntry.Status.READING;
             try {
                 return dataSource.readElevationTile(tileId);
             } catch (InterruptedException e) {
-                status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
+                status = LatLonElevationTileCacheEntry.Status.LOADING_CANCELED;
                 Thread.currentThread().interrupt();
                 throw e;
             } catch (IOException | InvalidElevationDataException e) {
                 Path elevationFile = dataSource.getLocalElevationDataFile(tileId);
                 String message = "Exception reading elevation file '" + elevationFile.toAbsolutePath().toString() + "'";
                 Logging.error("Elevation: " + message + ": " + e.toString());
-                status = ElevationTileCacheEntry.Status.DATA_INVALID;
+                status = LatLonElevationTileCacheEntry.Status.DATA_INVALID;
                 throw new AsyncOperationException(message, e);
             }
         };
         try {
-            status = ElevationTileCacheEntry.Status.READING_SCHEDULED;
+            status = LatLonElevationTileCacheEntry.Status.READING_SCHEDULED;
             return ElevationPlugin.getSerialFileReadExecutor().submit(fileReadTask);
         } catch (RejectedExecutionException e) {
-            status = ElevationTileCacheEntry.Status.LOADING_CANCELED;
+            status = LatLonElevationTileCacheEntry.Status.LOADING_CANCELED;
             String message;
             try {
                 Path elevationFile = dataSource.getLocalElevationDataFile(tileId);
@@ -543,10 +542,10 @@ public class ElevationTileCacheEntry {
     private Future<Optional<Path>> downloadElevationFile(ElevationDataSource elevationDataSource)
             throws InterruptedException, RejectedExecutionException {
         Callable<Optional<Path>> downloadTask = () -> {
-            status = ElevationTileCacheEntry.Status.DOWNLOADING;
+            status = LatLonElevationTileCacheEntry.Status.DOWNLOADING;
             return elevationDataSource.downloadElevationFile(tileId);
         };
-        return ElevationTileCache.fileDownloadExecutor.submit(downloadTask);
+        return LatLonElevationTileCache.fileDownloadExecutor.submit(downloadTask);
     }
 
     /**

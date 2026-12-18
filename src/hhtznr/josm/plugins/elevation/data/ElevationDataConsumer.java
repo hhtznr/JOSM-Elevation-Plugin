@@ -2,6 +2,8 @@ package hhtznr.josm.plugins.elevation.data;
 
 import org.openstreetmap.josm.tools.Logging;
 
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileConsumer;
+
 /**
  * This class implements an abstract elevation data consumer which consumes
  * elevation data from an {@link ElevationGrid}}.<br>
@@ -30,8 +32,8 @@ public abstract class ElevationDataConsumer {
     public ElevationDataConsumer(String name, ElevationGrid elevationGrid) {
         this.name = name;
         // TODO: Resolve this temporary compatibility workaround
-        if (elevationGrid instanceof ElevationTileConsumer) {
-            ElevationTileConsumer elevationTileConsumer = (ElevationTileConsumer) elevationGrid;
+        if (elevationGrid instanceof LatLonElevationTileConsumer) {
+            LatLonElevationTileConsumer elevationTileConsumer = (LatLonElevationTileConsumer) elevationGrid;
             if (!elevationTileConsumer.addElevationDataConsumer(this)) {
                 throw new IllegalStateException("Cannot register " + name + " with an inactive tile grid.");
             }
@@ -86,8 +88,8 @@ public abstract class ElevationDataConsumer {
         }
 
         // TODO: Resolve this temporary compatibility workaround
-        if (newElevationGrid instanceof ElevationTileConsumer) {
-            ElevationTileConsumer newElevationTileConsumer = (ElevationTileConsumer) newElevationGrid;
+        if (newElevationGrid instanceof LatLonElevationTileConsumer) {
+            LatLonElevationTileConsumer newElevationTileConsumer = (LatLonElevationTileConsumer) newElevationGrid;
             if (!newElevationTileConsumer.addElevationDataConsumer(this)) {
                 throw new IllegalStateException("Cannot register " + name + " with an inactive tile grid.");
             }
@@ -97,8 +99,8 @@ public abstract class ElevationDataConsumer {
         elevationGrid = newElevationGrid;
 
         // TODO: Resolve this temporary compatibility workaround
-        if (oldElevationGrid instanceof ElevationTileConsumer) {
-            ElevationTileConsumer oldElevationTileConsumer = (ElevationTileConsumer) oldElevationGrid;
+        if (oldElevationGrid instanceof LatLonElevationTileConsumer) {
+            LatLonElevationTileConsumer oldElevationTileConsumer = (LatLonElevationTileConsumer) oldElevationGrid;
             if (!oldElevationTileConsumer.removeElevationDataConsumer(this)) {
                 Logging.warn("Elevation: " + name + " was not registered with its previous elevation grid "
                         + oldElevationTileConsumer.getName() + ".");
@@ -127,8 +129,8 @@ public abstract class ElevationDataConsumer {
         }
 
         // TODO: Resolve this temporary compatibility workaround
-        if (gridToRelease != null && gridToRelease instanceof ElevationTileConsumer) {
-            ElevationTileConsumer elevationTileConsumerToRelease = (ElevationTileConsumer) gridToRelease;
+        if (gridToRelease != null && gridToRelease instanceof LatLonElevationTileConsumer) {
+            LatLonElevationTileConsumer elevationTileConsumerToRelease = (LatLonElevationTileConsumer) gridToRelease;
             if (!elevationTileConsumerToRelease.removeElevationDataConsumer(this)) {
                 Logging.warn("Elevation: " + name + " was not registered with its tile grid during disposal.");
             }

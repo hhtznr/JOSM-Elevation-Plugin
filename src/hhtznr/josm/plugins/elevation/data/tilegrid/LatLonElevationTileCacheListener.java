@@ -1,6 +1,4 @@
-package hhtznr.josm.plugins.elevation.data;
-
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+package hhtznr.josm.plugins.elevation.data.tilegrid;
 
 /**
  * Listener interface to be implemented by classes with instances that should be
@@ -8,7 +6,7 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
  *
  * @author Harald Hetzner
  */
-public interface ElevationTileCacheListener {
+public interface LatLonElevationTileCacheListener {
 
     /**
      * Informs the implementing class that elevation data from an elevation tile is
@@ -17,5 +15,5 @@ public interface ElevationTileCacheListener {
      * @param tile   The available elevation tile.
      * @param status The final cache status of the tile.
      */
-    public void elevationTileCached(LatLonElevationGridTile tile, ElevationTileCacheEntry.Status status);
+    public void elevationTileCached(LatLonElevationGridTile tile, LatLonElevationTileCacheEntry.Status status);
 }

@@ -26,9 +26,14 @@ import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndexListener;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileCache;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileCacheEntry;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileCacheListener;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileConsumer;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridLease;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
+import hhtznr.josm.plugins.elevation.data.tilegrid.SingleLatLonElevationTileConsumer;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.gui.paintables.ContourLines;
 import hhtznr.josm.plugins.elevation.gui.paintables.ElevationRaster;
@@ -43,13 +48,13 @@ import hhtznr.josm.plugins.elevation.gui.paintables.PendingElevationGridContourL
  *
  * @author Harald Hetzner
  */
-public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTileCacheListener {
+public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevationTileCacheListener {
 
     /**
      * This elevation data provider's in-memory cache where elevation tiles read
      * from file are stored.
      */
-    private final ElevationTileCache tileCache;
+    private final LatLonElevationTileCache tileCache;
 
     private final GeoTiffIndex geoTiffIndex;
 
@@ -95,7 +100,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
             LatLonElevationGridTile.SpatialResolution resolution,
             LatLonElevationGridTile.Interpolation eleInterpolation, boolean earthdataAutoDownloadEnabled,
             Path geoTiffDirectory, boolean geoTiffDirectoryRecursive) {
-        tileCache = new ElevationTileCache(elevationDataSources, ramCacheMaxSize);
+        tileCache = new LatLonElevationTileCache(elevationDataSources, ramCacheMaxSize);
         tileCache.addElevationTileCacheListener(this);
         setSpatialResolution(resolution);
         this.eleInterpolation = eleInterpolation;
@@ -132,7 +137,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
      *
      * @param listener The listener to add.
      */
-    public void addTileCacheListener(ElevationTileCacheListener listener) {
+    public void addTileCacheListener(LatLonElevationTileCacheListener listener) {
         tileCache.addElevationTileCacheListener(listener);
     }
 
@@ -141,7 +146,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
      *
      * @param listener The listener to remove.
      */
-    public void removeTileCacheListener(ElevationTileCacheListener listener) {
+    public void removeTileCacheListener(LatLonElevationTileCacheListener listener) {
         tileCache.removeElevationTileCacheListener(listener);
     }
 
@@ -257,9 +262,9 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
     public LatLonEle getLatLonEleOrWait(ILatLon latLon) throws AsyncOperationException, InterruptedException {
         // Calls ElevationDataProvider.getTileCacheEntryFor()
         // May throw CancellationException
-        SingleElevationTileConsumer tileConsumer = new SingleElevationTileConsumer(this, latLon);
+        SingleLatLonElevationTileConsumer tileConsumer = new SingleLatLonElevationTileConsumer(this, latLon);
 
-        ElevationTileCacheEntry entry = tileConsumer.getCacheEntry();
+        LatLonElevationTileCacheEntry entry = tileConsumer.getCacheEntry();
         try {
             // may throw CancellationException, ExecutionException and InterruptedException
             LatLonElevationGridTile tile = entry.getTileOrWait();
@@ -522,7 +527,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
      *                 cached.
      */
     private void cacheElevationTiles(double latSouth, double lonWest, double latNorth, double lonEast,
-            ElevationTileConsumer consumer) {
+            LatLonElevationTileConsumer consumer) {
         int intLatSouth = (int) Math.floor(latSouth);
         int intLonWest = (int) Math.floor(lonWest);
         int intLatNorth = (int) Math.floor(latNorth);
@@ -537,7 +542,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
      * @param consumer The elevation tile consumer for which the tiles are to be
      *                 cached.
      */
-    public void cacheElevationTiles(Bounds bounds, ElevationTileConsumer consumer) {
+    public void cacheElevationTiles(Bounds bounds, LatLonElevationTileConsumer consumer) {
         double latSouth = bounds.getMinLat();
         double lonWest = bounds.getMinLon();
         double latNorth = bounds.getMaxLat();
@@ -560,7 +565,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
      * @throws InterruptedException    if the thread was interrupted.
      */
     public LatLonElevationGridTile getElevationTileOrWait(LatLonElevationGridTileId tileId,
-            ElevationTileConsumer consumer) throws AsyncOperationException, InterruptedException {
+            LatLonElevationTileConsumer consumer) throws AsyncOperationException, InterruptedException {
         return tileCache.getTileOrWait(tileId, consumer);
     }
 
@@ -589,8 +594,8 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
      *         tile as soon as it is loaded.
      * @throws CancellationException if loading of the elevation tile was canceled.
      */
-    public ElevationTileCacheEntry getElevationTileCacheEntryFor(LatLonElevationGridTileId tileId,
-            ElevationTileConsumer consumer) throws CancellationException {
+    public LatLonElevationTileCacheEntry getElevationTileCacheEntryFor(LatLonElevationGridTileId tileId,
+            LatLonElevationTileConsumer consumer) throws CancellationException {
         return tileCache.getTileCacheEntryFor(tileId, consumer);
     }
 
@@ -679,7 +684,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
     }
 
     @Override
-    public void elevationTileCached(LatLonElevationGridTile tile, ElevationTileCacheEntry.Status status) {
+    public void elevationTileCached(LatLonElevationGridTile tile, LatLonElevationTileCacheEntry.Status status) {
         // Check if all elevation tiles of most recently requested tile grid are cached
         // If so, inform listeners
         synchronized (activeTileGrids) {
@@ -710,16 +715,16 @@ public class ElevationDataProvider implements GeoTiffIndexListener, ElevationTil
      *
      * @param consumer The elevation tile consumer to remove.
      */
-    public void removeElevationTileConsumer(ElevationTileConsumer consumer) {
+    public void removeElevationTileConsumer(LatLonElevationTileConsumer consumer) {
         synchronized (consumer) {
             if (consumer instanceof LatLonElevationTileGrid) {
                 LatLonElevationTileGrid tileGrid = (LatLonElevationTileGrid) consumer;
                 activeTileGrids.remove(tileGrid);
             }
             synchronized (tileCache) {
-                List<ElevationTileCacheEntry> cacheEntries = consumer.getCacheEntryList();
+                List<LatLonElevationTileCacheEntry> cacheEntries = consumer.getCacheEntryList();
                 synchronized (cacheEntries) {
-                    for (ElevationTileCacheEntry entry : cacheEntries) {
+                    for (LatLonElevationTileCacheEntry entry : cacheEntries) {
                         tileCache.removeElevationTileConsumer(entry, consumer);
                     }
                 }

@@ -1,4 +1,4 @@
-package hhtznr.josm.plugins.elevation.data;
+package hhtznr.josm.plugins.elevation.data.tilegrid;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,8 +17,7 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
+import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 
 /**
  * In-memory cache for elevation tiles which can be limited in size. If the
@@ -27,9 +26,9 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
  *
  * @author Harald Hetzner
  */
-public class ElevationTileCache {
+public class LatLonElevationTileCache {
 
-    private final ConcurrentHashMap<LatLonElevationGridTileId, ElevationTileCacheEntry> cache = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<LatLonElevationGridTileId, LatLonElevationTileCacheEntry> cache = new ConcurrentHashMap<>();
 
     private final Object previousTileLock = new Object();
     private LatLonElevationGridTile previousTile = null;
@@ -46,7 +45,7 @@ public class ElevationTileCache {
      */
     private int cacheSizeLimit;
 
-    private final CopyOnWriteArrayList<ElevationTileCacheListener> listeners = new CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<LatLonElevationTileCacheListener> listeners = new CopyOnWriteArrayList<>();
 
     private boolean earthdataAutoDownloadEnabled = false;
 
@@ -64,7 +63,7 @@ public class ElevationTileCache {
      *                             source. All sources must have the same type.
      * @param cacheSizeLimit       The maximum size of the cache in MiB.
      */
-    public ElevationTileCache(List<ElevationDataSource> elevationDataSources, int cacheSizeLimit) {
+    public LatLonElevationTileCache(List<ElevationDataSource> elevationDataSources, int cacheSizeLimit) {
         if (elevationDataSources == null) {
             throw new NullPointerException("The list of elevation data sources cannot be null");
         }
@@ -164,8 +163,8 @@ public class ElevationTileCache {
     public synchronized Map<String, String> getCachedTilesInfo() {
         Map<String, String> tileInfo = new TreeMap<>();
         synchronized (cache) {
-            for (Entry<LatLonElevationGridTileId, ElevationTileCacheEntry> entry : cache.entrySet()) {
-                ElevationTileCacheEntry cacheEntry = entry.getValue();
+            for (Entry<LatLonElevationGridTileId, LatLonElevationTileCacheEntry> entry : cache.entrySet()) {
+                LatLonElevationTileCacheEntry cacheEntry = entry.getValue();
                 Optional<LatLonElevationGridTile> optionalTile = cacheEntry.getTileIfLoaded();
                 if (optionalTile.isPresent()) {
                     LatLonElevationGridTile tile = optionalTile.get();
@@ -221,7 +220,7 @@ public class ElevationTileCache {
      *                    these are not cleaned up.
      */
     public synchronized void cacheElevationTiles(int intLatSouth, int intLonWest, int intLatNorth, int intLonEast,
-            ElevationTileConsumer consumer) {
+            LatLonElevationTileConsumer consumer) {
         // Not across 180th meridian
         if (intLonWest <= intLonEast) {
             for (int lon = intLonWest; lon <= intLonEast; lon++) {
@@ -270,7 +269,7 @@ public class ElevationTileCache {
      *                                 completed exceptionally or canceled.
      * @throws InterruptedException    if the thread was interrupted.
      */
-    public LatLonElevationGridTile getTileOrWait(LatLonElevationGridTileId tileId, ElevationTileConsumer consumer)
+    public LatLonElevationGridTile getTileOrWait(LatLonElevationGridTileId tileId, LatLonElevationTileConsumer consumer)
             throws AsyncOperationException, InterruptedException {
         // Map editing is often done in the very same place for a while.
         // Therefore consider the previous tile first of all.
@@ -281,7 +280,7 @@ public class ElevationTileCache {
         }
         // Otherwise wait for the tile to be available with data
         // May throw CancellationException
-        ElevationTileCacheEntry entry = getTileCacheEntryFor(tileId, consumer);
+        LatLonElevationTileCacheEntry entry = getTileCacheEntryFor(tileId, consumer);
         // May throw AsyncOperationException
         LatLonElevationGridTile tile = entry.getTileOrWait();
         synchronized (previousTileLock) {
@@ -306,7 +305,7 @@ public class ElevationTileCache {
             }
         }
 
-        ElevationTileCacheEntry entry = cache.get(tileId);
+        LatLonElevationTileCacheEntry entry = cache.get(tileId);
         if (entry != null) {
             return entry.getTileIfLoaded();
         }
@@ -328,13 +327,13 @@ public class ElevationTileCache {
      *         tile as soon as it is loaded.
      * @throws CancellationException if loading of the elevation tile was canceled.
      */
-    public synchronized ElevationTileCacheEntry getTileCacheEntryFor(LatLonElevationGridTileId tileId,
-            ElevationTileConsumer consumer) throws CancellationException {
+    public synchronized LatLonElevationTileCacheEntry getTileCacheEntryFor(LatLonElevationGridTileId tileId,
+            LatLonElevationTileConsumer consumer) throws CancellationException {
         synchronized (cache) {
-            ElevationTileCacheEntry entry = cache.get(tileId);
+            LatLonElevationTileCacheEntry entry = cache.get(tileId);
             if (entry != null) {
                 synchronized (entry) {
-                    if (entry.getStatus() == ElevationTileCacheEntry.Status.LOADING_CANCELED) {
+                    if (entry.getStatus() == LatLonElevationTileCacheEntry.Status.LOADING_CANCELED) {
                         cache.remove(tileId);
                         throw new CancellationException(
                                 "Loading of elevation tile " + tileId.toString() + " was canceled.");
@@ -345,7 +344,7 @@ public class ElevationTileCache {
                 }
             }
             entry = cache.computeIfAbsent(tileId, id -> {
-                ElevationTileCacheEntry newEntry = new ElevationTileCacheEntry(id);
+                LatLonElevationTileCacheEntry newEntry = new LatLonElevationTileCacheEntry(id);
                 newEntry.addTileConsumer(consumer);
                 newEntry.loadAsync(this);
                 return newEntry;
@@ -363,8 +362,8 @@ public class ElevationTileCache {
         fileDownloadExecutor.shutdownNow();
         fileDownloadExecutor = Executors.newFixedThreadPool(2);
         synchronized (cache) {
-            ArrayList<ElevationTileCacheEntry> allEntries = new ArrayList<>(cache.values());
-            for (ElevationTileCacheEntry entry : allEntries) {
+            ArrayList<LatLonElevationTileCacheEntry> allEntries = new ArrayList<>(cache.values());
+            for (LatLonElevationTileCacheEntry entry : allEntries) {
                 synchronized (entry) {
                     if (!entry.isLoadingCompleted()) {
                         entry.cancelLoading();
@@ -390,9 +389,9 @@ public class ElevationTileCache {
             return;
         }
         synchronized (cache) {
-            ArrayList<ElevationTileCacheEntry> allEntries = new ArrayList<>(cache.values());
-            allEntries.sort(Comparator.comparingLong(ElevationTileCacheEntry::getAccessTime));
-            for (ElevationTileCacheEntry entry : allEntries) {
+            ArrayList<LatLonElevationTileCacheEntry> allEntries = new ArrayList<>(cache.values());
+            allEntries.sort(Comparator.comparingLong(LatLonElevationTileCacheEntry::getAccessTime));
+            for (LatLonElevationTileCacheEntry entry : allEntries) {
                 synchronized (entry) {
                     // Skip tiles that are known but have no size
                     if (entry.getDataSize() == 0) {
@@ -408,7 +407,7 @@ public class ElevationTileCache {
         }
     }
 
-    private synchronized boolean considerRemoveEntry(ElevationTileCacheEntry entry) {
+    private synchronized boolean considerRemoveEntry(LatLonElevationTileCacheEntry entry) {
         if (entry == null) {
             return false;
         }
@@ -459,7 +458,7 @@ public class ElevationTileCache {
      *
      * @param listener The listener to add.
      */
-    public void addElevationTileCacheListener(ElevationTileCacheListener listener) {
+    public void addElevationTileCacheListener(LatLonElevationTileCacheListener listener) {
         listeners.addIfAbsent(listener);
     }
 
@@ -468,7 +467,7 @@ public class ElevationTileCache {
      *
      * @param listener The listener to be removed.
      */
-    public void removeElevationTileCacheListener(ElevationTileCacheListener listener) {
+    public void removeElevationTileCacheListener(LatLonElevationTileCacheListener listener) {
         listeners.remove(listener);
     }
 
@@ -509,8 +508,8 @@ public class ElevationTileCache {
      * @param entry    The cache entry from which to remove the consumer.
      * @param consumer The consumer to remove.
      */
-    public synchronized void removeElevationTileConsumer(ElevationTileCacheEntry entry,
-            ElevationTileConsumer consumer) {
+    public synchronized void removeElevationTileConsumer(LatLonElevationTileCacheEntry entry,
+            LatLonElevationTileConsumer consumer) {
         synchronized (entry) {
             if (!entry.removeTileConsumer(consumer) || entry.getTileConsumerCount() != 0) {
                 return;
@@ -528,9 +527,9 @@ public class ElevationTileCache {
      *
      * @param entry The cache entry holding the cached tile.
      */
-    protected void elevationTileCached(ElevationTileCacheEntry entry) {
+    protected void elevationTileCached(LatLonElevationTileCacheEntry entry) {
         LatLonElevationGridTile tile;
-        ElevationTileCacheEntry.Status status;
+        LatLonElevationTileCacheEntry.Status status;
 
         synchronized (entry) {
             if (!entry.getTileIfLoaded().isPresent()) {
@@ -546,7 +545,7 @@ public class ElevationTileCache {
             }
         }
 
-        for (ElevationTileCacheListener listener : listeners) {
+        for (LatLonElevationTileCacheListener listener : listeners) {
             listener.elevationTileCached(tile, status);
         }
     }

@@ -73,8 +73,8 @@ public class SrtmFiles {
      * Get the name of an SRTM file based on the generic tile ID and the data type
      * (SRTM1, SRTM3).
      *
-     * @param srtmTileID The generic ID of the SRTM tile.
-     * @param srtmType   The SRTM data type.
+     * @param tileId   The generic ID of the SRTM tile.
+     * @param srtmType The SRTM data type.
      * @return The corresponding name of the uncompressed file.
      */
     public static String getEarthdataSrtmFileName(LatLonElevationGridTileId tileId, SrtmTile.Type srtmType) {

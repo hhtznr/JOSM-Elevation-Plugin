@@ -138,14 +138,14 @@ public class MarchingSquares {
         int lastLatIndex = rasterHeight - 1;
         int latIndexNorth = 0;
         for (int latIndexSouth = 0; latIndexSouth < lastLatIndex; latIndexSouth = latIndexNorth) {
-            latIndexNorth = (int) Math.min(lastLatIndex, (long) latIndexSouth + rasterStepLat);
+            latIndexNorth = Math.min(lastLatIndex, latIndexSouth + rasterStepLat);
 
             // The cell to the west of the currently processed cell
             Cell cellToWest = null;
             int lastLonIndex = rasterWidth - 1;
             int lonIndexEast = 0;
             for (int lonIndexWest = 0; lonIndexWest < lastLonIndex; lonIndexWest = lonIndexEast) {
-                lonIndexEast = (int) Math.min(lastLonIndex, (long) lonIndexWest + rasterStepLon);
+                lonIndexEast = Math.min(lastLonIndex, lonIndexWest + rasterStepLon);
                 // The cell to the south of the currently processed cell
                 Cell cellToSouth = previousCellRowToSouth[lonIndexWest];
                 // Get the elevation values and the edge coordinates

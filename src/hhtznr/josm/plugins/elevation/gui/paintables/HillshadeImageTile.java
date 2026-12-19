@@ -7,6 +7,7 @@ import java.awt.image.BufferedImage;
 import org.openstreetmap.josm.data.Bounds;
 
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
+import hhtznr.josm.plugins.elevation.data.tilegrid.ElevationTileGridView;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.math.Hillshade;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
@@ -52,7 +53,7 @@ public class HillshadeImageTile extends AbstractElevationGridPaintable {
      * @throws InterruptedException  if computation of the hillshade image was
      *                               interrupted.
      */
-    public HillshadeImageTile(LatLonElevationTileGridView tileGridView, double altitudeDeg, double azimuthDeg,
+    public HillshadeImageTile(ElevationTileGridView tileGridView, double altitudeDeg, double azimuthDeg,
             boolean withPerimeter) throws AsyncOperationException, InterruptedException {
         super(namer.nextName(), tileGridView);
         Hillshade hillshade = new Hillshade(tileGridView, altitudeDeg, azimuthDeg);

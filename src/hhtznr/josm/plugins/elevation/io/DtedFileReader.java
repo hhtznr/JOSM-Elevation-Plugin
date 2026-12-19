@@ -147,11 +147,11 @@ public class DtedFileReader extends ElevationFileReader {
             dataInputStream.readFully(reservedBytes, 0, 4);
         }
 
-        int tileWidth = columns;
-        int tileHeight = rows;
+        int tileLonLength = columns;
+        int tileLatLength = rows;
 
-        return new CopernicusDtedTile(tileId, elevationData, tileWidth, tileHeight, latitudeInterval, longitudeInterval,
-                dtedDataSource);
+        return new CopernicusDtedTile(tileId, elevationData, tileLatLength, tileLonLength, latitudeInterval,
+                longitudeInterval, dtedDataSource);
     }
 
     private static double parseCoordinate(byte[] data, int offset, boolean longitude)

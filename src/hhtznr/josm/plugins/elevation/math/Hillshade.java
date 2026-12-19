@@ -14,7 +14,7 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
+import hhtznr.josm.plugins.elevation.data.tilegrid.ElevationTileGridView;
 
 /**
  * This class implements hill shading.
@@ -37,7 +37,7 @@ public class Hillshade {
      */
     public static final int MAX_HILLSHADE = 0;
 
-    private final LatLonElevationTileGridView tileGridView;
+    private final ElevationTileGridView tileGridView;
     private Bounds bounds = null;
 
     private double zenithRad;
@@ -58,7 +58,7 @@ public class Hillshade {
      * @param azimuthDeg   The azimuth is the angular direction of the sun, measured
      *                     from north in clockwise degrees from 0 to 360.
      */
-    public Hillshade(LatLonElevationTileGridView tileGridView, double altitudeDeg, double azimuthDeg) {
+    public Hillshade(ElevationTileGridView tileGridView, double altitudeDeg, double azimuthDeg) {
         this.tileGridView = tileGridView;
         // Will be fine-adjusted once getHillshadeImage() was called
         bounds = tileGridView.getBounds();
@@ -288,8 +288,8 @@ public class Hillshade {
      */
     public BufferedImage getHillshadeImage(boolean withPerimeter) throws AsyncOperationException, InterruptedException {
 
-        int latHeight = tileGridView.getHeight();
-        int lonWidth = tileGridView.getWidth();
+        int latHeight = tileGridView.getLatLength();
+        int lonWidth = tileGridView.getLonLength();
         if (latHeight < 3 || lonWidth < 3) {
             return null;
         }

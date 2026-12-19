@@ -1,11 +1,10 @@
 package hhtznr.josm.plugins.elevation.data.tilegrid;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import org.openstreetmap.josm.data.Bounds;
-import org.openstreetmap.josm.data.coor.ILatLon;
-import org.openstreetmap.josm.data.coor.LatLon;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
@@ -43,11 +42,6 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
     // Stores the elevation tiles of this grid in row-major order. Southernmost tile
     // first, within a row from west to east.
     private LatLonElevationGridTile[] elevationTiles = null;
-    private final int rasterWidth;
-    private final int rasterHeight;
-
-    // TODO: Replace by tileWidth and tileHeight; allow to be adaptive
-    private final int tileLength;
 
     /**
      * Creates a new 2D grid of elevation tiles to cover the given
@@ -71,11 +65,6 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
         new DummyElevationDataConsumer(this);
 
         spatialResolution = elevationDataProvider.getSpatialResolution();
-        if (spatialResolution == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
-            tileLength = SrtmTile.SRTM1_TILE_LENGTH;
-        } else {
-            tileLength = SrtmTile.SRTM3_TILE_LENGTH;
-        }
 
         int[] intBounds = getGridIntBounds(bounds);
         gridIntLatSouth = intBounds[0];
@@ -124,14 +113,7 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
             }
         }
 
-        // With the exception of the northernmost and easternmost tiles,
-        // the SRTM tiles overlap by one row and column
-        int effectiveTileLength = tileLength - 1;
-        rasterHeight = gridHeight * effectiveTileLength + 1;
-        rasterWidth = gridWidth * effectiveTileLength + 1;
-
-        Logging.info("Elevation: Created new " + toString() + ", raster width x height = " + rasterWidth + " x "
-                + rasterHeight);
+        Logging.info("Elevation: Created new " + toString());
 
         elevationDataProvider.addTileCacheListener(this);
         // Assembles the grid
@@ -139,30 +121,10 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
     }
 
     /**
-     * Returns the width of this elevation tile grid, i.e. its number of elevation
-     * tiles in longitude direction.
-     *
-     * @return The width of this elevation tile grid.
-     */
-    public int getGridWidth() {
-        return gridWidth;
-    }
-
-    /**
-     * Returns the height of this elevation tile grid, i.e. its number of elevation
-     * tiles in latitude direction.
-     *
-     * @return The height of this elevation tile grid.
-     */
-    public int getGridHeight() {
-        return gridHeight;
-    }
-
-    /**
      * Returns the dimensions of this elevation tile grid.
      *
      * @return An array of length {@code 2}, which provides the dimensions of this
-     *         elevation tile grid: grid width (index {@code 0}) and grid height
+     *         elevation tile grid: grid height (index {@code 0}) and grid width
      *         (index {@code 1}).
      */
     public synchronized int[] getGridDimensions() {
@@ -176,165 +138,50 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
         return dimensions;
     }
 
-    /**
-     * Returns the dimensions of the elevation raster of this elevation tile grid.
-     *
-     * @return An array of length {@code 2}, which provides the dimensions of the
-     *         elevation raster of this elevation tile grid: raster width (index
-     *         {@code 0}) and raster height (index {@code 1}).
-     */
-    public synchronized int[] getGridRasterDimensions() {
-        int[] dimensions = new int[2];
-        dimensions[0] = 0;
-        dimensions[1] = 0;
-        if (!isDisposed()) {
-            dimensions[0] = rasterHeight;
-            dimensions[1] = rasterWidth;
+    @Override
+    public ElevationTileGridView getView(Bounds bounds) throws ElevationGridException {
+        int idLat0 = (int) Math.floor(bounds.getMinLat());
+        int idLon0 = (int) Math.floor(bounds.getMinLon());
+        int idLat1 = Math.max(idLat0, (int) Math.ceil(bounds.getMaxLat()) - 1); // inclusive
+        int idLon1 = Math.max(idLon0, (int) Math.ceil(bounds.getMaxLon()) - 1);
+
+        LatLonElevationGridTile[][] block = new LatLonElevationGridTile[idLat1 - idLat0 + 1][idLon1 - idLon0 + 1];
+        List<LatLonElevationGridTile> tiles = new ArrayList<>();
+        for (int row = 0; row < block.length; row++) {
+            for (int col = 0; col < block[row].length; col++) {
+                Optional<LatLonElevationGridTile> tile = getTile(idLat0 + row, idLon0 + col);
+                if (tile.isPresent()) {
+                    block[row][col] = tile.get();
+                    tiles.add(tile.get());
+                }
+            }
         }
-        return dimensions;
-    }
-
-    /**
-     * Returns the width of the elevation data raster of this elevation tile grid.
-     *
-     * @return The width of the elevation data raster of this elevation tile grid
-     *         across all elevation tiles covered by this grid.
-     */
-    @Override
-    public int getWidth() {
-        return rasterWidth;
-    }
-
-    /**
-     * Returns the height of the elevation data raster of this elevation tile grid.
-     *
-     * @return The height of the elevation data raster of this elevation tile grid
-     *         across all elevation tiles covered by this grid.
-     */
-    @Override
-    public int getHeight() {
-        return rasterHeight;
-    }
-
-    /**
-     * Returns a view for convenient index-based access to a subarea of this
-     * elevation tile grid.
-     *
-     * @param bounds The coordinate bounds of the subarea.
-     * @return The tile grid view corresponding to the specified subarea.
-     * @throws
-     */
-    @Override
-    public LatLonElevationTileGridView getView(Bounds bounds) throws ElevationGridException {
-        // TODO: Update method to provide a view for the intersection of provided bounds
-        // and grid bounds
-        if (!gridBounds.contains(bounds)) {
+        if (tiles.isEmpty()) {
             String message = "Bounds " + gridBounds.toString()
-                    + " of this elevation tile grid do not contain the request view bounds " + bounds.toString();
+                    + " of this elevation tile grid do not contain the requested view bounds " + bounds.toString();
             throw new ElevationGridException(message);
         }
 
-        double minLat = bounds.getMinLat();
-        double minLon = bounds.getMinLon();
-        double maxLat = bounds.getMaxLat();
-        double maxLon = bounds.getMaxLon();
-
-        double minLatFloor = Math.floor(minLat);
-        double minLonFloor = Math.floor(minLon);
-        double maxLatFloor = Math.floor(maxLat);
-        double maxLonFloor = Math.floor(maxLon);
-
-        int intLatSouth = (int) minLatFloor;
-        int intLonWest = (int) minLonFloor;
-        int intLatNorth = (int) maxLatFloor;
-        if (maxLatFloor == maxLat) {
-            intLatNorth -= 1;
-        }
-        int intLonEast = (int) maxLonFloor;
-        if (maxLonFloor == maxLon) {
-            intLonEast -= 1;
+        LatLonElevationGridTile refTile = tiles.get(0);
+        boolean uniform = tiles.stream().allMatch(tile -> tile.hasSameLattice(refTile));
+        // Tiles do no share the same lattice
+        if (!uniform) {
+            int maxLatLength = tiles.stream().mapToInt(LatLonElevationGridTile::getLatLength).max().getAsInt();
+            int maxLonLength = tiles.stream().mapToInt(LatLonElevationGridTile::getLonLength).max().getAsInt();
+            return new ResampledElevationTileGridView(this, bounds, maxLatLength, maxLonLength);
         }
 
-        int gridIndexSouth = intLatSouth - gridIntLatSouth;
-        int gridIndexNorth = intLatNorth - gridIntLatSouth;
-        int gridIndexWest = intLonWest - gridIntLonWest;
-        int gridIndexEast = intLonEast - gridIntLonWest;
+        // Tiles share the same lattice
+        int latLength = refTile.getLatLength();
+        int lonLength = refTile.getLonLength();
+        double offset = refTile.getSampleOffset();
+        int latSouth = (int) Math.ceil((bounds.getMinLat() - idLat0) * latLength - offset);
+        int latNorth = (int) Math.floor((bounds.getMaxLat() - idLat0) * latLength - offset);
+        int lonWest = (int) Math.ceil((bounds.getMinLon() - idLon0) * lonLength - offset);
+        int lonEast = (int) Math.floor((bounds.getMaxLon() - idLon0) * lonLength - offset);
 
-        int[] tileIndicesSouthWest = SrtmTile.getClosestIndices(minLat, minLon, spatialResolution);
-        int[] tileIndicesNorthEast = SrtmTile.getClosestIndices(maxLat, maxLon, spatialResolution);
-        int tileIndexSouth = tileIndicesSouthWest[0];
-        int tileIndexWest = tileIndicesSouthWest[1];
-        int tileIndexNorth = tileIndicesNorthEast[0];
-        int tileIndexEast = tileIndicesNorthEast[1];
-
-        // Tiles overlap by one row or column
-        int effectiveTileLength = tileLength - 1;
-        int rasterIndexSouth = gridIndexSouth * effectiveTileLength + tileIndexSouth;
-        int rasterIndexNorth = gridIndexNorth * effectiveTileLength + tileIndexNorth;
-        int rasterIndexWest = gridIndexWest * effectiveTileLength + tileIndexWest;
-        int rasterIndexEast = gridIndexEast * effectiveTileLength + tileIndexEast;
-
-        Bounds viewBounds = getBounds(rasterIndexSouth, rasterIndexNorth, rasterIndexWest, rasterIndexEast);
-        return new LatLonElevationTileGridView(this, rasterIndexSouth, rasterIndexNorth, rasterIndexWest,
-                rasterIndexEast, viewBounds);
-    }
-
-    /**
-     * Returns coordinate bounds which correspond to the given raster index bounds.
-     *
-     * @param latIndexSouth The raster index of the southernmost raster points
-     *                      ({@code 0 <= latIndexSouth <= getHeight()}).
-     * @param latIndexNorth The raster index of the northernmost raster points
-     *                      ({@code 0 <= latIndexNorth <= getHeight(); latIndexSouth < latIndexNorth}).
-     * @param lonIndexWest  The raster index of the westernmost raster points
-     *                      ({@code 0 <= lonIndexWest <= getWidth()}).
-     * @param lonIndexEast  The raster index of the easternmost raster points
-     *                      ({@code 0 <= lonIndexEast <= getWidth(); lonIndexWest < lonIndexEast}).
-     * @return The corresponding coordinate bounds
-     */
-    private Bounds getBounds(int latIndexSouth, int latIndexNorth, int lonIndexWest, int lonIndexEast) {
-        double latRange = gridBounds.getHeight();
-        double lonRange = gridBounds.getWidth();
-        double latScale = latRange / (rasterHeight - 1);
-        double lonScale = lonRange / (rasterWidth - 1);
-        double minLat = gridIntLatSouth + latScale * latIndexSouth;
-        double maxLat = gridIntLatSouth + latScale * latIndexNorth;
-        double minLon = gridIntLonWest + lonScale * lonIndexWest;
-        double maxLon = gridIntLonWest + lonScale * lonIndexEast;
-        return new Bounds(minLat, minLon, maxLat, maxLon);
-    }
-
-    /**
-     * Returns the indices of the grid raster point which is closest to the given
-     * coordinate.
-     *
-     * @param latLon The coordinate for which to determine the indices of the
-     *               closest point in the grid raster.
-     * @return The indices of the grid raster point which is closest to the given
-     *         point.
-     */
-    public int[] getClosestGridRasterIndices(ILatLon latLon) {
-        // Determine the array index at which to retrieve the elevation at the given
-        // location
-        double lat = latLon.lat();
-        if (lat < gridIntLatSouth || lat > gridIntLatNorth) {
-            throw new IllegalArgumentException(
-                    "Given latitude " + lat + " is not within latitude range of elevation tile grid from "
-                            + gridIntLatSouth + " to " + gridIntLatNorth);
-        }
-
-        double lon = latLon.lon();
-        if (lon < gridIntLonWest || lon > gridIntLonEast) {
-            throw new IllegalArgumentException(
-                    "Given longitude " + lon + " is not within longitude range of elevation tile grid from "
-                            + gridIntLonWest + " to " + gridIntLonEast);
-        }
-
-        // gridHeight = gridIntLatNorth - gridIntLatSouth
-        int latIndex = (int) Math.round((lat - gridIntLatSouth) / gridHeight * (rasterHeight - 1));
-        // gridWidth = gridIntLonEast - gridIntLonWest
-        int lonIndex = (int) Math.round((lon - gridIntLonWest) / gridWidth * (rasterWidth - 1));
-        return new int[] { latIndex, lonIndex };
+        return new LatLonElevationTileGridView(this, bounds, refTile, block, idLat0, idLon0, latSouth, latNorth,
+                lonWest, lonEast);
     }
 
     /**
@@ -348,128 +195,39 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
     }
 
     /**
-     * Returns the step between two adjacent raster points in latitude or longitude
-     * direction.
+     * Returns the elevation value from the nearest sample location.
      *
-     * @return The step in arc-seconds between two adjacent raster points in
-     *         latitude or longitude direction.
+     * @param lat The geographical latitude where to retrieve the elevation.
+     * @param lon The geographical longitude where to retrieve the elevation.
+     * @return The retrieved elevation value.
      */
-    public double getLatLonStep() {
-        // TODO: Replace by cleaner solution also working for DTED
-        if (spatialResolution == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
-            return SrtmTile.SRTM1_SAMPLE_INTERVAL;
-        } return SrtmTile.SRTM3_SAMPLE_INTERVAL;
-    }
-
-    @Override
-    public double getElevation(int latIndex, int lonIndex) {
-        if (elevationTiles == null) {
+    public double getNearestSampleElevation(double lat, double lon) {
+        Optional<LatLonElevationGridTile> tile = getTile(lat, lon);
+        if (tile.isEmpty()) {
             return LatLonEle.NO_VALID_ELEVATION;
         }
-        if (latIndex < 0) {
-            throw new IllegalArgumentException("Latitude index " + latIndex + " < min.index = 0");
-        }
-        if (lonIndex < 0) {
-            throw new IllegalArgumentException("Longitude index " + lonIndex + " < min. index = 0");
-        }
-        int maxLatIndex = rasterHeight - 1;
-        if (latIndex > maxLatIndex) {
-            throw new IllegalArgumentException("Latitude index " + latIndex + " > max. index = " + maxLatIndex);
-        }
-        int maxLonIndex = rasterWidth - 1;
-        if (lonIndex > maxLonIndex) {
-            throw new IllegalArgumentException("Longitude index " + lonIndex + " > max. index = " + maxLonIndex);
-        }
-
-        return getElevationNoCheck(latIndex, lonIndex);
-    }
-
-    private double getElevationNoCheck(int latIndex, int lonIndex) {
-        // Add the offsets into the first tiles to the south and to the west
-
-        // Tiles overlap by one row or column
-        int effectiveTileLength = tileLength - 1;
-
-        int gridLatIndex;
-        int tileLatIndex;
-        int gridLonIndex;
-        int tileLonIndex;
-
-        // Last tile to the north
-        if (latIndex >= rasterHeight - tileLength) {
-            gridLatIndex = gridHeight - 1;
-            tileLatIndex = latIndex - (gridHeight - 1) * effectiveTileLength;
-        } else {
-            gridLatIndex = latIndex / effectiveTileLength;
-            tileLatIndex = latIndex % effectiveTileLength;
-        }
-
-        // Last tile to the east
-        if (lonIndex >= rasterWidth - tileLength) {
-            gridLonIndex = gridWidth - 1;
-            tileLonIndex = lonIndex - (gridWidth - 1) * effectiveTileLength;
-        } else {
-            gridLonIndex = lonIndex / effectiveTileLength;
-            tileLonIndex = lonIndex % effectiveTileLength;
-        }
-
-        if (elevationTiles == null) {
-            return LatLonEle.NO_VALID_ELEVATION;
-        }
-
-        LatLonElevationGridTile tile = elevationTiles[gridLatIndex * gridWidth + gridLonIndex];
-        // Either returns valid elevation or LatLonEle.NO_VALID_ELEVATION
-        return tile.getElevation(tileLatIndex, tileLonIndex);
-    }
-
-    @Override
-    public boolean isNoDataValue(int latIndex, int lonIndex) {
-        double ele = getElevation(latIndex, lonIndex);
-        return isNoDataValue(ele);
-    }
-
-    @Override
-    public boolean isNoDataValue(double ele) {
-        return !LatLonEle.isValidEle(ele);
-    }
-
-    @Override
-    public LatLon toLatLon(int latIndex, int lonIndex) {
-        return toLatLon((double) latIndex, (double) lonIndex);
+        return tile.get().getNearestSampleElevation(lat, lon);
     }
 
     /**
-     * Returns the geographic coordinate at fractional raster indices.
+     * Returns an elevation value via bilinear interpolation of the four nearest
+     * sample locations.<br>
+     * Falls back to {@link #getNearestSampleElevation(double, double)} if at least
+     * one of the four elevation values is a no-data value because bilinear
+     * interpolation does not provide a meaningful result in this case.
      *
-     * @param latIndex The fractional index in latitude direction.
-     * @param lonIndex The fractional index in longitude direction.
-     * @return The geographic coordinate at the specified raster location.
+     * @param lat The geographical latitude where to retrieve the elevation.
+     * @param lon The geographical longitude where to retrieve the elevation.
+     * @return The interpolated elevation value or the nearest elevation value in
+     *         the fallback case.
      */
-    public LatLon toLatLon(double latIndex, double lonIndex) {
-        int maxLatIndex = rasterHeight - 1;
-        int maxLonIndex = rasterWidth - 1;
-        double lat = gridBounds.getMinLat() + (latIndex / maxLatIndex) * gridBounds.getHeight();
-        double lon = gridBounds.getMinLon() + (lonIndex / maxLonIndex) * gridBounds.getWidth();
-        return new LatLon(lat, lon);
-    }
-
-    /**
-     * Returns the coordinates, which correspond to the point at the given raster
-     * indices, and its elevation value.
-     *
-     * @param latIndex The index of the point in latitude direction within this tile
-     *                 grid's elevation raster spanning across all included
-     *                 elevation tiles.
-     * @param lonIndex The index of the point in longitude direction within this
-     *                 tile grid's elevation raster spanning across all included
-     *                 elevation tiles.
-     * @return The coordinates of the raster point and its elevation.
-     */
-    @Override
-    public LatLonEle toLatLonEle(int latIndex, int lonIndex) {
-        LatLon latLon = toLatLon(latIndex, lonIndex);
-        double ele = getElevationNoCheck(latIndex, lonIndex);
-        return new LatLonEle(latLon.lat(), latLon.lon(), ele);
+    public double getBilinearSampleElevation(double lat, double lon) {
+        Optional<LatLonElevationGridTile> tile = getTile(lat, lon);
+        if (tile.isEmpty()) {
+            return LatLonEle.NO_VALID_ELEVATION;
+        }
+        // TODO: Does not consider adjacent tiles when sampling at tile edge
+        return tile.get().getBilinearSampleElevation(lat, lon);
     }
 
     /**
@@ -484,6 +242,8 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
     }
 
     private static int[] getGridIntBounds(Bounds bounds) {
+        // TODO: Clamping Does not work with bounds across 180th meridian
+        // Bounds across 180th meridian: minLon > maxLon!
         double latMin = Math.max(bounds.getMinLat(), -90.0);
         double latMax = Math.min(bounds.getMaxLat(), 90.0);
         double lonMin = Math.max(bounds.getMinLon(), -180.0);
@@ -607,6 +367,31 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
     }
 
     /**
+     * Returns all tiles of this grid within the specified rectangular
+     * latitude-longitude bounds.
+     *
+     * @param south The latitude of the southern edge of the bounds.
+     * @param north The latitude of the northern edge of the bounds.
+     * @param west  The longitude of the western edge of the bounds.
+     * @param east  The longitude of the eastern edge of the bounds.
+     * @return A list containing all tiles of this grid within the specified bounds.
+     */
+    public List<LatLonElevationGridTile> getTilesInBounds(double south, double north, double west, double east) {
+        int lat0 = (int) Math.floor(south), lat1 = Math.max(lat0, (int) Math.ceil(north) - 1);
+        int lon0 = (int) Math.floor(west), lon1 = Math.max(lon0, (int) Math.ceil(east) - 1);
+        List<LatLonElevationGridTile> tiles = new ArrayList<>();
+        for (int lat = lat0; lat <= lat1; lat++) {
+            for (int lon = lon0; lon <= lon1; lon++) {
+                Optional<LatLonElevationGridTile> tile = getTile(lat, lon);
+                if (tile.isPresent()) {
+                    tiles.add(tile.get());
+                }
+            }
+        }
+        return tiles;
+    }
+
+    /**
      * Blocks the calling thread until all elevation tiles for this grid have been
      * cached.
      * <p>
@@ -685,7 +470,8 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
                         if (optionalTile.isEmpty()) {
                             return false;
                         }
-                        tiles[linearIndex] = optionalTile.get();
+                        LatLonElevationGridTile tile = optionalTile.get();
+                        tiles[linearIndex] = tile;
                     }
                 }
             }
@@ -703,7 +489,8 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
                         if (optionalTile.isEmpty()) {
                             return false;
                         }
-                        tiles[linearIndex] = optionalTile.get();
+                        LatLonElevationGridTile tile = optionalTile.get();
+                        tiles[linearIndex] = tile;
                     }
                 }
                 for (int gridLat = gridIntLatSouth; gridLat < gridIntLatNorth; gridLat++) {
@@ -718,7 +505,8 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
                         if (optionalTile.isEmpty()) {
                             return false;
                         }
-                        tiles[linearIndex] = optionalTile.get();
+                        LatLonElevationGridTile tile = optionalTile.get();
+                        tiles[linearIndex] = tile;
                     }
                 }
             }
@@ -728,6 +516,41 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
             Logging.info("Elevation: " + toString() + " assembled.");
             return true;
         }
+    }
+
+    /**
+     * Returns the elevation tile which provides elevation data at the specified
+     * coordinate.<br>
+     * The tile lookup is performed with closed outer edges (northern edge, eastern
+     * edge). Coordinates immediately on the outer edges are considered outside the
+     * grid.
+     *
+     * @param lat The latitude of the coordinate.
+     * @param lon The longitude of the coordinate.
+     * @return An {@code Optional} holding the requested tile or {@code null} if the
+     *         tile is not cached yet.
+     */
+    private Optional<LatLonElevationGridTile> getTile(double lat, double lon) {
+        if (elevationTiles == null) {
+            return Optional.empty();
+        }
+
+        // TODO: Check to prevent index out of bounds
+        int intLat = (int) Math.floor(lat);
+        int intLon = (int) Math.floor(lon);
+
+        // closed outer edge: a coordinate exactly on the north/east border
+        // of the grid belongs to the last tile in that direction
+        if (lat == gridIntLatNorth) {
+            intLat = gridIntLatNorth - 1;
+        }
+        if (lon == gridIntLonEast) {
+            intLon = gridIntLonEast - 1;
+        }
+
+        int latIndex = intLat - gridIntLatSouth;
+        int lonIndex = intLon - gridIntLonWest;
+        return Optional.ofNullable(elevationTiles[latIndex * gridWidth + lonIndex]);
     }
 
     /**
@@ -741,7 +564,6 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
         sb.append("[").append(gridIntLatSouth).append(", ").append(gridIntLonWest).append(", ");
         sb.append(gridIntLatNorth).append(", ").append(gridIntLonEast).append("]; ");
         sb.append(gridHeight).append(" x ").append(gridWidth).append(" tiles; ");
-        sb.append(rasterHeight).append(" x ").append(rasterWidth).append(" points; used by ");
         sb.append(this.getElevationDataConsumerCount()).append(" consumers");
         return sb.toString();
     }

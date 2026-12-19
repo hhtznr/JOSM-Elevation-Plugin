@@ -118,9 +118,57 @@ public abstract class LatLonElevationGridTile {
      */
     public static final int INVALID_TILE_LENGTH = 0;
 
-    private final LatLonElevationGridTileId id;
-    private final int tileWidth;
-    private final int tileHeight;
+    /**
+     * Sample offset for rasters following the <em>pixel-is-point</em> convention.
+     * <p>
+     * Each sample represents the elevation at a single point. Sample index
+     * {@code k} of a tile with {@code n} sample intervals per degree is located at
+     * {@code origin + k / n}, where {@code origin} is the integer-degree coordinate
+     * of the tile's southern or western edge. The offset is therefore {@code 0.0}
+     * samples, and the corner samples lie exactly on integer degrees.
+     * <p>
+     * Such rasters store one more sample row and column than there are intervals,
+     * so adjacent tiles share their edge samples. Examples are SRTM {@code .hgt}
+     * files, files in DTED format and the Copernicus DEM in DGED (GeoTIFF) and DTED
+     * format ({@code GTRasterTypeGeoKey = RasterPixelIsPoint}). The overlapping
+     * samples of adjacent tiles are only guaranteed to be identical if the sample
+     * positions coincide, which is not the case if the longitude spacing changes
+     * between latitude bands.
+     * <p>
+     * The value is the fraction of a sample spacing by which sample positions are
+     * shifted from the lattice lines. It is used in the conversion between
+     * coordinates and fractional sample indices:
+     * {@code index = (coordinate - origin) * samplesPerDegree - offset}.
+     *
+     * @see #PIXEL_IS_AREA_SAMPLE_OFFSET
+     */
+    public static final double PIXEL_IS_POINT_SAMPLE_OFFSET = 0.0;
+
+    /**
+     * Sample offset for rasters following the <em>pixel-is-area</em> convention.
+     * <p>
+     * Each sample represents the elevation of a cell whose area is bounded by
+     * lattice lines, and the sample position is the center of that cell. Sample
+     * index {@code k} of a tile with {@code n} samples per degree is located at
+     * {@code origin + (k + 0.5) / n}. The offset is therefore half a sample spacing
+     * ({@code 0.5} samples), about 15 m at a spacing of 1 arc-second. The cells of
+     * adjacent tiles do not overlap, so there is no shared edge sample.
+     * <p>
+     * Whether a raster uses this convention must be determined from its metadata
+     * (for example the GDAL item {@code AREA_OR_POINT} or the GeoTIFF raster-type
+     * key), not from the name of the data product. Tiles with a different offset do
+     * not share an index lattice, even if their width and height are equal, so
+     * index arithmetic across such tiles is not valid.
+     *
+     * @see #PIXEL_IS_POINT_SAMPLE_OFFSET
+     */
+    public static final double PIXEL_IS_AREA_SAMPLE_OFFSET = 0.5;
+
+    private final LatLonElevationGridTileId tileId;
+    private final int tileLatLength;
+    private final int tileLonLength;
+
+    private final double sampleOffset;
     private final ElevationDataSource dataSource;
     private volatile boolean disposed = false;
 
@@ -128,17 +176,31 @@ public abstract class LatLonElevationGridTile {
      * Creates a new elevation grid tile, which is aligned along latitude-longitude
      * coordinates and has an equal tile length in both dimensions.
      *
-     * @param id         The identifier of the tile.
-     * @param dataSource The original data source of the tile.
-     * @param tileWidth  The number of data points in longitude direction.
-     * @param tileHeight The number of data points in latitude direction.
+     * @param tileId        The identifier of the tile.
+     * @param dataSource    The original data source of the tile.
+     * @param tileLatLength The number of elevation samples in latitude direction.
+     * @param tileLonLength The number of elevation samples in longitude direction.
+     * @param sampleOffset  Sample offset of the tile raster.
      */
-    public LatLonElevationGridTile(LatLonElevationGridTileId id, ElevationDataSource dataSource, int tileWidth,
-            int tileHeight) {
-        this.id = id;
+    public LatLonElevationGridTile(LatLonElevationGridTileId tileId, ElevationDataSource dataSource, int tileLatLength,
+            int tileLonLength, double sampleOffset) {
+        this.tileId = tileId;
         this.dataSource = dataSource;
-        this.tileWidth = tileWidth;
-        this.tileHeight = tileHeight;
+        this.tileLatLength = tileLatLength;
+        this.tileLonLength = tileLonLength;
+        this.sampleOffset = sampleOffset;
+    }
+
+    /**
+     * Creates an invalid tile with zero tile length.
+     *
+     * @param tileId       The identifier of the tile.
+     * @param dataSource   The original data source of the tile.
+     * @param sampleOffset Sample offset of the tile raster.
+     */
+    protected LatLonElevationGridTile(LatLonElevationGridTileId tileId, ElevationDataSource dataSource,
+            double sampleOffset) {
+        this(tileId, dataSource, INVALID_TILE_LENGTH, INVALID_TILE_LENGTH, sampleOffset);
     }
 
     /**
@@ -147,7 +209,7 @@ public abstract class LatLonElevationGridTile {
      * @return The tile ID.
      */
     public LatLonElevationGridTileId getId() {
-        return id;
+        return tileId;
     }
 
     /**
@@ -156,7 +218,18 @@ public abstract class LatLonElevationGridTile {
      * @return A string representation of the ID.
      */
     public String getIdString() {
-        return id.toString();
+        return tileId.toString();
+    }
+
+    /**
+     * Returns the sample offset of this elevation tile.
+     *
+     * @see #PIXEL_IS_POINT_SAMPLE_OFFSET
+     * @see #PIXEL_IS_AREA_SAMPLE_OFFSET
+     * @return The sample offset.
+     */
+    public double getSampleOffset() {
+        return sampleOffset;
     }
 
     /**
@@ -184,25 +257,25 @@ public abstract class LatLonElevationGridTile {
     }
 
     /**
-     * Returns the number of data points longitude dimension of the tile.
+     * Returns the number of elevation data samples latitude dimension of the tile.
      *
-     * @return The number of data points in longitude tile dimension or
+     * @return The number of elevation data samples in latitude tile dimension or
      *         {@link #INVALID_TILE_LENGTH} if the tile length determined from the
      *         source data is inappropriate for the respective tile type.
      */
-    public int getTileWidth() {
-        return tileWidth;
+    public int getLatLength() {
+        return tileLatLength;
     }
 
     /**
-     * Returns the number of data points latitude dimension of the tile.
+     * Returns the number of elevation data samples longitude dimension of the tile.
      *
-     * @return The number of data points in latitude tile dimension or
+     * @return The number of elevation data samples in longitude tile dimension or
      *         {@link #INVALID_TILE_LENGTH} if the tile length determined from the
      *         source data is inappropriate for the respective tile type.
      */
-    public int getTileHeight() {
-        return tileHeight;
+    public int getLonLength() {
+        return tileLonLength;
     }
 
     /**
@@ -220,6 +293,19 @@ public abstract class LatLonElevationGridTile {
     public abstract double getLongitudeInterval();
 
     /**
+     * Determines whether another elevation tile has the same index lattice as this
+     * tile. If so, the same index arithmetic can be used across both tiles.
+     *
+     * @param otherTile The other elevation tile.
+     * @return {@code true} if both tiles have the same sample lengths in latitude
+     *         and longitude direction as well as the same sample offset.
+     */
+    public boolean hasSameLattice(LatLonElevationGridTile otherTile) {
+        return getLatLength() == otherTile.getLatLength() && getLonLength() == otherTile.getLonLength()
+                && getSampleOffset() == otherTile.getSampleOffset();
+    }
+
+    /**
      * Returns an interpolated elevation value ({@link Interpolation#BILINEAR}) or
      * the elevation value of the tile raster location that is closest to the given
      * location ({@link Interpolation#NONE}) along with the coordinate the
@@ -230,7 +316,91 @@ public abstract class LatLonElevationGridTile {
      * @param interpolation The type of interpolation to use.
      * @return The elevation for the given location added to the coordinate.
      */
+    @Deprecated
     public abstract LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation);
+
+    /**
+     * Converts the provided geographical latitude to the corresponding fractional
+     * latitude index of this elevation tile.
+     *
+     * @param lat The geographical latitude.
+     * @return The fractional latitude index.
+     */
+    protected double latToIndex(double lat) {
+        return (lat - tileId.getLatitude()) * getLatLength() - sampleOffset;
+    }
+
+    /**
+     * Converts the provided geographical longitude to the corresponding fractional
+     * longitude index of this elevation tile.
+     *
+     * @param lon The geographical longitude.
+     * @return The fractional longitude index.
+     */
+    protected double lonToIndex(double lon) {
+        return (lon - tileId.getLongitude()) * getLonLength() - sampleOffset;
+    }
+
+    /**
+     * Returns the elevation value from the nearest sample location.
+     *
+     * @param lat The geographical latitude where to retrieve the elevation.
+     * @param lon The geographical longitude where to retrieve the elevation.
+     * @return The retrieved elevation value.
+     */
+    public double getNearestSampleElevation(double lat, double lon) {
+        int latIndex = clamp((int) Math.round(latToIndex(lat)), getLatLength());
+        int lonIndex = clamp((int) Math.round(lonToIndex(lon)), getLonLength());
+        return getElevation(latIndex, lonIndex);
+    }
+
+    /**
+     * Returns an elevation value via bilinear interpolation of the four nearest
+     * sample locations.<br>
+     * Falls back to {@link #getNearestSampleElevation(double, double)} if at least
+     * one of the four elevation values is a no-data value because bilinear
+     * interpolation does not provide a meaningful result in this case.
+     *
+     * @param lat The geographical latitude where to retrieve the elevation.
+     * @param lon The geographical longitude where to retrieve the elevation.
+     * @return The interpolated elevation value or the nearest elevation value in
+     *         the fallback case.
+     */
+    public double getBilinearSampleElevation(double lat, double lon) {
+        double fracLatIndex = latToIndex(lat);
+        double fracLonIndex = lonToIndex(lon);
+
+        int latIndex0 = (int) Math.floor(fracLatIndex);
+        int lonIndex0 = (int) Math.floor(fracLonIndex);
+        double deltaLatIndex = fracLatIndex - latIndex0;
+        double deltaLonIndex = fracLonIndex - lonIndex0;
+
+        // Clamp the four corner indices; this collapses to nearest-like
+        // behavior in the half-pixel margin at the tile border.
+        int latIndex1 = clamp(latIndex0 + 1, getLatLength());
+        int lonIndex1 = clamp(lonIndex0 + 1, getLonLength());
+        latIndex0 = clamp(latIndex0, getLatLength());
+        lonIndex0 = clamp(lonIndex0, getLonLength());
+
+        double ele00 = getElevation(latIndex0, lonIndex0);
+        double ele01 = getElevation(latIndex0, lonIndex1);
+        double ele10 = getElevation(latIndex1, lonIndex0);
+        double ele11 = getElevation(latIndex1, lonIndex1);
+
+        // Fall back to nearest sample if one of the four values is a no-data value
+        if (!LatLonEle.isValidEle(ele00) || !LatLonEle.isValidEle(ele01) || !LatLonEle.isValidEle(ele10)
+                || !LatLonEle.isValidEle(ele11)) {
+            return getNearestSampleElevation(lat, lon);
+        }
+
+        double south = ele00 * (1 - deltaLonIndex) + ele01 * deltaLonIndex;
+        double north = ele10 * (1 - deltaLonIndex) + ele11 * deltaLonIndex;
+        return south * (1 - deltaLatIndex) + north * deltaLatIndex;
+    }
+
+    private static int clamp(int value, int size) {
+        return value < 0 ? 0 : (value >= size ? size - 1 : value);
+    }
 
     /**
      * Returns whether this tile is valid, i.e. the layout and the data size meet
@@ -242,12 +412,14 @@ public abstract class LatLonElevationGridTile {
 
     /**
      * Returns the elevation at the provided raster indices in latitude and
-     * longitude coordinate direction.
+     * longitude coordinate direction.<br>
+     * {@code latIndex = 0} corresponds to southern edge<br>
+     * {@code lonIndex = 0} corresponds to western edge
      *
      * @param latIndex The index in latitude direction. Range {@code 0} to
-     *                 {@link #getTileHeight}{@code - 1}.
+     *                 {@link #getLatLength}{@code - 1}.
      * @param lonIndex The index in longitude direction. Range {@code 0} to
-     *                 {@link #getTileWidth}{@code - 1}.
+     *                 {@link #getLonLength}{@code - 1}.
      * @return The elevation value stored at the indices. No-data values are
      *         provided as {@link LatLonEle#NO_VALID_ELEVATION}.
      */
@@ -289,33 +461,33 @@ public abstract class LatLonElevationGridTile {
     }
 
     /**
-     * Returns the indices of the elevation value at the tile raster coordinate that
-     * is closest to the given coordinate.
+     * Returns the indices of the elevation sample at the tile raster coordinate
+     * that is nearest to the given coordinate.
      *
      * @param latLon The coordinate for which to determine the indices of the
-     *               elevation value at the closest raster position.
+     *               elevation sample at the nearest raster position.
      * @return An array of {@code length = 2} which contains the indices of the
-     *         elevation value of interest. The value's index in latitude dimension
-     *         is stored at array index {@code 0}. The value's index in longitude
-     *         dimension is stored at array index {@code 1}.
+     *         elevation sample of interest. The sample's index in latitude
+     *         dimension is stored at array index {@code 0}. The sample's index in
+     *         longitude dimension is stored at array index {@code 1}.
      */
-    protected int[] getClosestIndices(ILatLon latLon) {
-        return getClosestIndices(latLon.lat(), latLon.lon());
+    protected int[] getNearestIndices(ILatLon latLon) {
+        return getNearestIndices(latLon.lat(), latLon.lon());
     }
 
     /**
-     * Returns the indices of the elevation value at the tile raster coordinate that
-     * is closest to the given coordinate.
+     * Returns the indices of the elevation sample at the tile raster coordinate
+     * that is nearest to the given coordinate.
      *
      * @param lat The latitude.
      * @param lon The longitude.
      * @return An array of {@code length = 2} which contains the indices of the
-     *         elevation value of interest. The value's index in latitude dimension
-     *         is stored at array index {@code 0}. The value's index in longitude
-     *         dimension is stored at array index {@code 1}.
+     *         elevation sample of interest. The sample's index in latitude
+     *         dimension is stored at array index {@code 0}. The sample's index in
+     *         longitude dimension is stored at array index {@code 1}.
      */
-    protected int[] getClosestIndices(double lat, double lon) {
-        int idLat = id.getLatitude();
+    protected int[] getNearestIndices(double lat, double lon) {
+        int idLat = tileId.getLatitude();
         // Determine the array index at which to retrieve the elevation at the given
         // location
         // Accept idLat <= lat <= idLat + 1
@@ -324,7 +496,7 @@ public abstract class LatLonElevationGridTile {
             throw new IllegalArgumentException("Given latitude " + lat
                     + " is not within latitude range of SRTM tile from " + idLat + " to " + (idLat + 1));
         }
-        int idLon = id.getLongitude();
+        int idLon = tileId.getLongitude();
         // Accept idLon <= lon <= idLon + 1
         // For idLon + 1 next tile to the east is used
         if (lon < idLon || lon > idLon + 1) {
@@ -334,13 +506,18 @@ public abstract class LatLonElevationGridTile {
 
         // Map lat and lon decimal parts = [0, 1] to lat and lon indices = [0,
         // tileLength - 1]
-        int maxLatIndex = tileHeight - 1;
-        int maxLonIndex = tileWidth - 1;
+        int maxLatIndex = tileLatLength - 1;
+        int maxLonIndex = tileLonLength - 1;
         int latIndex = (int) Math.round((lat - idLat) * maxLatIndex);
         int lonIndex = (int) Math.round((lon - idLon) * maxLonIndex);
         return new int[] { latIndex, lonIndex };
     }
 
+    /**
+     * Returns whether this tile has been disposed.
+     *
+     * @return {@code true} if this tile has been disposed, {@code false} otherwise.
+     */
     public boolean isDisposed() {
         return disposed;
     }

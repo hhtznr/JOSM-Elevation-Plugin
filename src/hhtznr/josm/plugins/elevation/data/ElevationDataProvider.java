@@ -24,6 +24,7 @@ import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndexListener;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.ElevationTileGridView;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileCache;
@@ -32,7 +33,6 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileCacheListe
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileConsumer;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridLease;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.data.tilegrid.SingleLatLonElevationTileConsumer;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.gui.paintables.ContourLines;
@@ -416,7 +416,7 @@ public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevat
         try (LatLonElevationTileGridLease lease = getGridMatchingLease(renderingBounds)) {
             LatLonElevationTileGrid tileGrid = lease.getTileGrid();
             // May throw ElevationGridException
-            LatLonElevationTileGridView gridView = tileGrid.getView(renderingBounds);
+            ElevationTileGridView gridView = tileGrid.getView(renderingBounds);
 
             Point requestP1 = mapView.getPoint(bounds.getMin());
             Point requestP2 = mapView.getPoint(bounds.getMax());

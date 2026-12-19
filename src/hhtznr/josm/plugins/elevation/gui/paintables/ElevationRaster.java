@@ -43,7 +43,7 @@ public class ElevationRaster extends AbstractElevationGridPaintable {
                 return 0;
             }
         }
-        return elevationGridView.getHeight();
+        return elevationGridView.getLatLength();
     }
 
     /**
@@ -61,7 +61,7 @@ public class ElevationRaster extends AbstractElevationGridPaintable {
                 return 0;
             }
         }
-        return elevationGridView.getWidth();
+        return elevationGridView.getLonLength();
     }
 
     /**

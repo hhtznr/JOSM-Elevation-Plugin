@@ -26,19 +26,19 @@ public interface ElevationGridView {
 
     /**
      * Returns the width of this grid view. The width is the number of grid raster
-     * points in longitude direction.
+     * samples in longitude direction exposed by this view.
      *
-     * @return The width of this grid view in grid raster points.
+     * @return The width of this grid view in grid raster samples.
      */
-    public int getWidth();
+    public int getLonLength();
 
     /**
      * Returns the height of this grid view. The height is the number of grid raster
-     * points in latitude direction.
+     * samples in latitude direction exposed by this view.
      *
-     * @return The height of this grid view in grid raster points.
+     * @return The height of this grid view in grid raster samples.
      */
-    public int getHeight();
+    public int getLatLength();
 
     /**
      * Returns the elevation value at the provided grid indices.

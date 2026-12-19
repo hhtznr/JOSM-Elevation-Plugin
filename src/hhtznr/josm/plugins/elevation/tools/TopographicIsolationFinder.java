@@ -18,8 +18,8 @@ import hhtznr.josm.plugins.elevation.data.ElevationGrid;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonLine;
+import hhtznr.josm.plugins.elevation.data.tilegrid.ElevationTileGridView;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.gui.paintables.ContourLines;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
@@ -104,7 +104,7 @@ public class TopographicIsolationFinder extends AbstractElevationTool {
             return null;
         }
         LatLonElevationTileGrid elevationTileGrid = (LatLonElevationTileGrid) elevationGrid;
-        LatLonElevationTileGridView tileGridView;
+        ElevationTileGridView tileGridView;
         try {
             tileGridView = elevationTileGrid.getView(searchBounds);
         } catch (ElevationGridException e) {

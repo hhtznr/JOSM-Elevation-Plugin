@@ -5,18 +5,30 @@ import java.util.regex.Pattern;
 
 import org.openstreetmap.josm.data.coor.ILatLon;
 
-import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
-import hhtznr.josm.plugins.elevation.io.CopernicusDtedFileReader;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
 import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
 
 /**
  * This class provides an in-memory representation of elevation data from
- * Copernicus DTED files and methods to work with the data.
+ * Copernicus DTED files and methods to work with the data.<br>
+ * Copernicus DTED tiles are sampled as pixel-is-point with shared edges:<br>
+ * - For both the DGED (GeoTIFF) and the DTED format, GTRasterTypeGeoKey is
+ * RasterPixelIsPoint.<br>
+ * - The coordinates of the centre of the corner pixels of a DEM tile always
+ * refer to integer values in latitude and longitude.<br>
+ * - The number of grid posts per geocell is equal to the number of intervals
+ * per geocell plus one", with overlapping posts at the tile edges. For GLO-30
+ * that is 3601 rows.<br>
+ * - The overlapping posts only have identical elevations where the pixel
+ * centres coincide. The handbook says this is not ensured where the longitude
+ * spacing changes between latitude bands.<br>
+ * <br>
+ * See section 1.2.2 in
+ * https://dataspace.copernicus.eu/sites/default/files/media/files/2026-10/geo1988-copernicusdem-spe-002_producthandbook_i6.1.pdf
  *
  * @author Harald Hetzner
  */
@@ -56,19 +68,25 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
      * @param tileId            The generic ID of the Copernicus DTED tile.
      * @param elevationData     The elevation data points or {@code null} if no data
      *                          is available.
-     * @param tileWidth         The number of elevation data points in longitude
-     *                          direction.
-     * @param tileHeight        The number of elevation data points in latitude
-     *                          direction.
+     * @param tileLatLength     The number of elevation samples in latitude
+     *                          direction as retrieved from the DTED file. The
+     *                          number of elevation samples in latitude direction
+     *                          will internally be reduced by {@code 1} because DTED
+     *                          has shared edges.
+     * @param tileLonLength     The number of elevation samples in longitude
+     *                          direction as retrieved from the DTED file. The
+     *                          number of elevation samples in longitude direction
+     *                          will internally be reduced by {@code 1} because DTED
+     *                          has shared edges.
      * @param latitudeInterval  Angular interval between adjacent latitude samples,
      *                          in degrees.
      * @param longitudeInterval Angular interval between adjacent longitude samples,
      *                          in degrees.
      * @param dataSource        The original source of this Copernicus DTED tile.
      */
-    public CopernicusDtedTile(LatLonElevationGridTileId tileId, short[] elevationData, int tileWidth, int tileHeight,
-            double latitudeInterval, double longitudeInterval, CopernicusDtedDataSource dataSource) {
-        super(tileId, dataSource, tileWidth, tileHeight);
+    public CopernicusDtedTile(LatLonElevationGridTileId tileId, short[] elevationData, int tileLatLength,
+            int tileLonLength, double latitudeInterval, double longitudeInterval, CopernicusDtedDataSource dataSource) {
+        super(tileId, dataSource, tileLatLength - 1, tileLonLength - 1, PIXEL_IS_POINT_SAMPLE_OFFSET);
 
         this.productType = dataSource.getDtedProductType();
         this.latitudeInterval = latitudeInterval;
@@ -84,7 +102,7 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
      * @param productType The Copernicus DTED product type.
      */
     private CopernicusDtedTile(LatLonElevationGridTileId tileId, CopernicusDtedFiles.DtedProductType productType) {
-        super(tileId, null, 0, 0);
+        super(tileId, null, PIXEL_IS_POINT_SAMPLE_OFFSET);
 
         this.productType = productType;
         this.latitudeInterval = 0;
@@ -94,16 +112,16 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
     }
 
     private boolean hasValidRasterData() {
-        if (elevationData == null || getTileWidth() < 2 || getTileHeight() < 2
-                || elevationData.length != (long) getTileWidth() * getTileHeight() || !Double.isFinite(latitudeInterval)
+        if (elevationData == null || getLatLength() < 2 || getLonLength() < 2
+                || elevationData.length != (long) getLatLength() * getLonLength() || !Double.isFinite(latitudeInterval)
                 || !Double.isFinite(longitudeInterval) || latitudeInterval <= 0 || longitudeInterval <= 0) {
             return false;
         }
 
         double extentTolerance = 1e-6;
-        return Math.abs((getTileHeight() - 1) * latitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance
+        return Math.abs((getLatLength() - 1) * latitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance
                 && Math.abs(
-                        (getTileWidth() - 1) * longitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance;
+                        (getLonLength() - 1) * longitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance;
     }
 
     @Override
@@ -153,6 +171,7 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
     }
 
     @Override
+    @Deprecated
     public LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation) {
         // TODO: Code could be shared with SrtmTile because mostly identical
         if (!isValid()) {
@@ -189,7 +208,7 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
         if (interpolation == Interpolation.NONE) {
             lat = getRasterLat(latEleIndex);
             lon = getRasterLon(lonEleIndex);
-            short ele = getElevationAsShort(latEleIndex, lonEleIndex);
+            double ele = getElevation(latEleIndex, lonEleIndex);
             return new LatLonEle(lat, lon, ele);
         }
 
@@ -224,13 +243,13 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
         }
 
         LatLonEle southWest = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexWest),
-                getElevationAsShort(indexSouth, indexWest));
+                getElevation(indexSouth, indexWest));
         LatLonEle northWest = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexWest),
-                getElevationAsShort(indexNorth, indexWest));
+                getElevation(indexNorth, indexWest));
         LatLonEle southEast = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexEast),
-                getElevationAsShort(indexSouth, indexEast));
+                getElevation(indexSouth, indexEast));
         LatLonEle northEast = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexEast),
-                getElevationAsShort(indexNorth, indexEast));
+                getElevation(indexNorth, indexEast));
 
         double ele = BiLinearInterpolation.interpolate(southWest, northWest, southEast, northEast, latLon);
         return new LatLonEle(lat, lon, ele);
@@ -252,32 +271,19 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
 
     @Override
     public double getElevation(int latIndex, int lonIndex) {
-        short elevation = getElevationAsShort(latIndex, lonIndex);
+        if (elevationData == null) {
+            return COPERNICUS_DTED_DATA_VOID;
+        }
+
+        // Copernicus DTED has eastern column overlapping with adjacent tile
+        int storedLonLength = getLonLength() + 1;
+
+        // short elevation = getElevationAsShort(latIndex, lonIndex);
+        short elevation = elevationData[latIndex * storedLonLength + lonIndex];
         if (elevation == COPERNICUS_DTED_DATA_VOID) {
             return LatLonEle.NO_VALID_ELEVATION;
         }
         return elevation;
-    }
-
-    /**
-     * Returns the elevation at the provided raster indices in latitude and
-     * longitude coordinate direction. The indices are translated into the
-     * corresponding index of the elevation value array provided by
-     * {@link CopernicusDtedFileReader#readElevationFile(LatLonElevationGridTileId, ElevationDataSource)}
-     *
-     * @param latIndex The index in latitude direction. Range {@code 0} to
-     *                 {@link #getTileHeight}{@code - 1}.
-     * @param lonIndex The index in longitude direction. Range {@code 0} to
-     *                 {@link #getTileWidth}{@code - 1}.
-     * @return The elevation value stored at the indices or
-     *         {@link #COPERNICUS_DTED_DATA_VOID} if this SRTM tile does not hold
-     *         data (yet).
-     */
-    private short getElevationAsShort(int latIndex, int lonIndex) {
-        if (elevationData == null) {
-            return COPERNICUS_DTED_DATA_VOID;
-        }
-        return elevationData[latIndex * getTileWidth() + lonIndex];
     }
 
     @Override

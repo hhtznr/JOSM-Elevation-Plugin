@@ -4,59 +4,51 @@ import org.openstreetmap.josm.data.Bounds;
 import org.openstreetmap.josm.data.coor.ILatLon;
 import org.openstreetmap.josm.data.coor.LatLon;
 
-import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
-import hhtznr.josm.plugins.elevation.data.ElevationGrid;
-import hhtznr.josm.plugins.elevation.data.ElevationGridView;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
-import hhtznr.josm.plugins.elevation.gui.paintables.ContourLines;
-import hhtznr.josm.plugins.elevation.gui.paintables.ElevationRaster;
-import hhtznr.josm.plugins.elevation.gui.paintables.HillshadeImageTile;
-import hhtznr.josm.plugins.elevation.gui.paintables.LowestAndHighestPoints;
 
 /**
- * This class implements a view for convenient index-based access to a subarea
- * of an elevation tile grid.
+ * This class implements a view for convenient direct index-based access to a
+ * subarea of an elevation tile grid.
  *
  * @author Harald Hetzner
  */
-public class LatLonElevationTileGridView implements ElevationGridView {
+public class LatLonElevationTileGridView extends ElevationTileGridView {
 
-    private final LatLonElevationTileGrid tileGrid;
+    // Raster shared by all tiles of the view
+    private final int tileLatLength;
+    private final int tileLonLength;
+    // Sample offset shares by all tiles of the view
+    private final double sampleOffset;
 
-    /**
-     * The minimum (southernmost) grid raster index in latitude direction.
-     */
-    private final int gridRasterLatIndexSouth;
+    // Tile block covering the view
+    // blockTiles[row][col], row 0 = southernmost, col 0 = westernmost
+    private final LatLonElevationGridTile[][] blockTiles;
+    // Southwest corner of the block, integer degrees
+    private final int blockIdLat;
+    private final int blockIdLon;
 
-    /**
-     * The minimum (westernnmost) grid raster index in longitude direction.
-     */
-    private final int gridRasterLonIndexWest;
-
-    /**
-     * Raster height of this view (height = latitude direction).
-     */
-    private final int height;
-
-    /**
-     * Raster width of this view (width = longitude direction).
-     */
-    private final int width;
+    // 1st sample of the view, as raster index relative to the block's SW corner
+    private final int blockLatIndexSouth;
+    private final int blockLonIndexWest;
 
     /**
-     * The coordinate bounds corresponding to this view.
-     */
-    private final Bounds bounds;
-
-    /**
-     * The lowest and highest points within this view.
-     */
-    private LowestAndHighestPoints lowestAndHighestPoints = null;
-
-    /**
-     * Creates a new elevation tile grid view.
+     * Creates a new view on an elevation tile grid. This view provides direct
+     * index-based access to a subarea of the elevation tile grid. The prerequiste
+     * is that all elevation tiles within the view have the same sample lengths in
+     * both spatial directions and the same sample offset making their rasters
+     * exactly compatible.
      *
      * @param tileGrid      The underlying tile grid for which this view is created.
+     * @param bounds        The coordinate bounds corresponding to this elevation
+     *                      tile grid view.
+     * @param refTile       One of the elevation tiles, this view is directed on,
+     *                      serving as reference for the sample lengths and sample
+     *                      offset.
+     * @param blockTiles    The block of elevation tiles covering the view.
+     * @param blockIdLat    Latitude of the southwestern corner of the block of
+     *                      elevation tiles in integer degrees.
+     * @param blockIdLon    Longitude of the southwestern corner of the block of
+     *                      elevation tiles in integer degrees.
      * @param latIndexSouth The minimum (southernmost) grid raster index in latitude
      *                      direction.
      * @param latIndexNorth The maximum (northernmost) grid raster index in latitude
@@ -65,106 +57,63 @@ public class LatLonElevationTileGridView implements ElevationGridView {
      *                      longitude direction.
      * @param lonIndexEast  The maximum (easternmost) grid raster index in longitude
      *                      direction.
-     * @param bounds        The coordinate bounds corresponding to this elevation
-     *                      tile grid view.
      */
-    protected LatLonElevationTileGridView(LatLonElevationTileGrid tileGrid, int latIndexSouth, int latIndexNorth,
-            int lonIndexWest, int lonIndexEast, Bounds bounds) {
-        this.tileGrid = tileGrid;
-        gridRasterLatIndexSouth = latIndexSouth;
-        gridRasterLonIndexWest = lonIndexWest;
-        height = latIndexNorth - latIndexSouth + 1;
-        width = lonIndexEast - lonIndexWest + 1;
-        this.bounds = bounds;
-    }
-
-    /**
-     * Returns the raster height of this elevation tile grid view.
-     *
-     * @return The raster height, i.e. the difference between northernmost and
-     *         southernmost index {@code +1}.
-     */
-    @Override
-    public int getHeight() {
-        return height;
-    }
-
-    /**
-     * Returns the raster width of this elevation tile grid view.
-     *
-     * @return The raster width, i.e. the difference between easternmost and
-     *         westernmost index {@code +1}.
-     */
-    @Override
-    public int getWidth() {
-        return width;
+    public LatLonElevationTileGridView(LatLonElevationTileGrid tileGrid, Bounds bounds, LatLonElevationGridTile refTile,
+            LatLonElevationGridTile[][] blockTiles, int blockIdLat, int blockIdLon, int latIndexSouth,
+            int latIndexNorth, int lonIndexWest, int lonIndexEast) {
+        super(tileGrid, bounds, latIndexNorth - latIndexSouth + 1, lonIndexEast - lonIndexWest + 1);
+        this.tileLatLength = refTile.getLatLength();
+        this.tileLonLength = refTile.getLonLength();
+        this.sampleOffset = refTile.getSampleOffset();
+        this.blockTiles = blockTiles;
+        this.blockIdLat = blockIdLat;
+        this.blockIdLon = blockIdLon;
+        this.blockLatIndexSouth = latIndexSouth;
+        this.blockLonIndexWest = lonIndexWest;
     }
 
     @Override
     public double getElevation(int latIndex, int lonIndex) {
-        int gridRasterLatIndex = gridRasterLatIndexSouth + latIndex;
-        int gridRasterLonIndex = gridRasterLonIndexWest + lonIndex;
-        return tileGrid.getElevation(gridRasterLatIndex, gridRasterLonIndex);
-    }
+        // Raster index within the block
+        int blockLatIndex = blockLatIndexSouth + latIndex;
+        int blockLonIndex = blockLonIndexWest + lonIndex;
 
-    @Override
-    public boolean isNoDataValue(int latIndex, int lonIndex) {
-        double elevation = getElevation(latIndex, lonIndex);
-        return isNoDataValue(elevation);
-    }
+        int tileRow = Math.floorDiv(blockLatIndex, tileLatLength);
+        int tileCol = Math.floorDiv(blockLonIndex, tileLonLength);
+        // outside the block (e.g. perimeter overshoot)
+        if (tileRow < 0 || tileRow >= blockTiles.length || tileCol < 0 || tileCol >= blockTiles[0].length) {
+            return LatLonEle.NO_VALID_ELEVATION;
+        }
 
-    @Override
-    public boolean isNoDataValue(double ele) {
-        return !LatLonEle.isValidEle(ele);
-    }
+        LatLonElevationGridTile tile = blockTiles[tileRow][tileCol];
+        // Missing tile inside the block
+        if (tile == null) {
+            return LatLonEle.NO_VALID_ELEVATION;
+        }
 
-    @Override
-    public LatLon toLatLon(int latIndex, int lonIndex) {
-        return toLatLon((double) latIndex, (double) lonIndex);
+        return tile.getElevation(Math.floorMod(blockLatIndex, tileLatLength),
+                Math.floorMod(blockLonIndex, tileLonLength));
     }
 
     @Override
     public LatLon toLatLon(double latIndex, double lonIndex) {
-        double gridRasterLatIndex = gridRasterLatIndexSouth + latIndex;
-        double gridRasterLonIndex = gridRasterLonIndexWest + lonIndex;
-        return tileGrid.toLatLon(gridRasterLatIndex, gridRasterLonIndex);
+        double blockLatIndex = blockLatIndexSouth + latIndex;
+        double blockLonIndex = blockLonIndexWest + lonIndex;
+        return new LatLon(blockIdLat + (blockLatIndex + sampleOffset) / tileLatLength,
+                blockIdLon + (blockLonIndex + sampleOffset) / tileLonLength);
     }
 
     @Override
-    public LatLonEle toLatLonEle(int latIndex, int lonIndex) {
-        int gridRasterLatIndex = gridRasterLatIndexSouth + latIndex;
-        int gridRasterLonIndex = gridRasterLonIndexWest + lonIndex;
-        return tileGrid.toLatLonEle(gridRasterLatIndex, gridRasterLonIndex);
-    }
-
-    /**
-     * Returns the coordinate bounds corresponding to this elevation tile grid view.
-     *
-     * @return The coordinate bounds.
-     */
-    @Override
-    public Bounds getBounds() {
-        return bounds;
-    }
-
-    /**
-     * Returns the indices of the grid raster point which is closest to the given
-     * coordinate.
-     *
-     * @param latLon The coordinate for which to determine the indices of the
-     *               closest point in this grid view's raster.
-     * @return The indices of the grid view raster point which is closest to the
-     *         given point.
-     */
-    public int[] getClosestViewRasterIndices(ILatLon latLon) {
+    public int[] getNearestViewRasterIndices(ILatLon latLon) {
         if (!bounds.contains(latLon)) {
             throw new IllegalArgumentException("Given coordinate " + latLon.toString() + " is not within the bounds "
                     + bounds.toString() + " of this tile grid view");
         }
-        int[] tileGridIndices = tileGrid.getClosestGridRasterIndices(latLon);
-        int latIndex = tileGridIndices[0] - gridRasterLatIndexSouth;
-        int lonIndex = tileGridIndices[1] - gridRasterLonIndexWest;
-        return new int[] { latIndex, lonIndex };
+        int latIndex = (int) Math.round((latLon.lat() - blockIdLat) * tileLatLength - sampleOffset)
+                - blockLatIndexSouth;
+        int lonIndex = (int) Math.round((latLon.lon() - blockIdLon) * tileLonLength - sampleOffset) - blockLonIndexWest;
+        return new int[] { Math.max(0, Math.min(latLength - 1, latIndex)),
+                Math.max(0, Math.min(lonLength - 1, lonIndex)) };
     }
 
     /**
@@ -174,143 +123,19 @@ public class LatLonElevationTileGridView implements ElevationGridView {
      * @return The step in arc-seconds between two adjacent raster points in
      *         latitude or longitude direction.
      */
+    @Deprecated
     public double getLatLonStep() {
-        return tileGrid.getLatLonStep();
+        return Math.max(getLatSampleInterval(), getLonSampleInterval());
     }
 
-    /**
-     * Returns a list of isoline segments defining elevation contour lines within
-     * the bounds of this elevation tile grid view. The segments do not have a
-     * useful order. This method will slightly adjust the bounds to the closest
-     * coordinates of the elevation raster.
-     *
-     * @param isostep              Step between two adjacent elevation contour
-     *                             lines.
-     * @param rasterStepLat        The step in latitude direction when iterating
-     *                             over the pixel raster of the elevation grid upon
-     *                             computing the contour lines. If the step is
-     *                             {@code 1}, each grid point will be considered. If
-     *                             the step is {@code 2}, only each 2nd grid point
-     *                             will be conidered, etc. Value must be
-     *                             {@code >= 1}.
-     * @param rasterStepLon        The step in longitude direction when iterating
-     *                             over the pixel raster of the elevation grid upon
-     *                             computing the contour lines. Value must be
-     *                             {@code >= 1}.
-     * @param lowerCutoffElevation The elevation value below which contour lines
-     *                             will not be returned.
-     * @param upperCutoffElevation The elevation value above which contour lines
-     *                             will not be returned.
-     * @return A list of isoline segments defining elevation contour lines within
-     *         the bounds or {@code null} if not all of the elevation tiles have the
-     *         same type (i.e. different raster dimensions) or if at least one of
-     *         the tiles is not valid (i.e. the data was not loaded yet or is not
-     *         available at all).
-     * @throws AsyncOperationException if asynchronous computation of the contour
-     *                                 lines is rejected
-     * @throws InterruptedException    if the thread computing the contour lines is
-     *                                 interrupted.
-     */
-    public ContourLines getContourLines(int isostep, int rasterStepLat, int rasterStepLon, int lowerCutoffElevation,
-            int upperCutoffElevation) throws AsyncOperationException, InterruptedException {
-        if (!tileGrid.areAllTilesCached() || tileGrid.isDisposed()) {
-            return null;
-        }
-        return new ContourLines(this, isostep, rasterStepLat, rasterStepLon, lowerCutoffElevation,
-                upperCutoffElevation);
-    }
-
-    /**
-     * Returns an object with two lists providing the coordinate points from the
-     * elevation raster, which have the lowest and highest elevation within the
-     * bounds of this elevation tile grid view, respectively.
-     *
-     * @return An object with two lists providing the coordinate points with the
-     *         lowest and highest elevation within the given bounds. {@code null} is
-     *         returned if not all elevation tiles are cached yet.
-     */
     @Override
-    public LowestAndHighestPoints getLowestAndHighestPoints() {
-        if (!tileGrid.areAllTilesCached() || tileGrid.isDisposed()) {
-            return null;
-        }
-        if (lowestAndHighestPoints == null) {
-            lowestAndHighestPoints = new LowestAndHighestPoints(this);
-        }
-        return lowestAndHighestPoints;
+    public double getLatSampleInterval() {
+        return 1.0 / tileLatLength;
     }
 
-    /**
-     * Creates a buffered image with the computed hillshade ARGB values for the
-     * elevation values within the bounds this elevation tile grid view.
-     *
-     * @param altitudeDeg   The altitude is the angle of the illumination source
-     *                      above the horizon. The units are in degrees, from 0 (on
-     *                      the horizon) to 90 (overhead).
-     * @param azimuthDeg    The azimuth is the angular direction of the sun,
-     *                      measured from north in clockwise degrees from 0 to 360.
-     * @param withPerimeter If {@code} true, the a first and last row as well as the
-     *                      a first and last column without computed values will be
-     *                      added such that the size of the 2D array corresponds to
-     *                      that of the input data. If {@code false}, these rows and
-     *                      columns will be omitted.
-     * @return An image with the computed hillshade values or {@code null} if this
-     *         elevation tile grid cannot deliver elevation values or there are less
-     *         than 3 elevation values in one of the two dimensions.
-     * @throws AsyncOperationException if an exception occured during asynchronous
-     *                                 computation of the hillshade image.
-     * @throws InterruptedException    if computation of the hillshade image was
-     *                                 interrupted.
-     */
-    public HillshadeImageTile getHillshadeImageTile(double altitudeDeg, double azimuthDeg, boolean withPerimeter)
-            throws AsyncOperationException, InterruptedException {
-        if (!tileGrid.areAllTilesCached() || tileGrid.isDisposed()) {
-            return null;
-        }
-        return new HillshadeImageTile(this, altitudeDeg, azimuthDeg, withPerimeter);
-    }
-
-    /**
-     * Returns all raster coordinates and the associated elevation values within the
-     * bounds of this elevation tile grid view.
-     *
-     * @return All raster coordinates and the associated elevation values within the
-     *         bounds or {@code null} if not all of the elevation tiles have the
-     *         same type (i.e. different raster dimensions) or if at least one of
-     *         the tiles is not valid (i.e. the data was not loaded yet or is not
-     *         available at all).
-     */
-    public ElevationRaster getElevationRaster() {
-        if (!tileGrid.areAllTilesCached() || tileGrid.isDisposed()) {
-            return null;
-        }
-        return new ElevationRaster(this);
-    }
-
-    /**
-     * Blocks the calling thread until all elevation tiles for the underlying grid
-     * have been cached. See {@link LatLonElevationTileGrid#waitForTilesCached}.
-     *
-     * @throws AsyncOperationException if the {@code CompletableFuture} was
-     *                                 completed exceptionally or canceled
-     *
-     * @throws InterruptedException    if the thread was interrupted.
-     */
-    public void waitForTilesCached() throws AsyncOperationException, InterruptedException {
-        tileGrid.waitForTilesCached();
-    }
-
-    /**
-     * Returns whether all elevation tiles required to form the underlying grid are
-     * available and in memory. See
-     * {@link LatLonElevationTileGrid#areAllTilesCached}.
-     *
-     *
-     * @return {@code true} if all elevation tiles required to form the underlying
-     *         grid are available and in memory.
-     */
-    public boolean areAllTilesCached() {
-        return tileGrid.areAllTilesCached();
+    @Override
+    public double getLonSampleInterval() {
+        return 1.0 / tileLonLength;
     }
 
     /**
@@ -319,11 +144,6 @@ public class LatLonElevationTileGridView implements ElevationGridView {
      * @return The elevation tile grid.
      */
     public LatLonElevationTileGrid getTileGrid() {
-        return tileGrid;
-    }
-
-    @Override
-    public ElevationGrid getElevationGrid() {
         return tileGrid;
     }
 }

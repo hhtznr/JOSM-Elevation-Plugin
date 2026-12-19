@@ -128,8 +128,8 @@ public class MarchingSquares {
 
         ArrayList<LatLonLine> isolineSegments = new ArrayList<>();
 
-        int rasterWidth = elevationGridView.getWidth();
-        int rasterHeight = elevationGridView.getHeight();
+        int rasterWidth = elevationGridView.getLonLength();
+        int rasterHeight = elevationGridView.getLatLength();
 
         // Stores the currently processed row of cells so the northern edges can be
         // reused in the next iteration

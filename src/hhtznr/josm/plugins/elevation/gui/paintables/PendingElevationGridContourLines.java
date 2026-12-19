@@ -10,8 +10,8 @@ import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.ElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
+import hhtznr.josm.plugins.elevation.data.tilegrid.ElevationTileGridView;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.gui.layers.ElevationLayer;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
@@ -219,11 +219,11 @@ public class PendingElevationGridContourLines extends ElevationDataConsumer {
                 throw new InterruptedException(
                         getName() + " interrupted while waiting for elevation tiles to be cached");
             }
-            LatLonElevationTileGridView gridView = tileGrid.getView(renderingBounds);
+            ElevationTileGridView gridView = tileGrid.getView(renderingBounds);
 
             // Determine resolution of elevation grid relative to screen pixels
-            int gridViewWidth = gridView.getWidth();
-            int gridViewHeight = gridView.getHeight();
+            int gridViewWidth = gridView.getLonLength();
+            int gridViewHeight = gridView.getLatLength();
             // Compute raster steps to skip raster points
             // Skip more raster points if further zoomed out from the map
             int rasterStepLon = (int) Math

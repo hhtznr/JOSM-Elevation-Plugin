@@ -567,8 +567,8 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
                 try {
                     if (!Thread.currentThread().isInterrupted()) {
                         // Determine resolution of elevation grid relative to screen pixels
-                        int gridViewWidth = gridView.getWidth();
-                        int gridViewHeight = gridView.getHeight();
+                        int gridViewWidth = gridView.getLonLength();
+                        int gridViewHeight = gridView.getLatLength();
                         Bounds gridViewBounds = gridView.getBounds();
                         Point p1 = mapView.getPoint(gridViewBounds.getMin());
                         Point p2 = mapView.getPoint(gridViewBounds.getMax());

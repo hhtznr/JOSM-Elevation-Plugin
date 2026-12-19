@@ -80,11 +80,23 @@ public class SrtmTile extends LatLonElevationGridTile {
     public static final int SRTM1_TILE_LENGTH = 3601;
 
     /**
+     * The number of elevation samples per degree of latitude or longitude in an
+     * SRTM1 tile.
+     */
+    public static final int SRTM1_SAMPLES_PER_DEGREE = SRTM1_TILE_LENGTH - 1;
+
+    /**
      * The number of rows and columns of elevation data points in an SRTM3 file.
      *
      * See https://lpdaac.usgs.gov/documents/179/SRTM_User_Guide_V3.pdf
      */
     public static final int SRTM3_TILE_LENGTH = 1201;
+
+    /**
+     * The number of elevation samples per degree of latitude or longitude in an
+     * SRTM3 tile.
+     */
+    public static final int SRTM3_SAMPLES_PER_DEGREE = SRTM3_TILE_LENGTH - 1;
 
     /**
      * The geographic vertical and horizontal dimensions of an SRTM tile: 1°.
@@ -95,13 +107,13 @@ public class SrtmTile extends LatLonElevationGridTile {
      * The angular step in latitude and longitude in between two adjacent SRTM1 data
      * points.
      */
-    public static final double SRTM1_SAMPLE_INTERVAL = SRTM_TILE_ARC_DEGREES / (SRTM1_TILE_LENGTH - 1);
+    public static final double SRTM1_SAMPLE_INTERVAL = SRTM_TILE_ARC_DEGREES / SRTM1_SAMPLES_PER_DEGREE;
 
     /**
      * The angular step in latitude and longitude in between two adjacent SRTM3 data
      * points.
      */
-    public static final double SRTM3_SAMPLE_INTERVAL = SRTM_TILE_ARC_DEGREES / (SRTM3_TILE_LENGTH - 1);
+    public static final double SRTM3_SAMPLE_INTERVAL = SRTM_TILE_ARC_DEGREES / SRTM3_SAMPLES_PER_DEGREE;
 
     /**
      * Regular expression pattern for matching the components of an SRTM tile ID
@@ -161,7 +173,8 @@ public class SrtmTile extends LatLonElevationGridTile {
     }
 
     /**
-     * Creates a new SRTM tile.
+     * Creates a new SRTM tile.<br>
+     * SRTM is sampled as pixel-is-point.
      *
      * @param tileId        The generic ID of the SRTM tile.
      * @param elevationData The elevation data points or {@code null} if no data is
@@ -169,8 +182,8 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @param dataSource    The original source of this SRTM tile.
      */
     public SrtmTile(LatLonElevationGridTileId tileId, short[] elevationData, SrtmDataSource dataSource) {
-        super(tileId, dataSource, getTileLength(dataSource.getSrtmTileType()),
-                getTileLength(dataSource.getSrtmTileType()));
+        super(tileId, dataSource, getSamplesPerDegree(dataSource.getSrtmTileType()),
+                getSamplesPerDegree(dataSource.getSrtmTileType()), PIXEL_IS_POINT_SAMPLE_OFFSET);
         this.type = dataSource.getSrtmTileType();
         this.elevationData = elevationData;
 
@@ -190,18 +203,18 @@ public class SrtmTile extends LatLonElevationGridTile {
      * @param type   The SRTM type.
      */
     private SrtmTile(LatLonElevationGridTileId tileId, Type type) {
-        super(tileId, null, 0, 0);
+        super(tileId, null, PIXEL_IS_POINT_SAMPLE_OFFSET);
         this.type = type;
         this.elevationData = null;
         this.valid = false;
     }
 
-    private static int getTileLength(Type type) {
+    private static int getSamplesPerDegree(Type type) {
         if (type == Type.SRTM1) {
-            return SRTM1_TILE_LENGTH;
+            return SRTM1_SAMPLES_PER_DEGREE;
         }
         if (type == Type.SRTM3) {
-            return SRTM3_TILE_LENGTH;
+            return SRTM3_SAMPLES_PER_DEGREE;
         }
         throw new IllegalArgumentException("Unhandled SRTM type: " + type.toString());
     }
@@ -265,31 +278,18 @@ public class SrtmTile extends LatLonElevationGridTile {
 
     @Override
     public double getElevation(int latIndex, int lonIndex) {
-        short elevation = getElevationAsShort(latIndex, lonIndex);
+        if (elevationData == null) {
+            return LatLonEle.NO_VALID_ELEVATION;
+        }
+
+        // SRTM has eastern column overlapping with adjacent tile
+        int storedLonLength = getLonLength() + 1;
+
+        short elevation = elevationData[latIndex * storedLonLength + lonIndex];
         if (elevation == SRTM_DATA_VOID) {
             return LatLonEle.NO_VALID_ELEVATION;
         }
         return elevation;
-    }
-
-    /**
-     * Returns the elevation at the provided raster indices in latitude and
-     * longitude coordinate direction. The indices are translated into the
-     * corresponding index of the elevation value array provided by
-     * {@link SrtmFileReader#readElevationFile(LatLonElevationGridTileId, ElevationDataSource)}
-     *
-     * @param latIndex The index in latitude direction. Range {@code 0} to
-     *                 {@link #getTileHeight}{@code - 1}.
-     * @param lonIndex The index in longitude direction. Range {@code 0} to
-     *                 {@link #getTileWidth}{@code - 1}.
-     * @return The elevation value stored at the indices or {@link #SRTM_DATA_VOID}
-     *         if this SRTM tile does not hold data (yet).
-     */
-    private short getElevationAsShort(int latIndex, int lonIndex) {
-        if (elevationData == null) {
-            return SRTM_DATA_VOID;
-        }
-        return elevationData[latIndex * getTileWidth() + lonIndex];
     }
 
     @Override
@@ -301,15 +301,13 @@ public class SrtmTile extends LatLonElevationGridTile {
         return elevationData.length * Short.BYTES;
     }
 
-
     @Override
-    public  double getLatitudeInterval() {
+    public double getLatitudeInterval() {
         if (type == Type.SRTM1) {
             return SRTM1_SAMPLE_INTERVAL;
         }
         return SRTM3_SAMPLE_INTERVAL;
     }
-
 
     @Override
     public double getLongitudeInterval() {
@@ -378,6 +376,7 @@ public class SrtmTile extends LatLonElevationGridTile {
      *         data is available.
      */
     @Override
+    @Deprecated
     public LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation) {
         if (!isValid()) {
             // Return a LatLonEle without valid elevation
@@ -404,8 +403,10 @@ public class SrtmTile extends LatLonElevationGridTile {
                     + " is not within longitude range of SRTM tile from " + idLon + " to " + (idLon + 1));
         }
 
-        int maxLatIndex = getTileHeight() - 1;
-        int maxLonIndex = getTileWidth() - 1;
+        // latLength and lonLength are already reduced by 1
+        // Tile length is greater by 1 because it contains edge overlap
+        int maxLatIndex = getLatLength();
+        int maxLonIndex = getLonLength();
         double latEleIndexD = (lat - idLat) * maxLatIndex;
         double lonEleIndexD = (lon - idLon) * maxLonIndex;
         int latEleIndex = (int) Math.round(latEleIndexD);
@@ -415,7 +416,7 @@ public class SrtmTile extends LatLonElevationGridTile {
         if (interpolation == Interpolation.NONE) {
             lat = getRasterLat(latEleIndex);
             lon = getRasterLon(lonEleIndex);
-            short ele = getElevationAsShort(latEleIndex, lonEleIndex);
+            double ele = getElevation(latEleIndex, lonEleIndex);
             return new LatLonEle(lat, lon, ele);
         }
 
@@ -450,13 +451,13 @@ public class SrtmTile extends LatLonElevationGridTile {
         }
 
         LatLonEle southWest = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexWest),
-                getElevationAsShort(indexSouth, indexWest));
+                getElevation(indexSouth, indexWest));
         LatLonEle northWest = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexWest),
-                getElevationAsShort(indexNorth, indexWest));
+                getElevation(indexNorth, indexWest));
         LatLonEle southEast = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexEast),
-                getElevationAsShort(indexSouth, indexEast));
+                getElevation(indexSouth, indexEast));
         LatLonEle northEast = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexEast),
-                getElevationAsShort(indexNorth, indexEast));
+                getElevation(indexNorth, indexEast));
 
         double ele = BiLinearInterpolation.interpolate(southWest, northWest, southEast, northEast, latLon);
         return new LatLonEle(lat, lon, ele);
@@ -464,58 +465,62 @@ public class SrtmTile extends LatLonElevationGridTile {
 
     @Override
     public double getRasterLat(int latIndex) {
-        return getId().getLatitude() + (latIndex / (double) (getTileHeight() - 1)); // * SRTM_TILE_ARC_DEGREES
+        return getId().getLatitude() + latIndex / (double) getLatLength(); // * SRTM_TILE_ARC_DEGREES
     }
 
     @Override
     public double getRasterLon(int lonIndex) {
-        return getId().getLongitude() + (lonIndex / (double) (getTileWidth() - 1)); // * SRTM_TILE_ARC_DEGREES
+        return getId().getLongitude() + lonIndex / (double) getLonLength(); // * SRTM_TILE_ARC_DEGREES
     }
 
     /**
-     * Computes the indices of the elevation value at the tile raster coordinate
-     * that is closest to the given coordinate.
+     * Computes the indices of the elevation sample at the tile raster coordinate
+     * that is nearest to the given coordinate.
      *
      * @param latLon     The coordinate for which to determine the indices of the
-     *                   elevation value at the closest raster position.
+     *                   elevation sample at the closest raster position.
      * @param resolution The spatial resolution for which to compute the indices.
      * @return An array of {@code length = 2} which contains the indices of the
-     *         elevation value of interest. The value's index in latitude dimension
-     *         is stored at array index {@code 0}. The value's index in longitude
-     *         dimension is stored at array index {@code 1}.
+     *         elevation sample of interest. The sample's index in latitude
+     *         dimension is stored at array index {@code 0}. The sample's index in
+     *         longitude dimension is stored at array index {@code 1}.
      */
-    public static int[] getClosestIndices(ILatLon latLon, SpatialResolution resolution) {
-        return getClosestIndices(latLon.lat(), latLon.lon(), resolution);
+    public static int[] getNearestIndices(ILatLon latLon, SpatialResolution resolution) {
+        return getNearestIndices(latLon.lat(), latLon.lon(), resolution);
     }
 
     /**
-     * Computes the indices of the elevation value at the tile raster coordinate
-     * that is closest to the given coordinate.
+     * Computes the indices of the elevation sample at the tile raster coordinate
+     * that is nearest to the given coordinate.
      *
      * @param lat        The latitude.
      * @param lon        The longitude.
      * @param resolution The spatial resolution for which to compute the indices.
      * @return An array of {@code length = 2} which contains the indices of the
-     *         elevation value of interest. The value's index in latitude dimension
-     *         is stored at array index {@code 0}. The value's index in longitude
-     *         dimension is stored at array index {@code 1}.
+     *         elevation sample of interest. The sample's index in latitude
+     *         dimension is stored at array index {@code 0}. The sample's index in
+     *         longitude dimension is stored at array index {@code 1}.
      */
-    public static int[] getClosestIndices(double lat, double lon, SpatialResolution resolution) {
-        int tileLength;
+    public static int[] getNearestIndices(double lat, double lon, SpatialResolution resolution) {
+        int tileLatLength;
         if (resolution == SpatialResolution.ARC_SECOND_1) {
-            tileLength = SRTM1_TILE_LENGTH;
+            tileLatLength = SRTM1_SAMPLES_PER_DEGREE;
         } else if (resolution == SpatialResolution.ARC_SECOND_3) {
-            tileLength = SRTM3_TILE_LENGTH;
+            tileLatLength = SRTM3_SAMPLES_PER_DEGREE;
         } else {
             throw new IllegalArgumentException("Unhandled SRTM type: " + resolution.toString());
         }
+        // SRTM has the same sample count in both directions
+        int tileLonLength = tileLatLength;
+
         int idLat = (int) Math.floor(lat);
         int idLon = (int) Math.floor(lon);
         // Map lat and lon decimal parts = [0, 1] to lat and lon indices = [0,
         // tileLength - 1]
-        int maxLatLonIndex = tileLength - 1;
-        int latIndex = (int) Math.round((lat - idLat) * maxLatLonIndex);
-        int lonIndex = (int) Math.round((lon - idLon) * maxLatLonIndex);
+        int maxLatIndex = tileLatLength - 1;
+        int maxLonIndex = tileLonLength - 1;
+        int latIndex = (int) Math.round((lat - idLat) * maxLatIndex);
+        int lonIndex = (int) Math.round((lon - idLon) * maxLonIndex);
         return new int[] { latIndex, lonIndex };
     }
 

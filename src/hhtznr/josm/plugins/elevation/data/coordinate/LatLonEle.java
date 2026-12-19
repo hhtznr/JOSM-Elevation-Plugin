@@ -36,21 +36,6 @@ public class LatLonEle extends LatLon {
     }
 
     /**
-     * Creates a new LatLon coordinate with assigned elevation value. Takes the
-     * elevation value as a short and sets the internal elevation value to
-     * {@link #NO_VALID_ELEVATION} if the provided elevation has the special value
-     * {@link SrtmTile#SRTM_DATA_VOID}.
-     *
-     * @param lat The latitude in degrees.
-     * @param lon The longitude in degrees.
-     * @param ele The elevation in meters.
-     */
-    public LatLonEle(double lat, double lon, short ele) {
-        // TODO: Is SRTM specific constructor still needed?
-        this(lat, lon, ele == SrtmTile.SRTM_DATA_VOID ? NO_VALID_ELEVATION : ele);
-    }
-
-    /**
      * Creates a new LatLon coordinate with assigned elevation value.
      *
      * @param latLon The LatLon coordinate.

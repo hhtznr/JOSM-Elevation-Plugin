@@ -37,8 +37,8 @@ public class LowestAndHighestPoints extends AbstractElevationGridPaintable {
     public LowestAndHighestPoints(ElevationGridView elevationGridView) {
         super(namer.nextName(), elevationGridView);
 
-        int height = elevationGridView.getHeight();
-        int width = elevationGridView.getWidth();
+        int height = elevationGridView.getLatLength();
+        int width = elevationGridView.getLonLength();
 
         double previousMinEle = Double.POSITIVE_INFINITY;
         double previousMaxEle = Double.NEGATIVE_INFINITY;

@@ -135,27 +135,14 @@ public class GeoTiffElevationGrid implements ElevationGrid {
         return geoTiffImage;
     }
 
-    @Override
-    public int getWidth() {
-        return width;
-    }
-
-    @Override
-    public int getHeight() {
-        return height;
-    }
-
-    @Override
     public double getElevation(int latIndex, int lonIndex) {
         return elevations[linearIndex(latIndex, lonIndex)];
     }
 
-    @Override
     public boolean isNoDataValue(int latIndex, int lonIndex) {
         return isNoDataValue(elevations[linearIndex(latIndex, lonIndex)]);
     }
 
-    @Override
     public boolean isNoDataValue(double ele) {
         return !GeoTiffImage.isValidSample(ele, noDataValues);
     }
@@ -170,11 +157,6 @@ public class GeoTiffElevationGrid implements ElevationGrid {
             throw new IndexOutOfBoundsException("Grid coordinate (latIndex, lonIndex) = (" + latIndex + ", " + lonIndex
                     + ") is outside " + height + " x " + width + " raster");
         }
-    }
-
-    @Override
-    public LatLon toLatLon(int latIndex, int lonIndex) {
-        return toLatLon((double) latIndex, (double) lonIndex);
     }
 
     /**
@@ -204,7 +186,6 @@ public class GeoTiffElevationGrid implements ElevationGrid {
         return new LatLon(geographicPoint[1], geographicPoint[0]);
     }
 
-    @Override
     public LatLonEle toLatLonEle(int latIndex, int lonIndex) {
         LatLon latLon = toLatLon(latIndex, lonIndex);
         double ele = getElevation(latIndex, lonIndex);

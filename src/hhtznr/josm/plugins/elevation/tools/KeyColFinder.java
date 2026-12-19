@@ -11,8 +11,8 @@ import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationGrid;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
+import hhtznr.josm.plugins.elevation.data.tilegrid.ElevationTileGridView;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
@@ -219,7 +219,7 @@ public class KeyColFinder extends AbstractElevationTool {
             return null;
         }
         LatLonElevationTileGrid elevationTileGrid = (LatLonElevationTileGrid) elevationGrid;
-        LatLonElevationTileGridView tileGridView;
+        ElevationTileGridView tileGridView;
         try {
             tileGridView = elevationTileGrid.getView(getBounds());
         } catch (ElevationGridException e) {
@@ -239,8 +239,8 @@ public class KeyColFinder extends AbstractElevationTool {
         }
         informListenersAboutStatus("All needed elevation tiles cached");
 
-        int width = tileGridView.getWidth();
-        int height = tileGridView.getHeight();
+        int width = tileGridView.getLonLength();
+        int height = tileGridView.getLatLength();
         init(width, height);
 
         informListenersAboutStatus("Preparing elevation cells for key col search");
@@ -359,8 +359,8 @@ public class KeyColFinder extends AbstractElevationTool {
         informListenersAboutStatus("Union-find structures initialized");
 
         // 6. Prepare peak indices and search directions
-        int[] indicesPeakA = tileGridView.getClosestViewRasterIndices(peakA);
-        int[] indicesPeakB = tileGridView.getClosestViewRasterIndices(peakB);
+        int[] indicesPeakA = tileGridView.getNearestViewRasterIndices(peakA);
+        int[] indicesPeakB = tileGridView.getNearestViewRasterIndices(peakB);
 
         // If peaks land on void cells, find nearest non-void cell as a fallback.
         int linearIndexPeakA = indicesPeakA[0] * width + indicesPeakA[1];
@@ -445,7 +445,7 @@ public class KeyColFinder extends AbstractElevationTool {
      * square-ring search. Returns linear index (row * width + col) or -1 if no
      * non-void cell is found within the raster.
      */
-    private int findNearestNonVoidIndex(LatLonElevationTileGridView tileGridView, int latIndex, int lonIndex) {
+    private int findNearestNonVoidIndex(ElevationTileGridView tileGridView, int latIndex, int lonIndex) {
         if (latIndex < 0 || lonIndex < 0 || latIndex >= height || lonIndex >= width) {
             return -1;
         }

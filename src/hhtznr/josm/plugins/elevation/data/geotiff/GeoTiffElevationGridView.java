@@ -56,12 +56,12 @@ public class GeoTiffElevationGridView implements ElevationGridView {
     }
 
     @Override
-    public int getWidth() {
+    public int getLonLength() {
         return width;
     }
 
     @Override
-    public int getHeight() {
+    public int getLatLength() {
         return height;
     }
 

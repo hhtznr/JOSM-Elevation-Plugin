@@ -246,12 +246,13 @@ public class MarchingSquares {
                     if (cellToWest == null) {
                         currentCell.setIntersectionWest(isovalue);
                     } else {
-                        currentCell.edgeWest = cellToWest.edgeEast;
+
+                        currentCell.setIntersectionWest(cellToWest);
                     }
                     if (cellToSouth == null) {
                         currentCell.setIntersectionSouth(isovalue);
                     } else {
-                        currentCell.edgeSouth = cellToSouth.edgeNorth;
+                        currentCell.setIntersectionSouth(cellToSouth);
                     }
                     isolineSegments
                             .add(new LatLonLine(currentCell.getIntersectionWest(), currentCell.getIntersectionSouth()));
@@ -274,7 +275,7 @@ public class MarchingSquares {
                     if (cellToSouth == null) {
                         currentCell.setIntersectionSouth(isovalue);
                     } else {
-                        currentCell.edgeSouth = cellToSouth.edgeNorth;
+                        currentCell.setIntersectionSouth(cellToSouth);
                     }
                     currentCell.setIntersectionEast(isovalue);
                     isolineSegments
@@ -298,7 +299,7 @@ public class MarchingSquares {
                     if (cellToWest == null) {
                         currentCell.setIntersectionWest(isovalue);
                     } else {
-                        currentCell.edgeWest = cellToWest.edgeEast;
+                        currentCell.setIntersectionWest(cellToWest);
                     }
                     currentCell.setIntersectionEast(isovalue);
                     isolineSegments
@@ -350,12 +351,12 @@ public class MarchingSquares {
                     if (cellToWest == null) {
                         currentCell.setIntersectionWest(isovalue);
                     } else {
-                        currentCell.edgeWest = cellToWest.edgeEast;
+                        currentCell.setIntersectionWest(cellToWest);
                     }
                     if (cellToSouth == null) {
                         currentCell.setIntersectionSouth(isovalue);
                     } else {
-                        currentCell.edgeSouth = cellToSouth.edgeNorth;
+                        currentCell.setIntersectionSouth(cellToSouth);
                     }
                     currentCell.setIntersectionEast(isovalue);
                     currentCell.setIntersectionNorth(isovalue);
@@ -389,7 +390,7 @@ public class MarchingSquares {
                     if (cellToSouth == null) {
                         currentCell.setIntersectionSouth(isovalue);
                     } else {
-                        currentCell.edgeSouth = cellToSouth.edgeNorth;
+                        currentCell.setIntersectionSouth(cellToSouth);
                     }
                     currentCell.setIntersectionNorth(isovalue);
                     isolineSegments.add(
@@ -413,7 +414,7 @@ public class MarchingSquares {
                     if (cellToWest == null) {
                         currentCell.setIntersectionWest(isovalue);
                     } else {
-                        currentCell.edgeWest = cellToWest.edgeEast;
+                        currentCell.setIntersectionWest(cellToWest);
                     }
                     currentCell.setIntersectionNorth(isovalue);
                     isolineSegments
@@ -438,7 +439,7 @@ public class MarchingSquares {
                     if (cellToWest == null) {
                         currentCell.setIntersectionWest(isovalue);
                     } else {
-                        currentCell.edgeWest = cellToWest.edgeEast;
+                        currentCell.setIntersectionWest(cellToWest);
                     }
                     isolineSegments
                             .add(new LatLonLine(currentCell.getIntersectionNorth(), currentCell.getIntersectionWest()));
@@ -462,7 +463,7 @@ public class MarchingSquares {
                     if (cellToSouth == null) {
                         currentCell.setIntersectionSouth(isovalue);
                     } else {
-                        currentCell.edgeSouth = cellToSouth.edgeNorth;
+                        currentCell.setIntersectionSouth(cellToSouth);
                     }
                     isolineSegments.add(
                             new LatLonLine(currentCell.getIntersectionNorth(), currentCell.getIntersectionSouth()));
@@ -495,12 +496,12 @@ public class MarchingSquares {
                     if (cellToSouth == null) {
                         currentCell.setIntersectionSouth(isovalue);
                     } else {
-                        currentCell.edgeSouth = cellToSouth.edgeNorth;
+                        currentCell.setIntersectionSouth(cellToSouth);
                     }
                     if (cellToWest == null) {
                         currentCell.setIntersectionWest(isovalue);
                     } else {
-                        currentCell.edgeWest = cellToWest.edgeEast;
+                        currentCell.setIntersectionWest(cellToWest);
                     }
                     if (currentCell.isAverageElevationEqualOrAbove(isovalue)) {
                         isolineSegments.add(
@@ -553,7 +554,7 @@ public class MarchingSquares {
                     if (cellToWest == null) {
                         currentCell.setIntersectionWest(isovalue);
                     } else {
-                        currentCell.edgeWest = cellToWest.edgeEast;
+                        currentCell.setIntersectionWest(cellToWest);
                     }
                     isolineSegments
                             .add(new LatLonLine(currentCell.getIntersectionEast(), currentCell.getIntersectionWest()));
@@ -577,7 +578,7 @@ public class MarchingSquares {
                     if (cellToSouth == null) {
                         currentCell.setIntersectionSouth(isovalue);
                     } else {
-                        currentCell.edgeSouth = cellToSouth.edgeNorth;
+                        currentCell.setIntersectionSouth(cellToSouth);
                     }
                     isolineSegments
                             .add(new LatLonLine(currentCell.getIntersectionEast(), currentCell.getIntersectionSouth()));
@@ -600,12 +601,12 @@ public class MarchingSquares {
                     if (cellToSouth == null) {
                         currentCell.setIntersectionSouth(isovalue);
                     } else {
-                        currentCell.edgeSouth = cellToSouth.edgeNorth;
+                        currentCell.setIntersectionSouth(cellToSouth);
                     }
                     if (cellToWest == null) {
                         currentCell.setIntersectionWest(isovalue);
                     } else {
-                        currentCell.edgeWest = cellToWest.edgeEast;
+                        currentCell.setIntersectionWest(cellToWest);
                     }
                     isolineSegments
                             .add(new LatLonLine(currentCell.getIntersectionSouth(), currentCell.getIntersectionWest()));
@@ -668,10 +669,10 @@ public class MarchingSquares {
         public final double eleSouthEast;
         public final double eleSouthWest;
 
-        public IntersectedEdge edgeNorth = null;
-        public IntersectedEdge edgeEast = null;
-        public IntersectedEdge edgeSouth = null;
-        public IntersectedEdge edgeWest = null;
+        private LatLon edgeNorthIntersection = null;
+        private LatLon edgeEastIntersection = null;
+        private LatLon edgeSouthIntersection = null;
+        private LatLon edgeWestIntersection = null;
 
         public Cell(ElevationGridView elevationGridView, double latIndexSouth, double lonIndexWest,
                 double latIndexNorth, double lonIndexEast, double eleNorthWest, double eleNorthEast,
@@ -779,7 +780,7 @@ public class MarchingSquares {
          */
         public void setIntersectionNorth(short isovalue) {
             double lonIndex = interpolateIndex(lonIndexWest, lonIndexEast, eleNorthWest, eleNorthEast, isovalue);
-            edgeNorth = new IntersectedEdge(elevationGridView.toLatLon(latIndexNorth, lonIndex));
+            edgeNorthIntersection = elevationGridView.toLatLon(latIndexNorth, lonIndex);
         }
 
         /**
@@ -789,7 +790,7 @@ public class MarchingSquares {
          */
         public void setIntersectionEast(short isovalue) {
             double latIndex = interpolateIndex(latIndexNorth, latIndexSouth, eleNorthEast, eleSouthEast, isovalue);
-            edgeEast = new IntersectedEdge(elevationGridView.toLatLon(latIndex, lonIndexEast));
+            edgeEastIntersection = elevationGridView.toLatLon(latIndex, lonIndexEast);
         }
 
         /**
@@ -799,7 +800,7 @@ public class MarchingSquares {
          */
         public void setIntersectionSouth(short isovalue) {
             double lonIndex = interpolateIndex(lonIndexWest, lonIndexEast, eleSouthWest, eleSouthEast, isovalue);
-            edgeSouth = new IntersectedEdge(elevationGridView.toLatLon(latIndexSouth, lonIndex));
+            edgeSouthIntersection = elevationGridView.toLatLon(latIndexSouth, lonIndex);
         }
 
         /**
@@ -809,7 +810,31 @@ public class MarchingSquares {
          */
         public void setIntersectionWest(short isovalue) {
             double latIndex = interpolateIndex(latIndexNorth, latIndexSouth, eleNorthWest, eleSouthWest, isovalue);
-            edgeWest = new IntersectedEdge(elevationGridView.toLatLon(latIndex, lonIndexWest));
+            edgeWestIntersection = elevationGridView.toLatLon(latIndex, lonIndexWest);
+        }
+
+        /**
+         * Sets the intersection location of the southern cell edge by taking over the
+         * previously computed intersection location on the northern edge of the
+         * adjacent cell to the south of this cell.
+         *
+         * @param cellToSouth The cell to the south of this cell where the edge
+         *                    intersection has previously been computed.
+         */
+        public void setIntersectionSouth(Cell cellToSouth) {
+            edgeSouthIntersection = cellToSouth.getIntersectionNorth();
+        }
+
+        /**
+         * Sets the intersection location of the western cell edge by taking over the
+         * previously computed intersection location on the eastern edge of the adjacent
+         * cell to the west of this cell.
+         *
+         * @param cellToWest The cell to the west of this cell where the edge
+         *                   intersection has previously been computed.
+         */
+        public void setIntersectionWest(Cell cellToWest) {
+            edgeWestIntersection = cellToWest.getIntersectionEast();
         }
 
         /**
@@ -820,10 +845,7 @@ public class MarchingSquares {
          *         is not intersected by an isoline.
          */
         public LatLon getIntersectionNorth() {
-            if (edgeNorth == null) {
-                return null;
-            }
-            return edgeNorth.intersection;
+            return edgeNorthIntersection;
         }
 
         /**
@@ -834,10 +856,7 @@ public class MarchingSquares {
          *         is not intersected by an isoline.
          */
         public LatLon getIntersectionEast() {
-            if (edgeEast == null) {
-                return null;
-            }
-            return edgeEast.intersection;
+            return edgeEastIntersection;
         }
 
         /**
@@ -848,10 +867,7 @@ public class MarchingSquares {
          *         is not intersected by an isoline.
          */
         public LatLon getIntersectionSouth() {
-            if (edgeSouth == null) {
-                return null;
-            }
-            return edgeSouth.intersection;
+            return edgeSouthIntersection;
         }
 
         /**
@@ -862,33 +878,13 @@ public class MarchingSquares {
          *         is not intersected by an isoline.
          */
         public LatLon getIntersectionWest() {
-            if (edgeWest == null) {
-                return null;
-            }
-            return edgeWest.intersection;
+            return edgeWestIntersection;
         }
 
         private static double interpolateIndex(double index1, double index2, double ele1, double ele2,
                 double isovalue) {
             double fraction = (isovalue - ele1) / (ele2 - ele1);
             return index1 + fraction * (index2 - index1);
-        }
-    }
-
-    /**
-     * Helper subclass representing a cell edge which is intersected by an isoline.
-     */
-    private static class IntersectedEdge {
-        public final LatLon intersection;
-
-        /**
-         * Creates an intersected edge.
-         *
-         * @param intersection The geographic location where the edge is intersected by
-         *                     an isoline.
-         */
-        public IntersectedEdge(LatLon intersection) {
-            this.intersection = intersection;
         }
     }
 }

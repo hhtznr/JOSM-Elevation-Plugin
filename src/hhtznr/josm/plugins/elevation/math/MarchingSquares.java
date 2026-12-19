@@ -26,7 +26,7 @@ public class MarchingSquares {
 
     private final ElevationGridView elevationGridView;
     private final short[] isovalues;
-    private final int rsaterStepLat;
+    private final int rasterStepLat;
     private final int rasterStepLon;
 
     /**
@@ -66,7 +66,7 @@ public class MarchingSquares {
         }
         this.elevationGridView = elevationGridView;
         this.isovalues = isovalues;
-        this.rsaterStepLat = rasterStepLat;
+        this.rasterStepLat = rasterStepLat;
         this.rasterStepLon = rasterStepLon;
     }
 
@@ -138,7 +138,7 @@ public class MarchingSquares {
         int lastLatIndex = rasterHeight - 1;
         int latIndexNorth = 0;
         for (int latIndexSouth = 0; latIndexSouth < lastLatIndex; latIndexSouth = latIndexNorth) {
-            latIndexNorth = (int) Math.min(lastLatIndex, (long) latIndexSouth + rsaterStepLat);
+            latIndexNorth = (int) Math.min(lastLatIndex, (long) latIndexSouth + rasterStepLat);
 
             // The cell to the west of the currently processed cell
             Cell cellToWest = null;

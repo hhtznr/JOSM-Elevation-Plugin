@@ -23,12 +23,14 @@ import org.openstreetmap.josm.tools.ColorHelper;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
+import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedDataSource;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.srtm.EarthdataSrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SonnyLidarDtmSrtmDataSource;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
+import hhtznr.josm.plugins.elevation.io.CopernicusDtedDownloader;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
@@ -585,17 +587,31 @@ public class ElevationPreferences {
             "NASA Earthdata SRTM3", SrtmTile.Type.SRTM3, DEFAULT_EARTHDATA_SRTM3_DIRECTORY,
             EARTHDATA_SRTM3_SERVER_BASE_URL, EARTHDATA_SSO_HOST, EarthdataSrtmFileDownloader.getInstance());
 
-    /*
+    /**
      * Data source object for Sonny's LiDAR DTM1.
      */
     public static final SonnyLidarDtmSrtmDataSource ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM1 = new SonnyLidarDtmSrtmDataSource(
             "Sonny's LiDAR DTM1", SrtmTile.Type.SRTM1, DEFAULT_SONNY_LIDAR_DTM1_DIRECTORY, SONNY_LIDAR_DTM1_BASE_URL);
 
-    /*
+    /**
      * Data source object for Sonny's LiDAR DTM3.
      */
     public static final SonnyLidarDtmSrtmDataSource ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM3 = new SonnyLidarDtmSrtmDataSource(
             "Sonny's LiDAR DTM3", SrtmTile.Type.SRTM3, DEFAULT_SONNY_LIDAR_DTM3_DIRECTORY, SONNY_LIDAR_DTM3_BASE_URL);
+
+    /**
+     * Data source object for Copernicus DTED GLO-30.
+     */
+    public static final CopernicusDtedDataSource ELEVATION_DATA_SOURCE_COPERNICUS_DTED_GLO_30 = new CopernicusDtedDataSource(
+            "Copernicus DTED GLO-30", CopernicusDtedFiles.DtedProductType.COPERNICUS_GLO_30_DTED_PRODUCT,
+            DEFAULT_COPERNICUS_DTED_GLO_30_DIRECTORY, CopernicusDtedDownloader.getInstance());
+
+    /**
+     * Data source object for Copernicus DTED GLO-90.
+     */
+    public static final CopernicusDtedDataSource ELEVATION_DATA_SOURCE_COPERNICUS_DTED_GLO_90 = new CopernicusDtedDataSource(
+            "Copernicus DTED GLO-90", CopernicusDtedFiles.DtedProductType.COPERNICUS_GLO_90_DTED_PRODUCT,
+            DEFAULT_COPERNICUS_DTED_GLO_90_DIRECTORY, CopernicusDtedDownloader.getInstance());
 
     /**
      * List of elevation data sources for data with a spatial resolution of 1
@@ -604,6 +620,7 @@ public class ElevationPreferences {
     public static final List<ElevationDataSource> ELEVATION_DATA_SOURCES_ARC_SECOND_1 = new LinkedList<>();
     static {
         ELEVATION_DATA_SOURCES_ARC_SECOND_1.add(ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM1);
+        ELEVATION_DATA_SOURCES_ARC_SECOND_1.add(ELEVATION_DATA_SOURCE_COPERNICUS_DTED_GLO_30);
         ELEVATION_DATA_SOURCES_ARC_SECOND_1.add(ELEVATION_DATA_SOURCE_EARTHDATA_SRTM1);
     }
 
@@ -614,6 +631,7 @@ public class ElevationPreferences {
     public static final List<ElevationDataSource> ELEVATION_DATA_SOURCES_ARC_SECOND_3 = new LinkedList<>();
     static {
         ELEVATION_DATA_SOURCES_ARC_SECOND_3.add(ELEVATION_DATA_SOURCE_SONNY_LIDAR_DTM3);
+        ELEVATION_DATA_SOURCES_ARC_SECOND_3.add(ELEVATION_DATA_SOURCE_COPERNICUS_DTED_GLO_90);
         ELEVATION_DATA_SOURCES_ARC_SECOND_3.add(ELEVATION_DATA_SOURCE_EARTHDATA_SRTM3);
     }
 

@@ -33,6 +33,7 @@ public abstract class ElevationDataSource {
     private final LatLonElevationGridTile.SpatialResolution spatialResolution;
     private final ElevationFileReader fileReader;
     private final ElevationFileDownloader fileDownloader;
+    private boolean autoDownloadEnabled = false;
     private final List<String> missingTilesIDs;
 
     /**
@@ -129,14 +130,40 @@ public abstract class ElevationDataSource {
     }
 
     /**
-     * Returns whether automatic file download of locally missing elevation data
-     * files from this elevation data source is possible.
+     * Returns whether automatic downloading of locally missing elevation data files
+     * from this data source is enabled.
      *
+     * @see #canAutoDownload()
      * @return If {@code true}, automatic download of elevation data files from the
-     *         base URL of this elevation data source is possible.
+     *         base URL of this elevation data source is enabled.
+     */
+    public boolean isAutoDownloadEnabled() {
+        return autoDownloadEnabled;
+    }
+
+    /**
+     * Enables or disables automatic downloading of locally missing elevation data
+     * files from this elevation data source. Only updates the internal state if
+     * automatic downloading is also technically possible.
+     *
+     * @param enabled The new enabled state for auto-downloading.
+     */
+    public void setAutoDownloadEnabled(boolean enabled) {
+        if (fileDownloader != null) {
+            autoDownloadEnabled = enabled;
+        }
+    }
+
+    /**
+     * Returns whether automatic file download of locally missing elevation data
+     * files from this elevation data source is technically possible and enabled.
+     *
+     * @see #setAutoDownloadEnabled(boolean)
+     * @return If {@code true}, automatic download of elevation data files from the
+     *         base URL of this elevation data source is possible and enabled.
      */
     public boolean canAutoDownload() {
-        return fileDownloader != null;
+        return autoDownloadEnabled && fileDownloader != null;
     }
 
     /**

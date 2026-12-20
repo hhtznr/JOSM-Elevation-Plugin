@@ -2,6 +2,7 @@ package hhtznr.josm.plugins.elevation;
 
 import java.awt.Color;
 import java.io.IOException;
+import java.net.PasswordAuthentication;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -40,12 +41,14 @@ import hhtznr.josm.plugins.elevation.gui.actions.SetNodeElevationAction;
 import hhtznr.josm.plugins.elevation.gui.actions.SetPeakProminenceAction;
 import hhtznr.josm.plugins.elevation.gui.components.ElevationTabPreferenceSetting;
 import hhtznr.josm.plugins.elevation.gui.components.LocalElevationLabel;
+import hhtznr.josm.plugins.elevation.gui.dialogs.CopernicusDtedFileDownloadErrorDialog;
 import hhtznr.josm.plugins.elevation.gui.dialogs.SrtmFileDownloadErrorDialog;
 import hhtznr.josm.plugins.elevation.gui.dialogs.TopographicIsolationFinderAction;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffElevationLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.gui.layers.SrtmElevationLayer;
+import hhtznr.josm.plugins.elevation.io.CopernicusDtedDownloader;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 
@@ -59,6 +62,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
     private ElevationTabPreferenceSetting tabPreferenceSetting = null;
 
     private final ElevationDataProvider elevationDataProvider;
+    private CopernicusDtedFileDownloadErrorDialog copernicusDtedFileDownloadErrorDialog = null;
     private SrtmFileDownloadErrorDialog srtmFileDownloadErrorDialog = null;
 
     private LocalElevationLabel localElevationLabel = null;
@@ -321,8 +325,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         LatLonElevationGridTile.Interpolation elevationInterpolation = ElevationPreferences.getElevationInterpolation();
         // Maximum size of the SRTM tile cache
         int cacheSizeLimit = ElevationPreferences.getElevationTileCacheSizeLimit();
-        // Auto-download of SRTM files from NASA Earthdata
-        boolean earthdataAutoDownloadEnabled = ElevationPreferences.getEarthdataAutoDownloadEnabled();
+
         // Configure the elevation data provider
         // Setting the SRTM type also sets the appropriate SRTM data sources and flushes
         // the cache
@@ -344,7 +347,43 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         }
         elevationDataProvider.setElevationInterpolation(elevationInterpolation);
         elevationDataProvider.setCacheSizeLimit(cacheSizeLimit);
-        elevationDataProvider.setEarthdataAutoDownloadEnabled(earthdataAutoDownloadEnabled);
+
+        // Auto-download of DTED files from Copernicus Data Space Ecosystem
+        boolean copernicusAutoDownloadEnabled = ElevationPreferences.getCopernicusAutoDownloadEnabled();
+        if (copernicusAutoDownloadEnabled) {
+            PasswordAuthentication passwordAuth = ElevationPreferences.lookupCopernicusCredentials();
+            if (passwordAuth == null || passwordAuth.getUserName().isBlank() || passwordAuth.getPassword().length < 1) {
+                Logging.warn(
+                        "Elevation: Auto-downloading of DTED files from Copernicus Data Space Ecosystem (CDSE) is enabled in preferences, but CDSE credentials are not properly set up.");
+                // Not enabling Copernicus auto-download because it will technically not work
+                copernicusAutoDownloadEnabled = false;
+            } else {
+                CopernicusDtedDownloader.getInstance().setCredentials(passwordAuth);
+            }
+        }
+        if (copernicusAutoDownloadEnabled) {
+            if (copernicusDtedFileDownloadErrorDialog == null) {
+                copernicusDtedFileDownloadErrorDialog = new CopernicusDtedFileDownloadErrorDialog(
+                        CopernicusDtedDownloader.getInstance());
+            }
+        } else if (copernicusDtedFileDownloadErrorDialog != null) {
+            EarthdataSrtmFileDownloader.getInstance().removeDownloadListener(copernicusDtedFileDownloadErrorDialog);
+            copernicusDtedFileDownloadErrorDialog = null;
+        }
+        ElevationPreferences.ELEVATION_DATA_SOURCE_COPERNICUS_DTED_GLO_30
+                .setAutoDownloadEnabled(copernicusAutoDownloadEnabled);
+        ElevationPreferences.ELEVATION_DATA_SOURCE_COPERNICUS_DTED_GLO_90
+                .setAutoDownloadEnabled(copernicusAutoDownloadEnabled);
+        if (copernicusAutoDownloadEnabled) {
+            Logging.info(
+                    "Elevation: Enabled auto-downloading of DTED files from Copernicus Data Space Ecosystem (CDSE)");
+        } else {
+            Logging.info(
+                    "Elevation: Disabled auto-downloading of DTED files from Copernicus Data Space Ecosystem (CDSE)");
+        }
+
+        // Auto-download of SRTM files from NASA Earthdata
+        boolean earthdataAutoDownloadEnabled = ElevationPreferences.getEarthdataAutoDownloadEnabled();
         if (earthdataAutoDownloadEnabled) {
             EarthdataSrtmFileDownloader.AuthType earthdataAuthType = ElevationPreferences.getEarthdataServerAuthType();
             if (earthdataAuthType == EarthdataSrtmFileDownloader.AuthType.BASIC) {
@@ -361,6 +400,13 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         } else {
             EarthdataSrtmFileDownloader.getInstance().removeDownloadListener(srtmFileDownloadErrorDialog);
             srtmFileDownloadErrorDialog = null;
+        }
+        ElevationPreferences.ELEVATION_DATA_SOURCE_EARTHDATA_SRTM1.setAutoDownloadEnabled(earthdataAutoDownloadEnabled);
+        ElevationPreferences.ELEVATION_DATA_SOURCE_EARTHDATA_SRTM3.setAutoDownloadEnabled(earthdataAutoDownloadEnabled);
+        if (earthdataAutoDownloadEnabled) {
+            Logging.info("Elevation: Enabled auto-downloading of SRTM files from NASA Earthdata");
+        } else {
+            Logging.info("Elevation: Disabled auto-downloading of SRTM files from NASA Earthdata");
         }
     }
 

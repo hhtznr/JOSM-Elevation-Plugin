@@ -72,39 +72,34 @@ public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevat
         // TODO: SrtmTile.getSpatialResolution(ElevationPreferences.getSrtmType())
         this(ElevationPreferences.getElevationDataSources(), ElevationPreferences.getElevationTileCacheSizeLimit(),
                 SrtmTile.getSpatialResolution(ElevationPreferences.getSrtmType()),
-                ElevationPreferences.getElevationInterpolation(),
-                ElevationPreferences.getEarthdataAutoDownloadEnabled(), ElevationPreferences.getGeoTiffIndexDirectory(),
+                ElevationPreferences.getElevationInterpolation(), ElevationPreferences.getGeoTiffIndexDirectory(),
                 ElevationPreferences.getGeoTiffIndexDirectoryRecursive());
     }
 
     /**
      * Creates a new elevation data provider.
      *
-     * @param elevationDataSources         A list of data sources from which to
-     *                                     obtain elevation data.
-     * @param ramCacheMaxSize              The maximum size of the in-memory
-     *                                     elevation tile cache in MiB.
-     * @param resolution                   The spatial resolution of the elevation
-     *                                     grid tiles.
-     * @param eleInterpolation             The type of elevation interpolation.
-     * @param earthdataAutoDownloadEnabled If {@code true} automatic downloading of
-     *                                     missing SRTM tiles from NASA Earthdata
-     *                                     will be attempted.
-     * @param geoTiffDirectory             The directory from which to read the
-     *                                     GeoTIFF files.
-     * @param geoTiffDirectoryRecursive    If {@code true}, the GeoTIFF directory
-     *                                     and its subdirectories are traversed
-     *                                     recursively searching for GeoTIFF files.
+     * @param elevationDataSources      A list of data sources from which to obtain
+     *                                  elevation data.
+     * @param ramCacheMaxSize           The maximum size of the in-memory elevation
+     *                                  tile cache in MiB.
+     * @param resolution                The spatial resolution of the elevation grid
+     *                                  tiles.
+     * @param eleInterpolation          The type of elevation interpolation.
+     * @param geoTiffDirectory          The directory from which to read the GeoTIFF
+     *                                  files.
+     * @param geoTiffDirectoryRecursive If {@code true}, the GeoTIFF directory and
+     *                                  its subdirectories are traversed recursively
+     *                                  searching for GeoTIFF files.
      */
     public ElevationDataProvider(List<ElevationDataSource> elevationDataSources, int ramCacheMaxSize,
             LatLonElevationGridTile.SpatialResolution resolution,
-            LatLonElevationGridTile.Interpolation eleInterpolation, boolean earthdataAutoDownloadEnabled,
-            Path geoTiffDirectory, boolean geoTiffDirectoryRecursive) {
+            LatLonElevationGridTile.Interpolation eleInterpolation, Path geoTiffDirectory,
+            boolean geoTiffDirectoryRecursive) {
         tileCache = new LatLonElevationTileCache(elevationDataSources, ramCacheMaxSize);
         tileCache.addElevationTileCacheListener(this);
         setSpatialResolution(resolution);
         this.eleInterpolation = eleInterpolation;
-        setEarthdataAutoDownloadEnabled(earthdataAutoDownloadEnabled);
 
         Path indexCacheFile = ElevationPreferences.GEOTIFF_INDEX_CACHE_FILE;
         geoTiffIndex = new GeoTiffIndex(geoTiffDirectory, geoTiffDirectoryRecursive, indexCacheFile, this);
@@ -597,26 +592,6 @@ public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevat
     public LatLonElevationTileCacheEntry getElevationTileCacheEntryFor(LatLonElevationGridTileId tileId,
             LatLonElevationTileConsumer consumer) throws CancellationException {
         return tileCache.getTileCacheEntryFor(tileId, consumer);
-    }
-
-    /**
-     * Returns whether automatic downloading of missing SRTM files from NASA
-     * Earthdata is enabled.
-     *
-     * @return {@code true} if enabled, {@code false} otherwise.
-     */
-    public boolean isEarthdataAutoDownloadEnabled() {
-        return tileCache.isEarthdataAutoDownloadEnabled();
-    }
-
-    /**
-     * Enables or disables automatic downloading of missing SRTM tiles from NASA
-     * Earthdata.
-     *
-     * @param enabled {@code true} enables auto-download, {@code false} disables it.
-     */
-    public void setEarthdataAutoDownloadEnabled(boolean enabled) {
-        tileCache.setEarthdataAutoDownloadEnabled(enabled);
     }
 
     /**

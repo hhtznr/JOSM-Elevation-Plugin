@@ -425,7 +425,7 @@ public class LatLonElevationTileCacheEntry {
                         }
                     }
                     // If auto-downloading files is enabled, try to download the missing file
-                    else if (cache.isEarthdataAutoDownloadEnabled() && dataSource.canAutoDownload()) {
+                    else if (dataSource.canAutoDownload()) {
                         status = LatLonElevationTileCacheEntry.Status.DOWNLOAD_SCHEDULED;
                         Future<Optional<Path>> downloadFuture = downloadElevationFile(dataSource);
                         fileFetchFuture.set(downloadFuture);

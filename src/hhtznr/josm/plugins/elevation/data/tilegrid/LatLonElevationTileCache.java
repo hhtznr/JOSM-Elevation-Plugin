@@ -47,8 +47,6 @@ public class LatLonElevationTileCache {
 
     private final CopyOnWriteArrayList<LatLonElevationTileCacheListener> listeners = new CopyOnWriteArrayList<>();
 
-    private boolean earthdataAutoDownloadEnabled = false;
-
     // TODO: Consider relocating / per-source download executor?
     protected static ExecutorService fileDownloadExecutor = Executors.newFixedThreadPool(2);
 
@@ -469,36 +467,6 @@ public class LatLonElevationTileCache {
      */
     public void removeElevationTileCacheListener(LatLonElevationTileCacheListener listener) {
         listeners.remove(listener);
-    }
-
-    /**
-     * Returns whether automatic downloading of missing elevation files from NASA
-     * Earthdata is enabled.
-     *
-     * @return {@code true} if enabled, {@code false} otherwise.
-     */
-    public boolean isEarthdataAutoDownloadEnabled() {
-        return earthdataAutoDownloadEnabled;
-    }
-
-    /**
-     * Enables or disables automatic downloading of missing SRTM tiles from NASA
-     * Earthdata.
-     *
-     * @param enabled {@code true} enables auto-download, {@code false} disables it.
-     */
-    public void setEarthdataAutoDownloadEnabled(boolean enabled) {
-        // Nothing else to do if the enabled status is unchanged
-        if (earthdataAutoDownloadEnabled == enabled) {
-            return;
-        }
-        earthdataAutoDownloadEnabled = enabled;
-
-        if (earthdataAutoDownloadEnabled) {
-            // TODO: If auto-downloading was (re-)enabled, try to download all SRTM tiles
-            // that are missing or previously failed to download.
-            Logging.info("Elevation: Enabled auto-downloading of SRTM files from NASA Earthdata");
-        }
     }
 
     /**

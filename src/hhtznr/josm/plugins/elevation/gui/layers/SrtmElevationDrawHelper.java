@@ -656,14 +656,15 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
         }
     }
 
-    public void dispose() {
+    public synchronized void dispose() {
         synchronized (pendingContourLinesLock) {
-            if (pendingContourLines != null) {
-                pendingContourLines.dispose();
-                pendingContourLines = null;
+            if (isDisposed) {
+                return;
             }
             isDisposed = true;
         }
+        invalidate();
+        layer.removeInvalidationListener(this);
     }
 
     @Override

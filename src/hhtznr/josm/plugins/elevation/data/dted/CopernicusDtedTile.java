@@ -3,14 +3,11 @@ package hhtznr.josm.plugins.elevation.data.dted;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.openstreetmap.josm.data.coor.ILatLon;
-
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
-import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
 
 /**
  * This class provides an in-memory representation of elevation data from
@@ -170,91 +167,6 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
     @Override
     public String getType() {
         return CopernicusDtedFiles.getPrettyDatasetId(productType);
-    }
-
-    @Override
-    @Deprecated
-    public LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation) {
-        // TODO: Code could be shared with SrtmTile because mostly identical
-        if (!isValid()) {
-            // Return a LatLonEle without valid elevation
-            return new LatLonEle(latLon);
-        }
-
-        int idLat = getId().getLatitude();
-        int idLon = getId().getLongitude();
-
-        // Determine the array index at which to retrieve the elevation at the given
-        // location
-        double lat = latLon.lat();
-        double lon = latLon.lon();
-        // Accept idLat <= lat < idLat + 1
-        // For idLat + 1 next tile to the north is used
-        if (lat < idLat || lat > idLat + COPERNICUS_DTED_TILE_ARC_DEGREES) {
-            throw new IllegalArgumentException("Given latitude " + lat
-                    + " is not within latitude range of Copernicus DTED tile from " + idLat + " to " + (idLat + 1));
-        }
-        // Accept idLon <= lon < idLon + 1
-        // For idLon + 1 next tile to the east is used
-        if (lon < idLon || lon > idLon + COPERNICUS_DTED_TILE_ARC_DEGREES) {
-            throw new IllegalArgumentException("Given longitude " + lon
-                    + " is not within longitude range of Copernicus DTED tile from " + idLon + " to " + (idLon + 1));
-        }
-
-        double latEleIndexD = (lat - idLat) / latitudeInterval;
-        double lonEleIndexD = (lon - idLon) / longitudeInterval;
-        int latEleIndex = (int) Math.round(latEleIndexD);
-        int lonEleIndex = (int) Math.round(lonEleIndexD);
-
-        // Compute the tile raster coordinates of the elevation value
-        if (interpolation == Interpolation.NONE) {
-            lat = getRasterLat(latEleIndex);
-            lon = getRasterLon(lonEleIndex);
-            double ele = getElevation(latEleIndex, lonEleIndex);
-            return new LatLonEle(lat, lon, ele);
-        }
-
-        // Compute 4 indices of the raster cell, the given coordinate is located in
-        int indexSouth;
-        int indexNorth;
-        int indexWest;
-        int indexEast;
-
-        // The case where the coordinate point latitude corresponds to the smallest
-        // latitude covered by the tile requires special consideration, because
-        // otherwise we would decide for the case, where interpolation would take place
-        // out of bounds of the tile
-        if (lat == idLat || latEleIndex < latEleIndexD) {
-            indexSouth = latEleIndex;
-            indexNorth = latEleIndex + 1;
-        } else {
-            indexSouth = latEleIndex - 1;
-            indexNorth = latEleIndex;
-        }
-
-        // The case where the coordinate point longitude corresponds to the smallest
-        // longitude covered by the tile requires special consideration, because
-        // otherwise we would decide for the case, where interpolation would take place
-        // out of bounds of the tile
-        if (lon == idLon || lonEleIndex < lonEleIndexD) {
-            indexWest = lonEleIndex;
-            indexEast = lonEleIndex + 1;
-        } else {
-            indexWest = lonEleIndex - 1;
-            indexEast = lonEleIndex;
-        }
-
-        LatLonEle southWest = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexWest),
-                getElevation(indexSouth, indexWest));
-        LatLonEle northWest = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexWest),
-                getElevation(indexNorth, indexWest));
-        LatLonEle southEast = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexEast),
-                getElevation(indexSouth, indexEast));
-        LatLonEle northEast = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexEast),
-                getElevation(indexNorth, indexEast));
-
-        double ele = BiLinearInterpolation.interpolate(southWest, northWest, southEast, northEast, latLon);
-        return new LatLonEle(lat, lon, ele);
     }
 
     /**

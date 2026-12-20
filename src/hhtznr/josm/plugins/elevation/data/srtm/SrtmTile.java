@@ -5,12 +5,9 @@ import java.util.regex.Pattern;
 
 import org.openstreetmap.josm.data.coor.ILatLon;
 
-import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
-import hhtznr.josm.plugins.elevation.io.SrtmFileReader;
-import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
 
 /**
  * Class {@link SrtmTile} provides an in-memory representation of elevation data
@@ -48,6 +45,49 @@ import hhtznr.josm.plugins.elevation.math.BiLinearInterpolation;
  *
  * Voids in Versions 1.0 and 2.1 are flagged with the value -32,768. There are
  * no voids in Version 3.0.
+ *
+ * <b>Data order of an uncompressed SRTM file</b>
+ *
+ * Source: https://lpdaac.usgs.gov/documents/179/SRTM_User_Guide_V3.pdf
+ *
+ * <i>The data are stored in row major order, meaning all the data for the
+ * northernmost row, row 1, are followed by all the data for row 2, and so
+ * on.</i>
+ *
+ * <b>Latitude and longitude</b>
+ *
+ * Source: https://en.wikipedia.org/wiki/Decimal_degrees
+ *
+ * Positive latitudes are north of the equator, negative latitudes are south of
+ * the equator. Positive longitudes are east of the Prime Meridian; negative
+ * longitudes are west of the Prime Meridian.
+ *
+ * <b>Schematic for four "symmetrical" tiles in quadrants defined by Equator and
+ * Prime Meridian</b>
+ *
+ * <pre>{@code
+ *                 Prime Meridian
+ *            Q2        lat         Q1
+ *                       ^
+ *  ->N04W008---N04W007  | ->N04E007---N04E008
+ *    |               |  |   |               |
+ *    |   N3+ / W7+   |  |   |   N3+ / E7+   |
+ *    |               |  |   |               |
+ *   *N03W008---N03W007  |  *N03E007---N03E008
+ *                       |
+ *  <--------------------+---------------------> lon / Equator
+ *                       |
+ *  ->S03W008---S03W007  | ->S03E007---S03E008
+ *    |               |  |   |               |
+ *    |   S3+ / W7+   |  |   |   S3+ / E7+   |
+ *    |               |  |   |               |
+ *   *S04W008---S04W007  |  *S04E007---S04E008
+ *                       v
+ *           Q3                     Q4
+ *
+ *   -> 1st data row: northernmost row
+ *    * tile name: south west (lower left) corner
+ * }</pre>
  *
  * <b>Geographic latitude and longitude</b>
  *
@@ -315,152 +355,6 @@ public class SrtmTile extends LatLonElevationGridTile {
             return SRTM1_SAMPLE_INTERVAL;
         }
         return SRTM3_SAMPLE_INTERVAL;
-    }
-
-    /**
-     * Returns an interpolated elevation value ({@link Interpolation#BILINEAR}) or
-     * the elevation value of the tile raster location that is closest to the given
-     * location ({@link Interpolation#NONE}) along with the coordinate the
-     * corresponds to the interpolation coordinate or the raster coordinate where
-     * the elevation value was obtained.
-     *
-     * see
-     * {@link SrtmFileReader#readElevationFile(LatLonElevationGridTileId, ElevationDataSource)}
-     *
-     * <b>Data order of an uncompressed SRTM file</b>
-     *
-     * Source: https://lpdaac.usgs.gov/documents/179/SRTM_User_Guide_V3.pdf
-     *
-     * <i>The data are stored in row major order, meaning all the data for the
-     * northernmost row, row 1, are followed by all the data for row 2, and so
-     * on.</i>
-     *
-     * <b>Latitude and longitude</b>
-     *
-     * Source: https://en.wikipedia.org/wiki/Decimal_degrees
-     *
-     * Positive latitudes are north of the equator, negative latitudes are south of
-     * the equator. Positive longitudes are east of the Prime Meridian; negative
-     * longitudes are west of the Prime Meridian.
-     *
-     * <b>Schematic for four "symmetrical" tiles in quadrants defined by Equator and
-     * Prime Meridian</b>
-     *
-     * <pre>{@code
-     *                 Prime Meridian
-     *            Q2        lat         Q1
-     *                       ^
-     *  ->N04W008---N04W007  | ->N04E007---N04E008
-     *    |               |  |   |               |
-     *    |   N3+ / W7+   |  |   |   N3+ / E7+   |
-     *    |               |  |   |               |
-     *   *N03W008---N03W007  |  *N03E007---N03E008
-     *                       |
-     *  <--------------------+---------------------> lon / Equator
-     *                       |
-     *  ->S03W008---S03W007  | ->S03E007---S03E008
-     *    |               |  |   |               |
-     *    |   S3+ / W7+   |  |   |   S3+ / E7+   |
-     *    |               |  |   |               |
-     *   *S04W008---S04W007  |  *S04E007---S04E008
-     *                       v
-     *           Q3                     Q4
-     *
-     *   -> 1st data row: northernmost row
-     *    * tile name: south west (lower left) corner
-     * }</pre>
-     *
-     * @param latLon        The coordinate for which to obtain the elevation.
-     * @param interpolation The type of interpolation to use.
-     * @return The elevation for the given location or {@code SRTM_DATA_VOID} if no
-     *         data is available.
-     */
-    @Override
-    @Deprecated
-    public LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation) {
-        if (!isValid()) {
-            // Return a LatLonEle without valid elevation
-            return new LatLonEle(latLon);
-        }
-
-        double idLat = getId().getLatitude();
-        double idLon = getId().getLongitude();
-
-        // Determine the array index at which to retrieve the elevation at the given
-        // location
-        double lat = latLon.lat();
-        double lon = latLon.lon();
-        // Accept idLat <= lat < idLat + 1
-        // For idLat + 1 next tile to the north is used
-        if (lat < idLat || lat > idLat + SRTM_TILE_ARC_DEGREES) {
-            throw new IllegalArgumentException("Given latitude " + lat
-                    + " is not within latitude range of SRTM tile from " + idLat + " to " + (idLat + 1));
-        }
-        // Accept idLon <= lon < idLon + 1
-        // For idLon + 1 next tile to the east is used
-        if (lon < idLon || lon > idLon + SRTM_TILE_ARC_DEGREES) {
-            throw new IllegalArgumentException("Given longitude " + lon
-                    + " is not within longitude range of SRTM tile from " + idLon + " to " + (idLon + 1));
-        }
-
-        // latLength and lonLength are already reduced by 1
-        // Tile length is greater by 1 because it contains edge overlap
-        int maxLatIndex = getLatLength();
-        int maxLonIndex = getLonLength();
-        double latEleIndexD = (lat - idLat) * maxLatIndex;
-        double lonEleIndexD = (lon - idLon) * maxLonIndex;
-        int latEleIndex = (int) Math.round(latEleIndexD);
-        int lonEleIndex = (int) Math.round(lonEleIndexD);
-
-        // Compute the tile raster coordinates of the elevation value
-        if (interpolation == Interpolation.NONE) {
-            lat = getRasterLat(latEleIndex);
-            lon = getRasterLon(lonEleIndex);
-            double ele = getElevation(latEleIndex, lonEleIndex);
-            return new LatLonEle(lat, lon, ele);
-        }
-
-        // Compute 4 indices of the raster cell, the given coordinate is located in
-        int indexSouth;
-        int indexNorth;
-        int indexWest;
-        int indexEast;
-
-        // The case where the coordinate point latitude corresponds to the smallest
-        // latitude covered by the tile requires special consideration, because
-        // otherwise we would decide for the case, where interpolation would take place
-        // out of bounds of the tile
-        if (lat == idLat || latEleIndex < latEleIndexD) {
-            indexSouth = latEleIndex;
-            indexNorth = latEleIndex + 1;
-        } else {
-            indexSouth = latEleIndex - 1;
-            indexNorth = latEleIndex;
-        }
-
-        // The case where the coordinate point longitude corresponds to the smallest
-        // longitude covered by the tile requires special consideration, because
-        // otherwise we would decide for the case, where interpolation would take place
-        // out of bounds of the tile
-        if (lon == idLon || lonEleIndex < lonEleIndexD) {
-            indexWest = lonEleIndex;
-            indexEast = lonEleIndex + 1;
-        } else {
-            indexWest = lonEleIndex - 1;
-            indexEast = lonEleIndex;
-        }
-
-        LatLonEle southWest = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexWest),
-                getElevation(indexSouth, indexWest));
-        LatLonEle northWest = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexWest),
-                getElevation(indexNorth, indexWest));
-        LatLonEle southEast = new LatLonEle(getRasterLat(indexSouth), getRasterLon(indexEast),
-                getElevation(indexSouth, indexEast));
-        LatLonEle northEast = new LatLonEle(getRasterLat(indexNorth), getRasterLon(indexEast),
-                getElevation(indexNorth, indexEast));
-
-        double ele = BiLinearInterpolation.interpolate(southWest, northWest, southEast, northEast, latLon);
-        return new LatLonEle(lat, lon, ele);
     }
 
     @Override

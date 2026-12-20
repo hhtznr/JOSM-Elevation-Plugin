@@ -316,8 +316,17 @@ public abstract class LatLonElevationGridTile {
      * @param interpolation The type of interpolation to use.
      * @return The elevation for the given location added to the coordinate.
      */
-    @Deprecated
-    public abstract LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation);
+    public LatLonEle getLatLonEle(ILatLon latLon, Interpolation interpolation) {
+        double lat = latLon.lat();
+        double lon = latLon.lon();
+        double ele;
+        if (interpolation == LatLonElevationGridTile.Interpolation.NONE) {
+            ele = getNearestSampleElevation(lat, lon);
+        } else {
+            ele = getBilinearSampleElevation(lat, lon);
+        }
+        return new LatLonEle(lat, lon, ele);
+    }
 
     /**
      * Converts the provided geographical latitude to the corresponding fractional

@@ -43,8 +43,8 @@ public interface ElevationGridView {
     /**
      * Returns the elevation value at the provided grid indices.
      *
-     * @param latIndex The index in latitude direction of the grid.
-     * @param lonIndex The index in longitude direction of the grid.
+     * @param latIndex The index in latitude direction of the grid view.
+     * @param lonIndex The index in longitude direction of the grid view.
      * @return The elevation value.
      */
     public double getElevation(int latIndex, int lonIndex);
@@ -53,8 +53,8 @@ public interface ElevationGridView {
      * Returns whether the elevation value at the provided grid indices is not a
      * valid data value.
      *
-     * @param latIndex The index in latitude direction of the grid.
-     * @param lonIndex The index in longitude direction of the grid.
+     * @param latIndex The index in latitude direction of the grid view.
+     * @param lonIndex The index in longitude direction of the grid view.
      * @return {@code true} if the elevation value is not a valid data value,
      *         {@code false} otherwise.
      */
@@ -73,8 +73,8 @@ public interface ElevationGridView {
      * Returns the coordinate for the provided indices of the grid view in latitude
      * and longitude direction.
      *
-     * @param latIndex The grid view index in latitude direction.
-     * @param lonIndex The grid view index in longitude direction.
+     * @param latIndex The index in latitude direction of the grid view.
+     * @param lonIndex The index in longitude direction of the grid view.
      * @return The coordinate corresponding to the provided grid view indices.
      */
     public LatLon toLatLon(int latIndex, int lonIndex);

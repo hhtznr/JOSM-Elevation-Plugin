@@ -14,6 +14,16 @@ import org.openstreetmap.josm.data.coor.LatLon;
  */
 public class ResampledElevationTileGridView extends ElevationTileGridView {
 
+    /**
+     * Raster height of this view (height = latitude direction).
+     */
+    private final int latLength;
+
+    /**
+     * Raster width of this view (width = longitude direction).
+     */
+    private final int lonLength;
+
     private final double latInterval;
     private final double lonInterval;
 
@@ -35,11 +45,23 @@ public class ResampledElevationTileGridView extends ElevationTileGridView {
      */
     ResampledElevationTileGridView(LatLonElevationTileGrid tileGrid, Bounds bounds, int maxLatTileLength,
             int maxLonTileLength) {
-        super(tileGrid, bounds, (int) Math.floor(bounds.getHeight() / maxLatTileLength) + 1,
-                (int) Math.floor(bounds.getWidth() / maxLonTileLength) + 1);
+        super(tileGrid, bounds);
+        this.latLength = (int) Math.floor(bounds.getHeight() / maxLatTileLength) + 1;
+        this.lonLength = (int) Math.floor(bounds.getWidth() / maxLonTileLength) + 1;
+
         // Finest spacing present in the viewport
         this.latInterval = 1.0 / maxLatTileLength;
         this.lonInterval = 1.0 / maxLonTileLength;
+    }
+
+    @Override
+    public int getLatLength() {
+        return latLength;
+    }
+
+    @Override
+    public int getLonLength() {
+        return lonLength;
     }
 
     @Override

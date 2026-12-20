@@ -32,16 +32,6 @@ public abstract class ElevationTileGridView implements ElevationGridView {
     protected final Bounds bounds;
 
     /**
-     * Raster height of this view (height = latitude direction).
-     */
-    protected final int latLength;
-
-    /**
-     * Raster width of this view (width = longitude direction).
-     */
-    protected final int lonLength;
-
-    /**
      * The lowest and highest points within this view.
      */
     private LowestAndHighestPoints lowestAndHighestPoints = null;
@@ -51,16 +41,10 @@ public abstract class ElevationTileGridView implements ElevationGridView {
      *
      * @param tileGrid  The tile grid this view is based on.
      * @param bounds    The bounds of this view.
-     * @param latLength The number of elevation samples in latitude direction
-     *                  exposed by this view.
-     * @param lonLength The number of elevation samples in longitude direction
-     *                  exposed by this view.
      */
-    public ElevationTileGridView(LatLonElevationTileGrid tileGrid, Bounds bounds, int latLength, int lonLength) {
+    public ElevationTileGridView(LatLonElevationTileGrid tileGrid, Bounds bounds) {
         this.tileGrid = tileGrid;
         this.bounds = bounds;
-        this.latLength = latLength;
-        this.lonLength = lonLength;
     }
 
     @Override
@@ -71,16 +55,6 @@ public abstract class ElevationTileGridView implements ElevationGridView {
     @Override
     public Bounds getBounds() {
         return bounds;
-    }
-
-    @Override
-    public int getLatLength() {
-        return latLength;
-    }
-
-    @Override
-    public int getLonLength() {
-        return lonLength;
     }
 
     @Override
@@ -145,6 +119,7 @@ public abstract class ElevationTileGridView implements ElevationGridView {
      *         grid are available and in memory.
      */
     public boolean areAllTilesCached() {
+        // TODO: Could be refined; views smaller than grid would profit
         return tileGrid.areAllTilesCached();
     }
 
@@ -172,7 +147,7 @@ public abstract class ElevationTileGridView implements ElevationGridView {
      */
     @Override
     public LowestAndHighestPoints getLowestAndHighestPoints() {
-        if (!tileGrid.areAllTilesCached() || tileGrid.isDisposed()) {
+        if (!areAllTilesCached() || tileGrid.isDisposed()) {
             return null;
         }
         if (lowestAndHighestPoints == null) {
@@ -216,7 +191,7 @@ public abstract class ElevationTileGridView implements ElevationGridView {
      */
     public ContourLines getContourLines(int isostep, int rasterStepLat, int rasterStepLon, int lowerCutoffElevation,
             int upperCutoffElevation) throws AsyncOperationException, InterruptedException {
-        if (!tileGrid.areAllTilesCached() || tileGrid.isDisposed()) {
+        if (!areAllTilesCached() || tileGrid.isDisposed()) {
             return null;
         }
         return new ContourLines(this, isostep, rasterStepLat, rasterStepLon, lowerCutoffElevation,
@@ -247,7 +222,7 @@ public abstract class ElevationTileGridView implements ElevationGridView {
      */
     public HillshadeImageTile getHillshadeImageTile(double altitudeDeg, double azimuthDeg, boolean withPerimeter)
             throws AsyncOperationException, InterruptedException {
-        if (!tileGrid.areAllTilesCached() || tileGrid.isDisposed()) {
+        if (!areAllTilesCached() || tileGrid.isDisposed()) {
             return null;
         }
         return new HillshadeImageTile(this, altitudeDeg, azimuthDeg, withPerimeter);
@@ -264,7 +239,7 @@ public abstract class ElevationTileGridView implements ElevationGridView {
      *         available at all).
      */
     public ElevationRaster getElevationRaster() {
-        if (!tileGrid.areAllTilesCached() || tileGrid.isDisposed()) {
+        if (!areAllTilesCached() || tileGrid.isDisposed()) {
             return null;
         }
         return new ElevationRaster(this);

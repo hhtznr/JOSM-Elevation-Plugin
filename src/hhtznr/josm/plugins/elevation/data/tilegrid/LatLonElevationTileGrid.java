@@ -140,48 +140,45 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
 
     @Override
     public ElevationTileGridView getView(Bounds bounds) throws ElevationGridException {
+        // TODO: Update method to provide a view for the intersection of provided bounds
+        // and grid bounds
+        if (!gridBounds.contains(bounds)) {
+            String message = "Bounds " + gridBounds.toString()
+                    + " of this elevation tile grid do not contain the request view bounds " + bounds.toString();
+            throw new ElevationGridException(message);
+        }
+
         int idLat0 = (int) Math.floor(bounds.getMinLat());
         int idLon0 = (int) Math.floor(bounds.getMinLon());
         int idLat1 = Math.max(idLat0, (int) Math.ceil(bounds.getMaxLat()) - 1); // inclusive
         int idLon1 = Math.max(idLon0, (int) Math.ceil(bounds.getMaxLon()) - 1);
 
-        LatLonElevationGridTile[][] block = new LatLonElevationGridTile[idLat1 - idLat0 + 1][idLon1 - idLon0 + 1];
-        List<LatLonElevationGridTile> tiles = new ArrayList<>();
-        for (int row = 0; row < block.length; row++) {
-            for (int col = 0; col < block[row].length; col++) {
-                Optional<LatLonElevationGridTile> tile = getTile(idLat0 + row, idLon0 + col);
-                if (tile.isPresent()) {
-                    block[row][col] = tile.get();
-                    tiles.add(tile.get());
-                }
-            }
-        }
-        if (tiles.isEmpty()) {
-            String message = "Bounds " + gridBounds.toString()
+        int blockLatLength = idLat1 - idLat0 + 1;
+        int blockLonLength = idLon1 - idLon0 + 1;
+        if (blockLatLength < 1 || blockLonLength < 1) {
+            String message = "SHOULD NOT HAPPEN: Bounds " + gridBounds.toString()
                     + " of this elevation tile grid do not contain the requested view bounds " + bounds.toString();
             throw new ElevationGridException(message);
         }
 
-        LatLonElevationGridTile refTile = tiles.get(0);
-        boolean uniform = tiles.stream().allMatch(tile -> tile.hasSameLattice(refTile));
-        // Tiles do no share the same lattice
-        if (!uniform) {
-            int maxLatLength = tiles.stream().mapToInt(LatLonElevationGridTile::getLatLength).max().getAsInt();
-            int maxLonLength = tiles.stream().mapToInt(LatLonElevationGridTile::getLonLength).max().getAsInt();
-            return new ResampledElevationTileGridView(this, bounds, maxLatLength, maxLonLength);
+        int[] blockTilesGridIndices = new int[blockLatLength * blockLonLength];
+
+        int gridLatIndex0 = idLat0 - gridIntLatSouth;
+        int gridLonIndex0 = idLon0 - gridIntLonWest;
+
+        for (int blockLatIndex = 0; blockLatIndex < blockLatLength; blockLatIndex++) {
+            for (int blockLonIndex = 0; blockLonIndex < blockLonLength; blockLonIndex++) {
+                int linearGridIndex = linearGridIndex(gridLatIndex0 + blockLatIndex, gridLonIndex0 + blockLonIndex);
+                blockTilesGridIndices[blockLatIndex * blockLonLength + blockLonIndex] = linearGridIndex;
+            }
         }
 
-        // Tiles share the same lattice
-        int latLength = refTile.getLatLength();
-        int lonLength = refTile.getLonLength();
-        double offset = refTile.getSampleOffset();
-        int latSouth = (int) Math.ceil((bounds.getMinLat() - idLat0) * latLength - offset);
-        int latNorth = (int) Math.floor((bounds.getMaxLat() - idLat0) * latLength - offset);
-        int lonWest = (int) Math.ceil((bounds.getMinLon() - idLon0) * lonLength - offset);
-        int lonEast = (int) Math.floor((bounds.getMaxLon() - idLon0) * lonLength - offset);
+        // TODO: Implement clean solution
+        int maxPossibleLatTileLength = SrtmTile.SRTM1_SAMPLES_PER_DEGREE;
+        int maxPossibleLonTileLength = SrtmTile.SRTM1_SAMPLES_PER_DEGREE;
 
-        return new LatLonElevationTileGridView(this, bounds, refTile, block, idLat0, idLon0, latSouth, latNorth,
-                lonWest, lonEast);
+        return new LatLonElevationTileGridView(this, bounds, blockTilesGridIndices, blockLatLength, blockLonLength,
+                idLat0, idLon0, maxPossibleLatTileLength, maxPossibleLonTileLength);
     }
 
     /**
@@ -411,7 +408,8 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
         }
         for (int gridLatIndex = 0; gridLatIndex < gridHeight; gridLatIndex++) {
             for (int gridLonIndex = 0; gridLonIndex < gridWidth; gridLonIndex++) {
-                LatLonElevationTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
+                int linearIndex = linearGridIndex(gridLatIndex, gridLonIndex);
+                LatLonElevationTileCacheEntry entry = cacheEntries.get(linearIndex);
                 // Blocks until the tile is cached or caching is interrupted
                 // May throw AsyncOperationException
                 entry.waitUntilLoadingCompleted();
@@ -431,11 +429,16 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
             Logging.info("Elevation: " + toString() + " is already disposed.");
             return true;
         }
+
+        // TODO: Shortcut possible
+        // if (elevationTiles != null) { return true; }
+
         List<LatLonElevationTileCacheEntry> cacheEntries = getCacheEntryList();
         synchronized (cacheEntries) {
             for (int gridLatIndex = 0; gridLatIndex < gridHeight; gridLatIndex++) {
                 for (int gridLonIndex = 0; gridLonIndex < gridWidth; gridLonIndex++) {
-                    LatLonElevationTileCacheEntry entry = cacheEntries.get(gridLatIndex * gridWidth + gridLonIndex);
+                    int linearIndex = linearGridIndex(gridLatIndex, gridLonIndex);
+                    LatLonElevationTileCacheEntry entry = cacheEntries.get(linearIndex);
                     // Note: "Done" does not necessarily mean that the tiles hold valid data
                     // However, we can deal with no-data tiles by treating them like big data voids
                     if (!entry.isLoadingCompleted()) {
@@ -463,7 +466,7 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
                     for (int gridLon = gridIntLonWest; gridLon < gridIntLonEast; gridLon++) {
                         int gridLonIndex = gridLon - gridIntLonWest;
 
-                        int linearIndex = gridLatIndex * gridWidth + gridLonIndex;
+                        int linearIndex = linearGridIndex(gridLatIndex, gridLonIndex);
                         // The futures are stored in the same linear order as the tiles
                         Optional<LatLonElevationGridTile> optionalTile = cacheEntries.get(linearIndex)
                                 .getTileIfLoaded();
@@ -482,7 +485,7 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
                     for (int gridLon = gridIntLonWest; gridLon <= 179; gridLon++) {
                         int gridLonIndex = gridLon - gridIntLonWest;
 
-                        int linearIndex = gridLatIndex * gridWidth + gridLonIndex;
+                        int linearIndex = linearGridIndex(gridLatIndex, gridLonIndex);
                         // The futures are stored in the same linear order as the tiles
                         Optional<LatLonElevationGridTile> optionalTile = cacheEntries.get(linearIndex)
                                 .getTileIfLoaded();
@@ -498,7 +501,7 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
                     for (int gridLon = -180; gridLon < gridIntLonEast; gridLon++) {
                         int gridLonIndex = 180 - gridIntLonWest + gridLon - gridIntLonEast;
 
-                        int linearIndex = gridLatIndex * gridWidth + gridLonIndex;
+                        int linearIndex = linearGridIndex(gridLatIndex, gridLonIndex);
                         // The futures are stored in the same linear order as the tiles
                         Optional<LatLonElevationGridTile> optionalTile = cacheEntries.get(linearIndex)
                                 .getTileIfLoaded();
@@ -516,6 +519,38 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
             Logging.info("Elevation: " + toString() + " assembled.");
             return true;
         }
+    }
+
+    private int linearGridIndex(int gridLatIndex, int gridLonIndex) {
+        return gridLatIndex * gridWidth + gridLonIndex;
+    }
+
+    /**
+     * Retrieves an elevation tile from the grid based on its linear index in the
+     * array holding all tiles of the grid.
+     *
+     * @param linearGridIndex The linear index.
+     * @return An {@code Optional} holding the requested tile or being empty in case
+     *         that the tile has not been cached yet.
+     */
+    protected Optional<LatLonElevationGridTile> getTileByGridIndex(int linearGridIndex) {
+        if (elevationTiles == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(elevationTiles[linearGridIndex]);
+    }
+
+    /**
+     * Retrieves an elevation tile from the grid based on its grid indices.
+     *
+     * @param gridLatIndex The grid index in latitude direction ({@code 0} = south).
+     * @param gridLonIndex The grid index in longitude direction ({@code 0} = west).
+     * @return An {@code Optional} holding the requested tile or being empty in case
+     *         that the tile has not been cached yet.
+     */
+    protected Optional<LatLonElevationGridTile> getTileByIndex(int gridLatIndex, int gridLonIndex) {
+        int linearGridIndex = linearGridIndex(gridLatIndex, gridLonIndex);
+        return getTileByGridIndex(linearGridIndex);
     }
 
     /**
@@ -541,16 +576,17 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
 
         // closed outer edge: a coordinate exactly on the north/east border
         // of the grid belongs to the last tile in that direction
-        if (lat == gridIntLatNorth) {
+        if (intLat == gridIntLatNorth) {
             intLat = gridIntLatNorth - 1;
         }
-        if (lon == gridIntLonEast) {
+        if (intLon == gridIntLonEast) {
             intLon = gridIntLonEast - 1;
         }
 
-        int latIndex = intLat - gridIntLatSouth;
-        int lonIndex = intLon - gridIntLonWest;
-        return Optional.ofNullable(elevationTiles[latIndex * gridWidth + lonIndex]);
+        int gridLatIndex = intLat - gridIntLatSouth;
+        int gridLonIndex = intLon - gridIntLonWest;
+        int linearIndex = linearGridIndex(gridLatIndex, gridLonIndex);
+        return Optional.ofNullable(elevationTiles[linearIndex]);
     }
 
     /**

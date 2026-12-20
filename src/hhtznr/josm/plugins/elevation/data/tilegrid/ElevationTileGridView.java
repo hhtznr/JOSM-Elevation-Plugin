@@ -39,8 +39,8 @@ public abstract class ElevationTileGridView implements ElevationGridView {
     /**
      * Creates a new view on an elevation tile grid.
      *
-     * @param tileGrid  The tile grid this view is based on.
-     * @param bounds    The bounds of this view.
+     * @param tileGrid The tile grid this view is based on.
+     * @param bounds   The bounds of this view.
      */
     public ElevationTileGridView(LatLonElevationTileGrid tileGrid, Bounds bounds) {
         this.tileGrid = tileGrid;
@@ -140,6 +140,10 @@ public abstract class ElevationTileGridView implements ElevationGridView {
      * Returns an object with two lists providing the coordinate points from the
      * elevation raster, which have the lowest and highest elevation within the
      * bounds of this elevation tile grid view, respectively.
+     * <p>
+     * The caller must keep this view's tile grid protected by a lease or consumer
+     * for the duration of this calculation. The returned snapshot does not retain
+     * the view or its tile grid.
      *
      * @return An object with two lists providing the coordinate points with the
      *         lowest and highest elevation within the given bounds. {@code null} is

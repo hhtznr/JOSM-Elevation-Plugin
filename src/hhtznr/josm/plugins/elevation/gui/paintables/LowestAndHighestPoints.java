@@ -2,31 +2,31 @@ package hhtznr.josm.plugins.elevation.gui.paintables;
 
 import java.awt.Point;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 
+import org.openstreetmap.josm.data.Bounds;
 import org.openstreetmap.josm.data.coor.LatLon;
 
 import hhtznr.josm.plugins.elevation.data.ElevationGridView;
 import hhtznr.josm.plugins.elevation.data.LowestAndHighestElevation;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
-import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
 /**
- * Class implementing an object to represent the lowest and highest points
- * within a view on an SRTM tile grid.
+ * Snapshot of the lowest and highest points within an elevation grid view.
  *
  * @author Harald Hetzner
  */
-public class LowestAndHighestPoints extends AbstractElevationGridPaintable {
+public class LowestAndHighestPoints {
 
-    private static final IncrementalNumberedNameCreator namer = new IncrementalNumberedNameCreator(
-            "Lowest and highest points");
-
+    private final Bounds bounds;
     private final List<LatLonEle> lowestPoints;
     private final List<LatLonEle> highestPoints;
     private final double lowestElevation;
     private final double highestElevation;
+    private final boolean hasValidLowestElevation;
+    private final boolean hasValidHighestElevation;
 
     /**
      * Creates a new lowest and highest points object for an elevation grid view.
@@ -35,7 +35,7 @@ public class LowestAndHighestPoints extends AbstractElevationGridPaintable {
      *                          should be obtained.
      */
     public LowestAndHighestPoints(ElevationGridView elevationGridView) {
-        super(namer.nextName(), elevationGridView);
+        bounds = elevationGridView.getBounds();
 
         int height = elevationGridView.getLatLength();
         int width = elevationGridView.getLonLength();
@@ -71,32 +71,37 @@ public class LowestAndHighestPoints extends AbstractElevationGridPaintable {
                 }
             }
         }
-        if (previousMinEle == Double.POSITIVE_INFINITY) {
-            lowestElevation = LatLonEle.NO_VALID_ELEVATION;
-        } else {
-            lowestElevation = previousMinEle;
-        }
-        if (previousMaxEle == Double.NEGATIVE_INFINITY) {
-            highestElevation = LatLonEle.NO_VALID_ELEVATION;
-        } else {
-            highestElevation = previousMaxEle;
-        }
+        lowestElevation = previousMinEle == Double.POSITIVE_INFINITY ? LatLonEle.NO_VALID_ELEVATION : previousMinEle;
+        highestElevation = previousMaxEle == Double.NEGATIVE_INFINITY ? LatLonEle.NO_VALID_ELEVATION : previousMaxEle;
+        hasValidLowestElevation = !elevationGridView.isNoDataValue(lowestElevation);
+        hasValidHighestElevation = !elevationGridView.isNoDataValue(highestElevation);
 
-        lowestPoints = new ArrayList<>(lowestPointIndices.size());
+        List<LatLonEle> lowestPointValues = new ArrayList<>(lowestPointIndices.size());
         for (Point point : lowestPointIndices) {
             int latIndex = point.y;
             int lonIndex = point.x;
             LatLon latLon = elevationGridView.toLatLon(latIndex, lonIndex);
-            lowestPoints.add(new LatLonEle(latLon.lat(), latLon.lon(), lowestElevation));
+            lowestPointValues.add(new LatLonEle(latLon.lat(), latLon.lon(), lowestElevation));
         }
+        lowestPoints = Collections.unmodifiableList(lowestPointValues);
 
-        highestPoints = new ArrayList<>(highestPointIndices.size());
+        List<LatLonEle> highestPointValues = new ArrayList<>(highestPointIndices.size());
         for (Point point : highestPointIndices) {
             int latIndex = point.y;
             int lonIndex = point.x;
             LatLon latLon = elevationGridView.toLatLon(latIndex, lonIndex);
-            highestPoints.add(new LatLonEle(latLon.lat(), latLon.lon(), highestElevation));
+            highestPointValues.add(new LatLonEle(latLon.lat(), latLon.lon(), highestElevation));
         }
+        highestPoints = Collections.unmodifiableList(highestPointValues);
+    }
+
+    /**
+     * Returns the bounds for which this snapshot was created.
+     *
+     * @return The snapshot bounds.
+     */
+    public Bounds getBounds() {
+        return bounds;
     }
 
     /**
@@ -149,7 +154,7 @@ public class LowestAndHighestPoints extends AbstractElevationGridPaintable {
      *         {@code false} otherwise.
      */
     public boolean hasValidLowestElevation() {
-        return !getElevationGridView().isNoDataValue(lowestElevation);
+        return hasValidLowestElevation;
     }
 
     /**
@@ -160,7 +165,7 @@ public class LowestAndHighestPoints extends AbstractElevationGridPaintable {
      *         {@code false} otherwise.
      */
     public boolean hasValidHighestElevation() {
-        return !getElevationGridView().isNoDataValue(highestElevation);
+        return hasValidHighestElevation;
     }
 
     /**
@@ -171,8 +176,7 @@ public class LowestAndHighestPoints extends AbstractElevationGridPaintable {
      *         values, {@code false} otherwise.
      */
     public boolean hasValidElevations() {
-        ElevationGridView view = getElevationGridView();
-        return !view.isNoDataValue(lowestElevation) && !view.isNoDataValue(highestElevation);
+        return hasValidLowestElevation && hasValidHighestElevation;
     }
 
     /**
@@ -181,6 +185,6 @@ public class LowestAndHighestPoints extends AbstractElevationGridPaintable {
      * @return The lowest and highest elevation value.
      */
     public LowestAndHighestElevation getLowestAndHighestElevation() {
-        return new LowestAndHighestElevation(getElevationGridView(), lowestElevation, highestElevation);
+        return new LowestAndHighestElevation(lowestElevation, highestElevation);
     }
 }

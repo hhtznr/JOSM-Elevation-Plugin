@@ -110,6 +110,10 @@ public interface ElevationGridView {
 
     /**
      * Returns the lowest and highest points in this grid view.
+     * <p>
+     * The result is a detached snapshot. Implementations backed by a disposable
+     * grid require the caller to keep that grid protected by a lease or consumer
+     * until this method returns.
      *
      * @return An object with two lists holding the coordinates and elevations of
      *         the lowest and highest points respectively.

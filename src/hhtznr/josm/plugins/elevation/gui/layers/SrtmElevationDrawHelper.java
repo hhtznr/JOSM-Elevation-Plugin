@@ -118,7 +118,6 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
                 elevationRaster = null;
             }
             if (!isLowestAndHighestPointsEnabled && lowestAndHighestPoints != null) {
-                lowestAndHighestPoints.dispose();
                 lowestAndHighestPoints = null;
             }
         }
@@ -193,7 +192,6 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
         }
 
         if (lowestAndHighestPoints != null) {
-            lowestAndHighestPoints.dispose();
             lowestAndHighestPoints = null;
         }
     }
@@ -647,13 +645,7 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
     }
 
     private void refreshLowestAndHighestPoints(Bounds bounds) {
-        // Create and dispose crosswise so that cached tiles are taken over if possible
-        LowestAndHighestPoints oldLowestAndHighestPoints = lowestAndHighestPoints;
         lowestAndHighestPoints = layer.getElevationDataProvider().getLowestAndHighestPoints(bounds);
-        if (oldLowestAndHighestPoints != null) {
-            oldLowestAndHighestPoints.dispose();
-            oldLowestAndHighestPoints = null;
-        }
     }
 
     public synchronized void dispose() {

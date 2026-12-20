@@ -15,18 +15,15 @@ public class LowestAndHighestElevation {
     /**
      * Creates a pair of lowest and highest elevation values.
      *
-     * @param elevationGridView The elevation grid view for which this pair of
-     *                          lowest and highest points is created.
-     * @param lowestElevation   The value of the lowest elevation or
-     *                          {@link LatLonEle#NO_VALID_ELEVATION} if the value is
-     *                          not defined.
-     * @param highestElevation  The value of the highest elevation or
-     *                          {@link LatLonEle#NO_VALID_ELEVATION} if the value is
-     *                          not defined.
+     * @param lowestElevation  The value of the lowest elevation or
+     *                         {@link LatLonEle#NO_VALID_ELEVATION} if the value is
+     *                         not defined.
+     * @param highestElevation The value of the highest elevation or
+     *                         {@link LatLonEle#NO_VALID_ELEVATION} if the value is
+     *                         not defined.
      */
-    public LowestAndHighestElevation(ElevationGridView elevationGridView, double lowestElevation,
-            double highestElevation) {
-        if (!elevationGridView.isNoDataValue(lowestElevation) && elevationGridView.isNoDataValue(highestElevation)
+    public LowestAndHighestElevation(double lowestElevation, double highestElevation) {
+        if (LatLonEle.isValidEle(lowestElevation) && LatLonEle.isValidEle(highestElevation)
                 && lowestElevation > highestElevation) {
             throw new IllegalArgumentException(
                     "Lowest elevation must not be greater than highest elevation. Provided: lowest elevation = "

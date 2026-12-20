@@ -97,7 +97,7 @@ public class LatLonElevationGridTileId {
 
     @Override
     public String toString() {
-        return String.format("(%d , %d)", lat, lon);
+        return String.format("(%d, %d)", lat, lon);
     }
 
     @Override

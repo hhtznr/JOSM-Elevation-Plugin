@@ -169,6 +169,7 @@ public class LatLonElevationTileCache {
                     synchronized (cacheEntry) {
                         String info = "Type: " + tile.getType().toString();
                         info += ", status: " + cacheEntry.getStatus().toString();
+                        info += ", raster: " + tile.getLatLength() + " x " + tile.getLonLength();
                         info += ", size: " + getSizeString(tile.getDataSize());
                         info += ", source: " + (tile.getDataSource() == null ? "none" : tile.getDataSource().getName());
                         tileInfo.put("Elevation tile " + tile.getIdString(), info);

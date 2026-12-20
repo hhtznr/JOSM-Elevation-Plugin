@@ -50,6 +50,9 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
 
     private final CopernicusAuth copernicusAuth;
 
+    private PasswordAuthentication passwordAuth = null;
+    private final Object passwordAuthLock = new Object();
+
     /**
      * Creates a new Copernicus DTED file downloader.
      */
@@ -70,8 +73,24 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
     }
 
     /**
+     * Sets the credentials to be used for authentication at Copernicus Data Space
+     * Ecosystem (CDSE) servers. If {@code null} is provided,
+     * {@link #download(LatLonElevationGridTileId, ElevationDataSource)} log a
+     * warning and return and empty download result.
+     *
+     * @param passwordAuth The credentials to use for authentication.
+     */
+    public void setCredentials(PasswordAuthentication passwordAuth) {
+        // Objects.requireNonNull(passwordAuth, PasswordAuthentication.class.toString()
+        // + " must not be null");
+        synchronized (passwordAuthLock) {
+            this.passwordAuth = passwordAuth;
+        }
+    }
+
+    /**
      * Test whether authentication at the CDSE identity server succeeds using the
-     * provided credentials.<br>
+     * provided credentials. Does not set the credentials.<br>
      * In order to verify authentication, it is attempted to retrieve an access
      * token using the credentials.
      *
@@ -97,10 +116,19 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
     public Optional<Path> download(LatLonElevationGridTileId tileId, ElevationDataSource dataSource)
             throws InterruptedException {
         String copernicusTileId = tileId.toCopernicusId();
-
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException(
                     "Download of Copernicus tile " + copernicusTileId + " from source " + dataSource + " interrupted.");
+        }
+
+        PasswordAuthentication credentials;
+        synchronized (passwordAuthLock) {
+            if (passwordAuth == null) {
+                Logging.warn("Elevation: Attempting to download Copernicus DTED tile " + copernicusTileId
+                        + ", but no credentials for authentication at Copernicus Data Space Ecosystem (CDSE) were provided.");
+                return Optional.empty();
+            }
+            credentials = passwordAuth;
         }
 
         if (!(dataSource instanceof CopernicusDtedDataSource)) {
@@ -114,7 +142,7 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
         // Try to find the most recent online product ID of the tile
         Optional<String> productId;
         try {
-            productId = findProductId(copernicusTileId, copernicusDatasetId);
+            productId = findProductId(copernicusTileId, copernicusDatasetId, credentials);
         } catch (IOException e) {
             Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
                     + " failed due to I/O Exception attempting to find Copernicus product: " + e.toString());
@@ -148,7 +176,7 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
         }
         try {
             // May also throw InterruptedException
-            downloadProduct(tileId, copernicusDtedDataSource, productId.get(), zipFilePath, null);
+            downloadProduct(tileId, copernicusDtedDataSource, productId.get(), zipFilePath, null, credentials);
             Logging.info("Elevation: Successfully downloaded DTED file " + zipFilePath.getFileName().toString()
                     + " to directory: " + dataSource.getDataDirectory().toString());
             downloadSucceeded(tileId, zipFilePath, dataSource);
@@ -182,7 +210,8 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
         }
     }
 
-    private Optional<String> findProductId(String copernicusTileId, String copernicusDatasetId) throws IOException {
+    private Optional<String> findProductId(String copernicusTileId, String copernicusDatasetId,
+            PasswordAuthentication credentials) throws IOException {
         String filter = "Attributes/OData.CSC.StringAttribute/any(att:att/Name eq 'gridId'"
                 + " and att/OData.CSC.StringAttribute/Value eq '" + copernicusTileId + "')"
                 + " and Attributes/OData.CSC.StringAttribute/any(att:att/Name eq 'productType'"
@@ -191,7 +220,7 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
         String query = "$filter=" + encode(filter) + "&$select=" + encode("Id,Name,PublicationDate") + "&$orderby="
                 + encode("PublicationDate desc") + "&$top=1";
 
-        String accessToken = copernicusAuth.getValidAccessToken();
+        String accessToken = copernicusAuth.getValidAccessToken(credentials);
 
         HttpClient client = HttpClient.create(new URL(CATALOGUE_URL + "?" + query), "GET")
                 .setHeader("Authorization", "Bearer " + accessToken).setHeader("Accept", "application/json");
@@ -216,7 +245,7 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
     }
 
     private void downloadProduct(LatLonElevationGridTileId tileId, CopernicusDtedDataSource dataSource,
-            String productId, Path targetFilePath, ProgressMonitor monitor)
+            String productId, Path targetFilePath, ProgressMonitor monitor, PasswordAuthentication credentials)
             throws IllegalArgumentException, IOException, InterruptedException {
         // The id ends up in a URL, so make sure it really is a UUID
         // may throw IllegalArgumentException
@@ -227,7 +256,7 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
 
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
-                fetchToFile(tileId, dataSource, productId, tempFilePath, monitor);
+                fetchToFile(tileId, dataSource, productId, tempFilePath, monitor, credentials);
                 Files.move(tempFilePath, targetFilePath, StandardCopyOption.REPLACE_EXISTING);
                 return;
             } catch (IOException e) {
@@ -245,10 +274,10 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
     }
 
     private void fetchToFile(LatLonElevationGridTileId tileId, CopernicusDtedDataSource dataSource, String productId,
-            Path tempFilePath, ProgressMonitor monitor) throws IOException {
+            Path tempFilePath, ProgressMonitor monitor, PasswordAuthentication credentials) throws IOException {
         URL url = getDownloadURL(productId);
         // fetch the token per attempt, so a refresh or re-login happens if needed
-        String accessToken = copernicusAuth.getValidAccessToken();
+        String accessToken = copernicusAuth.getValidAccessToken(credentials);
         HttpClient client = HttpClient.create(url, "GET").setHeader("Authorization", "Bearer " + accessToken)
                 .setConnectTimeout(30_000).setReadTimeout(60_000);
 

@@ -8,11 +8,11 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Objects;
 
 import org.openstreetmap.josm.tools.HttpClient;
 import org.openstreetmap.josm.tools.Logging;
 
-import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 
@@ -48,15 +48,18 @@ public class CopernicusAuth {
      * user name and password, which is also the initial token request method.<br>
      * CDSE user name and password are retrieved from the JOSM preferences.
      *
+     * @param passwordAuth The CDSE credentials used to initially retrieve an access
+     *                     token initially or if a previously obtained refresh token
+     *                     has expired.
      * @return The access token.
      * @throws IOException if the connection attempt fails, the request fails or the
      *                     hardcoded token URL should be malformed.
      */
-    public synchronized String getValidAccessToken() throws IOException {
+    public synchronized String getValidAccessToken(PasswordAuthentication passwordAuth) throws IOException {
+        Objects.requireNonNull(passwordAuth, PasswordAuthentication.class.toString() + " must not be null");
         try {
             return getAccessToken();
         } catch (SessionExpiredException e) {
-            PasswordAuthentication passwordAuth = ElevationPreferences.lookupCopernicusCredentials();
             requestAccessTokenViaLogin(passwordAuth);
             return accessToken;
         }

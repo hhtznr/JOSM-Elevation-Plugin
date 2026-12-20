@@ -92,6 +92,8 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
         this.latitudeInterval = latitudeInterval;
         this.longitudeInterval = longitudeInterval;
         this.elevationData = elevationData;
+        // TODO: Throw an exception instead
+        // Invalid flag should be for intentionally invalid tiles
         valid = hasValidRasterData();
     }
 
@@ -113,15 +115,15 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
 
     private boolean hasValidRasterData() {
         if (elevationData == null || getLatLength() < 2 || getLonLength() < 2
-                || elevationData.length != (long) getLatLength() * getLonLength() || !Double.isFinite(latitudeInterval)
-                || !Double.isFinite(longitudeInterval) || latitudeInterval <= 0 || longitudeInterval <= 0) {
+                || elevationData.length != (long) (getLatLength() + 1) * (getLonLength() + 1)
+                || !Double.isFinite(latitudeInterval) || !Double.isFinite(longitudeInterval) || latitudeInterval <= 0
+                || longitudeInterval <= 0) {
             return false;
         }
 
         double extentTolerance = 1e-6;
-        return Math.abs((getLatLength() - 1) * latitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance
-                && Math.abs(
-                        (getLonLength() - 1) * longitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance;
+        return Math.abs(getLatLength() * latitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance
+                && Math.abs(getLonLength() * longitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance;
     }
 
     @Override

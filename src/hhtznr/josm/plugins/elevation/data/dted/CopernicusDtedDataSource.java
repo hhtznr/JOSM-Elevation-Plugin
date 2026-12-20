@@ -35,8 +35,8 @@ public class CopernicusDtedDataSource extends ElevationDataSource {
     public CopernicusDtedDataSource(String name, CopernicusDtedFiles.DtedProductType productType, Path dataDirectory,
             ElevationFileDownloader fileDownloader) {
         // TODO: Replace abstract reference by Copernicus DTED downloader
-        super(name, CopernicusDtedTile.getSpatialResolution(productType), dataDirectory, new CopernicusDtedFileReader(),
-                fileDownloader);
+        super(name, CopernicusDtedTile.getSpatialResolution(productType), dataDirectory,
+                CopernicusDtedFileReader.getInstance(), fileDownloader);
         this.productType = productType;
     }
 

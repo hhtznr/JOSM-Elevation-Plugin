@@ -56,11 +56,6 @@ import hhtznr.josm.plugins.elevation.util.Coloring;
  */
 public class ElevationPlugin extends Plugin implements LayerChangeListener, ActiveLayerChangeListener {
 
-    /**
-     * Downloader for retrieving SRTM files from NASA's Earthdata.
-     */
-    public static final EarthdataSrtmFileDownloader earthdataSrtmFileDownloader = new EarthdataSrtmFileDownloader();
-
     private ElevationTabPreferenceSetting tabPreferenceSetting = null;
 
     private final ElevationDataProvider elevationDataProvider;
@@ -353,16 +348,18 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         if (earthdataAutoDownloadEnabled) {
             EarthdataSrtmFileDownloader.AuthType earthdataAuthType = ElevationPreferences.getEarthdataServerAuthType();
             if (earthdataAuthType == EarthdataSrtmFileDownloader.AuthType.BASIC) {
-                earthdataSrtmFileDownloader.setPasswordAuthentication(ElevationPreferences.lookupEarthdataCredentials(),
-                        ElevationPreferences.EARTHDATA_SSO_HOST);
+                EarthdataSrtmFileDownloader.getInstance().setPasswordAuthentication(
+                        ElevationPreferences.lookupEarthdataCredentials(), ElevationPreferences.EARTHDATA_SSO_HOST);
             } else if (earthdataAuthType == EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN) {
-                earthdataSrtmFileDownloader.setOAuthToken(ElevationPreferences.lookupEarthdataOAuthToken());
+                EarthdataSrtmFileDownloader.getInstance()
+                        .setOAuthToken(ElevationPreferences.lookupEarthdataOAuthToken());
             }
             if (srtmFileDownloadErrorDialog == null) {
-                srtmFileDownloadErrorDialog = new SrtmFileDownloadErrorDialog(earthdataSrtmFileDownloader);
+                srtmFileDownloadErrorDialog = new SrtmFileDownloadErrorDialog(
+                        EarthdataSrtmFileDownloader.getInstance());
             }
         } else {
-            earthdataSrtmFileDownloader.removeDownloadListener(srtmFileDownloadErrorDialog);
+            EarthdataSrtmFileDownloader.getInstance().removeDownloadListener(srtmFileDownloadErrorDialog);
             srtmFileDownloadErrorDialog = null;
         }
     }

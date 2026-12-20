@@ -34,7 +34,8 @@ public abstract class SrtmDataSource extends ElevationDataSource {
      */
     public SrtmDataSource(String name, SrtmTile.Type srtmType, Path dataDirectory, URL downloadBaseUrl,
             EarthdataSrtmFileDownloader fileDownloader) {
-        super(name, SrtmTile.getSpatialResolution(srtmType), dataDirectory, new SrtmFileReader(), fileDownloader);
+        super(name, SrtmTile.getSpatialResolution(srtmType), dataDirectory, SrtmFileReader.getInstance(),
+                fileDownloader);
         this.srtmType = srtmType;
         this.downloadBaseUrl = downloadBaseUrl;
     }

@@ -576,14 +576,14 @@ public class ElevationPreferences {
      */
     public static final EarthdataSrtmDataSource ELEVATION_DATA_SOURCE_EARTHDATA_SRTM1 = new EarthdataSrtmDataSource(
             "NASA Earthdata SRTM1", SrtmTile.Type.SRTM1, DEFAULT_EARTHDATA_SRTM1_DIRECTORY,
-            EARTHDATA_SRTM1_SERVER_BASE_URL, EARTHDATA_SSO_HOST, ElevationPlugin.earthdataSrtmFileDownloader);
+            EARTHDATA_SRTM1_SERVER_BASE_URL, EARTHDATA_SSO_HOST, EarthdataSrtmFileDownloader.getInstance());
 
     /**
      * Data source object for NASA Earthdata SRTM3.
      */
     public static final EarthdataSrtmDataSource ELEVATION_DATA_SOURCE_EARTHDATA_SRTM3 = new EarthdataSrtmDataSource(
             "NASA Earthdata SRTM3", SrtmTile.Type.SRTM3, DEFAULT_EARTHDATA_SRTM3_DIRECTORY,
-            EARTHDATA_SRTM3_SERVER_BASE_URL, EARTHDATA_SSO_HOST, ElevationPlugin.earthdataSrtmFileDownloader);
+            EARTHDATA_SRTM3_SERVER_BASE_URL, EARTHDATA_SSO_HOST, EarthdataSrtmFileDownloader.getInstance());
 
     /*
      * Data source object for Sonny's LiDAR DTM1.

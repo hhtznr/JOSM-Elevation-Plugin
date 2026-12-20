@@ -33,6 +33,8 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
  */
 public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
 
+    private static EarthdataSrtmFileDownloader instance = null;
+
     private String authRedirectLocation = null;
 
     private String basicAuthHeader = null;
@@ -89,8 +91,19 @@ public class EarthdataSrtmFileDownloader extends ElevationFileDownloader {
      * Creates a new Earthdata SRTM file downloader.
      *
      */
-    public EarthdataSrtmFileDownloader() {
-        super();
+    private EarthdataSrtmFileDownloader() {
+    }
+
+    /**
+     * Returns the singleton Earthdata SRTM file downloader instance.
+     *
+     * @return The Earthdata SRTM file downloader.
+     */
+    public static EarthdataSrtmFileDownloader getInstance() {
+        if (instance == null) {
+            instance = new EarthdataSrtmFileDownloader();
+        }
+        return instance;
     }
 
     /**

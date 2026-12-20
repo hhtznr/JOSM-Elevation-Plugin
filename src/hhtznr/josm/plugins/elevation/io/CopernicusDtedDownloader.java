@@ -43,6 +43,8 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
      */
     public static final String CATALOGUE_URL = "https://catalogue.dataspace.copernicus.eu/odata/v1/Products";
 
+    private static CopernicusDtedDownloader instance = null;
+
     private static final int MAX_ATTEMPTS = 3;
 
     private final CopernicusAuth copernicusAuth;
@@ -50,9 +52,20 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
     /**
      * Creates a new Copernicus DTED file downloader.
      */
-    public CopernicusDtedDownloader() {
-        super();
+    private CopernicusDtedDownloader() {
         copernicusAuth = new CopernicusAuth();
+    }
+
+    /**
+     * Returns the singleton Copernicus DTED file downloader instance.
+     *
+     * @return The Copernicus DTED file downloader.
+     */
+    public static CopernicusDtedDownloader getInstance() {
+        if (instance == null) {
+            instance = new CopernicusDtedDownloader();
+        }
+        return instance;
     }
 
     /**

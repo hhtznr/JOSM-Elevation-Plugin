@@ -22,12 +22,26 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
  */
 public class CopernicusDtedFileReader extends DtedFileReader {
 
+    private static CopernicusDtedFileReader instance = null;
+
     /**
      * Creates a new Copernicus DTED file reader that reads Copernicus DTED files
      * from ZIP archives downloaded from Copernicus.
      */
-    public CopernicusDtedFileReader() {
+    private CopernicusDtedFileReader() {
+    }
 
+    /**
+     * Returns the singleton Copernicus DTED file reader instance that reads
+     * Copernicus DTED files from ZIP archives downloaded from Copernicus.
+     *
+     * @return The Copernicus DTED file reader.
+     */
+    public static CopernicusDtedFileReader getInstance() {
+        if (instance == null) {
+            instance = new CopernicusDtedFileReader();
+        }
+        return instance;
     }
 
     @Override

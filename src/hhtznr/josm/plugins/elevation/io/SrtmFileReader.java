@@ -39,10 +39,24 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
  */
 public class SrtmFileReader extends ElevationFileReader {
 
+    private static SrtmFileReader instance = null;
+
     /**
      * Creates a new SRTM file reader.
      */
-    public SrtmFileReader() {
+    private SrtmFileReader() {
+    }
+
+    /**
+     * Returns the singleton SRTM file reader instance.
+     *
+     * @return The SRTM file reader.
+     */
+    public static SrtmFileReader getInstance() {
+        if (instance == null) {
+            instance = new SrtmFileReader();
+        }
+        return instance;
     }
 
     /**

@@ -1,5 +1,6 @@
 package hhtznr.josm.plugins.elevation.io;
 
+import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -86,7 +87,7 @@ public class DtedFileReader extends ElevationFileReader {
     public CopernicusDtedTile readElevationFile(InputStream inputStream, LatLonElevationGridTileId tileId,
             CopernicusDtedDataSource dtedDataSource)
             throws IOException, InterruptedException, InvalidElevationDataException {
-        DataInputStream dataInputStream = new DataInputStream(inputStream);
+        DataInputStream dataInputStream = new DataInputStream(new BufferedInputStream(inputStream));
 
         // Read User Header Label
         byte[] uhl = new byte[UHL_SIZE];
@@ -134,6 +135,7 @@ public class DtedFileReader extends ElevationFileReader {
          * terminology.
          */
         byte[] reservedBytes = new byte[7];
+        byte[] profileData = new byte[rows * Short.BYTES];
         for (int lonIndex = 0; lonIndex < columns; lonIndex++) {
             if (Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("DTED file reader interrupted while reading tile "
@@ -146,9 +148,10 @@ public class DtedFileReader extends ElevationFileReader {
             }
 
             dataInputStream.readFully(reservedBytes);
+            dataInputStream.readFully(profileData);
 
-            for (int latIndex = 0; latIndex < rows; latIndex++) {
-                int value = dataInputStream.readUnsignedShort();
+            for (int latIndex = 0, byteIndex = 0; latIndex < rows; latIndex++, byteIndex += Short.BYTES) {
+                int value = ((profileData[byteIndex] & 0xFF) << 8) | (profileData[byteIndex + 1] & 0xFF);
 
                 int magnitude = value & 0x7FFF;
                 boolean negative = (value & 0x8000) != 0;

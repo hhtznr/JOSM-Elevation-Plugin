@@ -24,6 +24,8 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 public class DtedFileReader extends ElevationFileReader {
 
     private static final int UHL_SIZE = 80;
+    private static final int DSI_SIZE = 648;
+    private static final int ACC_SIZE = 2700;
     private static final int UHL_LONGITUDE_ORIGIN_OFFSET = 4;
     private static final int UHL_LATITUDE_ORIGIN_OFFSET = 12;
     private static final int UHL_LONGITUDE_INTERVAL_OFFSET = 20;
@@ -81,7 +83,7 @@ public class DtedFileReader extends ElevationFileReader {
      * @throws InvalidElevationDataException if the data in the DTED file has a
      *                                       wrong format or length.
      */
-    protected CopernicusDtedTile readElevationFile(InputStream inputStream, LatLonElevationGridTileId tileId,
+    public CopernicusDtedTile readElevationFile(InputStream inputStream, LatLonElevationGridTileId tileId,
             CopernicusDtedDataSource dtedDataSource)
             throws IOException, InterruptedException, InvalidElevationDataException {
         DataInputStream dataInputStream = new DataInputStream(inputStream);
@@ -92,6 +94,18 @@ public class DtedFileReader extends ElevationFileReader {
 
         if (uhl[0] != 'U' || uhl[1] != 'H' || uhl[2] != 'L') {
             throw new InvalidElevationDataException("Not a valid DTED file: missing UHL");
+        }
+
+        byte[] dsi = new byte[DSI_SIZE];
+        dataInputStream.readFully(dsi);
+        if (dsi[0] != 'D' || dsi[1] != 'S' || dsi[2] != 'I') {
+            throw new InvalidElevationDataException("Not a valid DTED file: missing DSI");
+        }
+
+        byte[] acc = new byte[ACC_SIZE];
+        dataInputStream.readFully(acc);
+        if (acc[0] != 'A' || acc[1] != 'C' || acc[2] != 'C') {
+            throw new InvalidElevationDataException("Not a valid DTED file: missing ACC");
         }
 
         // Validate alignment of the southwesternmost sample with the tile ID.

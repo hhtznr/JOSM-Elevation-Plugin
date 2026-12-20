@@ -12,7 +12,7 @@ import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.io.ElevationFileDownloadListener;
-import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
+import hhtznr.josm.plugins.elevation.io.HttpException;
 
 /**
  * This class implements an option dialog that pops up if an errors occurs when
@@ -62,8 +62,8 @@ public class SrtmFileDownloadErrorDialog implements ElevationFileDownloadListene
 
         String title = "Error downloading SRTM tile " + srtmTileId;
         String message = exception.getMessage();
-        if (exception instanceof ElevationFileDownloader.HttpException) {
-            ElevationFileDownloader.HttpException httpException = (ElevationFileDownloader.HttpException) exception;
+        if (exception instanceof HttpException) {
+            HttpException httpException = (HttpException) exception;
             String advice = httpException.getAdvice();
             if (advice != null) {
                 message = "<html>" + Utils.escapeReservedCharactersHTML(message) + "<br><br>"

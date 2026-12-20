@@ -70,7 +70,7 @@ public class CopernicusAuth {
      * @throws IOException if the connection attempt fails, the request fails or the
      *                     hardcoded token URL should be malformed.
      */
-    private void requestAccessTokenViaLogin(PasswordAuthentication passwordAuth) throws IOException {
+    protected void requestAccessTokenViaLogin(PasswordAuthentication passwordAuth) throws IOException {
         String userName = passwordAuth.getUserName();
         char[] password = passwordAuth.getPassword();
 
@@ -114,15 +114,22 @@ public class CopernicusAuth {
      *                     hardcoded token URL should be malformed.
      */
     private void postAccessTokenRequest(String body) throws IOException {
-        HttpClient client = HttpClient.create(new URL(TOKEN_URL), "POST")
+        URL tokenUrl = new URL(TOKEN_URL);
+        HttpClient client = HttpClient.create(tokenUrl, "POST")
                 .setHeader("Content-Type", "application/x-www-form-urlencoded")
                 .setRequestBody(body.getBytes(StandardCharsets.UTF_8));
         HttpClient.Response response = client.connect();
         try {
             String content = response.fetchContent();
             if (response.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                throw new IOException(
-                        "Token request failed: Status code: " + response.getResponseCode() + "; response: " + content);
+                String advice;
+                if (response.getResponseCode() == HttpURLConnection.HTTP_BAD_REQUEST
+                        || response.getResponseCode() == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                    advice = "Check whether credentials are correct and your access request to CDSE has already been confirmed";
+                } else {
+                    advice = "Retry later";
+                }
+                throw new HttpException(tokenUrl, response, advice);
             }
             JsonObject json = Json.createReader(new StringReader(content)).readObject();
             Instant now = Instant.now();

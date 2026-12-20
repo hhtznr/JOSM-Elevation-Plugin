@@ -7,6 +7,7 @@ import java.io.OutputStream;
 import java.io.StringReader;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
+import java.net.PasswordAuthentication;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -66,6 +67,21 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
             instance = new CopernicusDtedDownloader();
         }
         return instance;
+    }
+
+    /**
+     * Test whether authentication at the CDSE identity server succeeds using the
+     * provided credentials.<br>
+     * In order to verify authentication, it is attempted to retrieve an access
+     * token using the credentials.
+     *
+     * @see CopernicusAuth#requestAccessTokenViaLogin(PasswordAuthentication)
+     * @param passwordAuth The credentials.
+     * @throws IOException if the connection attempt fails, the request fails or the
+     *                     hardcoded token URL should be malformed.
+     */
+    public void testAuth(PasswordAuthentication passwordAuth) throws IOException {
+        copernicusAuth.requestAccessTokenViaLogin(passwordAuth);
     }
 
     /**

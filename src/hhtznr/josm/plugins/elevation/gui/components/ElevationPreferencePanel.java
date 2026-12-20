@@ -10,6 +10,7 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
 import java.io.File;
+import java.io.IOException;
 import java.net.PasswordAuthentication;
 import java.nio.file.Path;
 
@@ -21,6 +22,7 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
@@ -32,6 +34,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.HyperlinkEvent;
 
 import org.openstreetmap.josm.data.oauth.OAuth20Token;
+import org.openstreetmap.josm.gui.MainApplication;
 import org.openstreetmap.josm.gui.widgets.JMultilineLabel;
 import org.openstreetmap.josm.gui.widgets.JosmComboBox;
 import org.openstreetmap.josm.gui.widgets.JosmPasswordField;
@@ -46,7 +49,9 @@ import hhtznr.josm.plugins.elevation.ElevationPluginTexts;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.io.CopernicusDtedDownloader;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
+import hhtznr.josm.plugins.elevation.io.HttpException;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 import hhtznr.josm.plugins.elevation.util.DrawUtils;
 
@@ -168,6 +173,7 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
     private final JosmTextField tfCopernicusUserName = new JosmTextField();
     private final JLabel lblCopernicusPassword = new JLabel("CDSE Password:");
     private final JosmPasswordField tfCopernicusPassword = new JosmPasswordField();
+    private final JButton btnCopernicusTestAuth = new JButton(new TestCopernicusAuthorizationAction());
     private final JButton btnCopernicusRemoveCredentials = new JButton(new RemoveCopernicusCredentialsAction());
 
     // GeoTIFF Overview Layer
@@ -846,6 +852,12 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
 
         gc.gridx++;
         gc.fill = GBC.NONE;
+        gc.gridwidth = 1;
+        gc.weightx = 0.0;
+        pnlCopernicusPasswordAuth.add(btnCopernicusTestAuth, gc);
+
+        gc.gridx++;
+        gc.fill = GBC.NONE;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
         pnlCopernicusPasswordAuth.add(btnCopernicusRemoveCredentials, gc);
@@ -1164,6 +1176,73 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
             if (ElevationPreferences.removeCopernicusCredentials()) {
                 tfCopernicusUserName.setText("");
                 tfCopernicusPassword.setText("");
+            }
+        }
+    }
+
+    private class TestCopernicusAuthorizationAction extends AbstractAction {
+
+        private static final long serialVersionUID = 1L;
+
+        public TestCopernicusAuthorizationAction() {
+            putValue(NAME, "Test Auth");
+            putValue(SHORT_DESCRIPTION,
+                    "Test authorization at the Copernicus Data Space Ecosystem identity server using the provided credentials.");
+            new ImageProvider("oauth", "oauth-small").getResource().attachImageIcon(this);
+        }
+
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            String userName = tfCopernicusUserName.getText();
+            char[] password = tfCopernicusPassword.getPassword();
+
+            if (userName.isBlank()) {
+                MainApplication.worker.execute(() -> {
+                    String title = "Invalid credentials";
+                    String message = "User name must not be blank";
+                    JOptionPane.showMessageDialog(MainApplication.getMainFrame(), message, title,
+                            JOptionPane.ERROR_MESSAGE);
+                });
+                return;
+            }
+
+            if (password.length < 1) {
+                MainApplication.worker.execute(() -> {
+                    String title = "Invalid credentials";
+                    String message = "Password must be entered";
+                    JOptionPane.showMessageDialog(MainApplication.getMainFrame(), message, title,
+                            JOptionPane.ERROR_MESSAGE);
+                });
+                return;
+            }
+
+            PasswordAuthentication passwordAuth = new PasswordAuthentication(userName, password);
+
+            try {
+                CopernicusDtedDownloader.getInstance().testAuth(passwordAuth);
+                MainApplication.worker.execute(() -> {
+                    String title = "Authorization succeeded";
+                    String message = "Authorization was succesful";
+                    JOptionPane.showMessageDialog(MainApplication.getMainFrame(), message, title,
+                            JOptionPane.INFORMATION_MESSAGE);
+                });
+            } catch (HttpException ex) {
+                MainApplication.worker.execute(() -> {
+                    String title = "Authorization failed";
+                    int code = ex.getResponse().getResponseCode();
+                    String response = ex.getResponse().getResponseMessage();
+                    String message = "Server returned HTTP error " + code + " with message: " + response + "; advice: "
+                            + ex.getAdvice();
+                    JOptionPane.showMessageDialog(MainApplication.getMainFrame(), message, title,
+                            JOptionPane.ERROR_MESSAGE);
+                });
+            } catch (IOException ex) {
+                MainApplication.worker.execute(() -> {
+                    String title = "Authorization failed";
+                    String message = "I/O exception upon authorization request: " + ex.toString();
+                    JOptionPane.showMessageDialog(MainApplication.getMainFrame(), message, title,
+                            JOptionPane.ERROR_MESSAGE);
+                });
             }
         }
     }

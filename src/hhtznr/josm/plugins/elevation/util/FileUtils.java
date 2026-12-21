@@ -1,6 +1,10 @@
 package hhtznr.josm.plugins.elevation.util;
 
+import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 /**
  * This class provides methods used with files, which are
@@ -50,5 +54,25 @@ public class FileUtils {
             }
         }
         return fileName;
+    }
+
+    /**
+     * Moves a file from a source location to a target location.<br>
+     * Attempts an atomic move and falls back to a normal move if an atomic move is
+     * not possible (e.g. when moving the file to another file system).
+     *
+     * @param source      The source path.
+     * @param destination The destination path.
+     * @throws IOException if an I/O exception occurs when attempting to move the
+     *                     file.
+     */
+    public static void moveFile(Path source, Path destination) throws IOException {
+        try {
+            // Move the temporary file to the actual cache file location
+            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            // If atomic move not supported by file system, move file without this option
+            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 }

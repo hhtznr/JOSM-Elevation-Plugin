@@ -2,10 +2,8 @@ package hhtznr.josm.plugins.elevation.data.geotiff;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,6 +26,7 @@ import org.openstreetmap.josm.gui.progress.ProgressMonitor;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
+import hhtznr.josm.plugins.elevation.util.FileUtils;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
 import jakarta.json.JsonObject;
@@ -502,13 +501,7 @@ public class GeoTiffIndex {
             gen.writeEnd(); // } root object
         }
 
-        try {
-            // Move the temporary file to the actual cache file location
-            Files.move(tempFile, cacheFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (AtomicMoveNotSupportedException e) {
-            // If atomic move not supported by file system, move file without this option
-            Files.move(tempFile, cacheFile, StandardCopyOption.REPLACE_EXISTING);
-        }
+        FileUtils.moveFile(tempFile, cacheFile);
 
         Logging.info("Elevation: Saved cached envelopes of " + records.size() + " GeoTIFF files to '"
                 + cacheFile.toString() + "'");

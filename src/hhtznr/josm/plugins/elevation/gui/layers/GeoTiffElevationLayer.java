@@ -117,7 +117,7 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
      *                     layer.
      */
     private GeoTiffElevationLayer(String name, GeoTiffImage geoTiffImage) {
-        super(name, ImageProvider.get("layers", "elevation_geotiff.svg"),
+        super(name, ImageProvider.get("layers", "elevation_local.svg"),
                 ElevationPreferences.getGeoTiffContourLineIsostep(),
                 ElevationPreferences.getGeoTiffContourLineStrokeWidth(),
                 ElevationPreferences.getGeoTiffContourLineColoringScheme(),

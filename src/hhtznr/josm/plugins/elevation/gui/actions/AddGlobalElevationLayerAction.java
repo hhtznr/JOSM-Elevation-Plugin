@@ -7,12 +7,12 @@ import org.openstreetmap.josm.actions.JosmAction;
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 
 /**
- * A menu action for re-adding the SRTM elevation layer if it is enabled, but
+ * A menu action for re-adding the global elevation layer if it is enabled, but
  * was deleted.
  *
  * @author Harald Hetzner
  */
-public class AddSrtmElevationLayerAction extends JosmAction {
+public class AddGlobalElevationLayerAction extends JosmAction {
 
     private static final long serialVersionUID = 1L;
 
@@ -23,15 +23,15 @@ public class AddSrtmElevationLayerAction extends JosmAction {
      *
      * @param plugin The elevation plugin.
      */
-    public AddSrtmElevationLayerAction(ElevationPlugin plugin) {
-        super("Add SRTM elevation layer", "layers/elevation_srtm.svg",
-                "(Re-)add the elevation layer which displays contour lines and hillshade", null, true,
+    public AddGlobalElevationLayerAction(ElevationPlugin plugin) {
+        super("Add global elevation layer", "layers/elevation_global.svg",
+                "(Re-)add the global elevation layer which displays contour lines and hillshade", null, true,
                 "elevation-add-layer", false);
         this.plugin = plugin;
     }
 
     @Override
     public void actionPerformed(ActionEvent e) {
-        plugin.setSrtmElevationLayerEnabled(true);
+        plugin.setGlobalElevationLayerEnabled(true);
     }
 }

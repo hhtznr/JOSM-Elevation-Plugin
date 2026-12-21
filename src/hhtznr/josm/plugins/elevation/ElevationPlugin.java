@@ -32,7 +32,7 @@ import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.gui.actions.AddGeoTiffEnvelopeLayerAction;
-import hhtznr.josm.plugins.elevation.gui.actions.AddSrtmElevationLayerAction;
+import hhtznr.josm.plugins.elevation.gui.actions.AddGlobalElevationLayerAction;
 import hhtznr.josm.plugins.elevation.gui.actions.GeoTiffSyncIndexFromDiskAction;
 import hhtznr.josm.plugins.elevation.gui.actions.KeyColFinderAction;
 import hhtznr.josm.plugins.elevation.gui.actions.OpenGeoTiffAction;
@@ -69,7 +69,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
 
     private final OpenGeoTiffAction openGeoTiffAction;
     private final GeoTiffSyncIndexFromDiskAction geoTiffSyncIndexAction;
-    private final AddSrtmElevationLayerAction addElevationLayerAction;
+    private final AddGlobalElevationLayerAction addElevationLayerAction;
     private final AddGeoTiffEnvelopeLayerAction addGeoTiffEnvelopeLayerAction;
     private final TopographicIsolationFinderAction isolationFinderAction;
     private final KeyColFinderAction keyColFinderAction;
@@ -109,7 +109,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         openGeoTiffAction.setEnabled(false);
         MainMenu.add(MainApplication.getMenu().fileMenu, openGeoTiffAction, MainMenu.WINDOW_MENU_GROUP.ALWAYS);
 
-        addElevationLayerAction = new AddSrtmElevationLayerAction(this);
+        addElevationLayerAction = new AddGlobalElevationLayerAction(this);
         addElevationLayerAction.setEnabled(false);
         MainMenu.add(MainApplication.getMenu().imagerySubMenu, addElevationLayerAction,
                 MainMenu.WINDOW_MENU_GROUP.ALWAYS);
@@ -295,7 +295,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         addLocalElevationLabel(newFrame);
         // newFrame is null if the map was active and the last layer is closed
         if (newFrame != null) {
-            setSrtmElevationLayerEnabled(ElevationPreferences.getGlobalElevationLayerEnabled());
+            setGlobalElevationLayerEnabled(ElevationPreferences.getGlobalElevationLayerEnabled());
             setGeoTiffEnvelopeLayerEnabled(ElevationPreferences.getGeoTiffEnvelopeLayerEnabled(), false);
         }
     }
@@ -414,7 +414,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
      * @param enabled If {@code true}, the layer is enabled. If {@code false}, the
      *                layer is disabled.
      */
-    public void setSrtmElevationLayerEnabled(boolean enabled) {
+    public void setGlobalElevationLayerEnabled(boolean enabled) {
         MapFrame mapFrame = MainApplication.getMap();
 
         if (enabled) {

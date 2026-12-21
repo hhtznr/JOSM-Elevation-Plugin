@@ -75,7 +75,7 @@ public class GlobalElevationLayer extends ElevationLayer implements ElevationDat
             int contourLineIsostep, float contourLineStrokeWidth, Coloring.Scheme contourLineColoringScheme,
             Color contourLineConstantColor, int hillshadeAltitude, int hillshadeAzimuth, short lowerCutoffElevation,
             short upperCutoffElevation) {
-        super("Global Elevation Layer", ImageProvider.get("layers", "elevation_srtm.svg"), contourLineIsostep,
+        super("Global Elevation Layer", ImageProvider.get("layers", "elevation_global.svg"), contourLineIsostep,
                 contourLineStrokeWidth, contourLineColoringScheme, contourLineConstantColor, lowerCutoffElevation,
                 upperCutoffElevation, ElevationPreferences.getGlobalContourLinesEnabled(),
                 ElevationPreferences.getGlobalLowestAndHighestPointsEnabled());

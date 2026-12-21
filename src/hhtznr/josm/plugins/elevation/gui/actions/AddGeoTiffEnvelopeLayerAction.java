@@ -24,7 +24,7 @@ public class AddGeoTiffEnvelopeLayerAction extends JosmAction {
      * @param plugin The elevation plugin.
      */
     public AddGeoTiffEnvelopeLayerAction(ElevationPlugin plugin) {
-        super("Add GeoTIFF overview layer", "layers/elevation_geotiff.svg",
+        super("Add GeoTIFF overview layer", "layers/elevation_geotiff_overview.svg",
                 "(Re-)add the GeoTIFF overview layer which displays the envelopes of local GeoTIFF images", null, true,
                 "geotiff-overview-add-layer", false);
         this.plugin = plugin;

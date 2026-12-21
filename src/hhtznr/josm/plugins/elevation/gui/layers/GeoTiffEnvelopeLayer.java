@@ -148,7 +148,7 @@ public class GeoTiffEnvelopeLayer extends Layer implements GeoTiffElevationDataP
 
     @Override
     public Icon getIcon() {
-        return ImageProvider.get("layers", "elevation_geotiff.svg");
+        return ImageProvider.get("layers", "elevation_geotiff_overview.svg");
     }
 
     @Override

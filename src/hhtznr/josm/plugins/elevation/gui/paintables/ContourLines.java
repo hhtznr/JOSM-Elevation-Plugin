@@ -12,7 +12,6 @@ import hhtznr.josm.plugins.elevation.data.ElevationGridView;
 import hhtznr.josm.plugins.elevation.data.LowestAndHighestElevation;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLon2EastNorthProjectionCache;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonLine;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.math.MarchingSquares;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
@@ -380,24 +379,6 @@ public class ContourLines extends AbstractElevationGridPaintable {
             isostep = newIsostep;
             return true;
         }
-    }
-
-    /**
-     * Returns the step between two adjacent raster points in latitude or longitude
-     * direction.
-     *
-     * @return The step in arc-seconds between two adjacent raster points in
-     *         latitude or longitude direction.
-     */
-    @Deprecated
-    public double getSrtmLatLonStep() {
-        // TODO: Resolve this temporary compatibility workaround
-        // This is safe as long as the constructor requires LatLonElevationTileGridView
-        if (elevationGridView instanceof LatLonElevationTileGridView) {
-            return ((LatLonElevationTileGridView) elevationGridView).getLatLonStep();
-        }
-        throw new IllegalStateException("This compatibility method can only be used with an instance of "
-                + LatLonElevationTileGridView.class.toString());
     }
 
     /**

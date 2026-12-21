@@ -320,18 +320,6 @@ public class LatLonElevationTileGridView extends ElevationTileGridView {
         return new int[] { latIndex, lonIndex };
     }
 
-    /**
-     * Returns the step between two adjacent raster points in latitude or longitude
-     * direction.
-     *
-     * @return The step in arc-seconds between two adjacent raster points in
-     *         latitude or longitude direction.
-     */
-    @Deprecated
-    public double getLatLonStep() {
-        return Math.max(getLatSampleInterval(), getLonSampleInterval());
-    }
-
     @Override
     public double getLatSampleInterval() {
         return 1.0 / tileLatLength;

@@ -8,7 +8,6 @@ import org.openstreetmap.josm.data.Bounds;
 
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.tilegrid.ElevationTileGridView;
-import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 import hhtznr.josm.plugins.elevation.math.Hillshade;
 import hhtznr.josm.plugins.elevation.util.IncrementalNumberedNameCreator;
 
@@ -94,18 +93,5 @@ public class HillshadeImageTile extends AbstractElevationGridPaintable {
     @Override
     public Bounds getBounds() {
         return bounds;
-    }
-
-    /**
-     * Returns the step between two adjacent raster points in latitude or longitude
-     * direction.
-     *
-     * @return The step in arc-seconds between two adjacent raster points in
-     *         latitude or longitude direction.
-     */
-    public double getLatLonStep() {
-        // TODO: Resolve this temporary compatibility workaround
-        // This is safe as long as the constructor requires LatLonElevationTileGridView
-        return ((LatLonElevationTileGridView) elevationGridView).getLatLonStep();
     }
 }

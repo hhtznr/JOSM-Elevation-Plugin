@@ -74,24 +74,4 @@ public class ElevationRaster extends AbstractElevationGridPaintable {
     public LatLonEle getLatLonEle(int latIndex, int lonIndex) {
         return elevationGridView.toLatLonEle(latIndex, lonIndex);
     }
-
-    /**
-     * Returns the step between two adjacent raster points in latitude or longitude
-     * direction.
-     *
-     * @return The step in arc-seconds between two adjacent raster points in
-     *         latitude or longitude direction.
-     */
-    public double getLatLonStep() {
-        // TODO: Resolve this temporary compatibility workaround
-        // This is safe as long as the constructor requires LatLonElevationTileGridView
-        if (elevationGridView instanceof LatLonElevationTileGridView) {
-            // TODO: Resolve this temporary compatibility workaround
-            // This is safe as long as the constructor requires LatLonElevationTileGridView
-            LatLonElevationTileGridView elevationTileGridView = (LatLonElevationTileGridView) elevationGridView;
-            return elevationTileGridView.getLatLonStep();
-        }
-        throw new IllegalStateException(
-                "Method is only applicable to an instance of " + LatLonElevationTileGridView.class.toString());
-    }
 }

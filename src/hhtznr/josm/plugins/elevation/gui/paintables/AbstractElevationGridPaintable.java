@@ -4,6 +4,7 @@ import org.openstreetmap.josm.data.Bounds;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.data.ElevationGridView;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridView;
 
 /**
  * Abstract superclass of paintable objects obtained from an
@@ -78,5 +79,23 @@ public abstract class AbstractElevationGridPaintable extends ElevationDataConsum
      */
     public boolean isInvalidated() {
         return invalidated;
+    }
+
+    /**
+     * Returns the maximum value of the interval between two adjacent elevation
+     * samples in latitude or longitude direction.
+     *
+     * @return The maximum value of the interval in arc-seconds between two adjacent
+     *         elevation samples in latitude or longitude direction.
+     */
+    public double getMaxLatLonInterval() {
+        // TODO: Resolve this temporary compatibility workaround
+        // This is safe as long as the constructor requires LatLonElevationTileGridView
+        if (elevationGridView instanceof LatLonElevationTileGridView) {
+            LatLonElevationTileGridView elevationTileGridView = (LatLonElevationTileGridView) elevationGridView;
+            return Math.max(elevationTileGridView.getLatSampleInterval(), elevationTileGridView.getLonSampleInterval());
+        }
+        throw new IllegalStateException(
+                "Method is only applicable to an instance of " + LatLonElevationTileGridView.class.toString());
     }
 }

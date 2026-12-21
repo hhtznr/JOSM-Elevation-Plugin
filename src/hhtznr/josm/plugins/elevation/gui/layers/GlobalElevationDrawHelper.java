@@ -213,7 +213,7 @@ public class GlobalElevationDrawHelper implements MapViewPaintable.LayerPainter,
                 || hillshadeAzimuth != layerHillshadeAzimuth;
         boolean clipBoundsNotCoveredByHillshade = hillshadeImageTile == null || hillshadeParametersChanged
                 || !CoordinateUtil.doBoundsContainWithExtraSpace(hillshadeImageTile.getBounds(), clipBounds,
-                        2 * hillshadeImageTile.getLatLonStep());
+                        2 * hillshadeImageTile.getMaxLatLonInterval());
 
         if (clipBoundsNotCoveredByHillshade || hillshadeParametersChanged) {
             Bounds scaledBounds = CoordinateUtil.getScaledBounds(clipBounds, BOUNDS_SCALE_FACTOR);
@@ -309,7 +309,7 @@ public class GlobalElevationDrawHelper implements MapViewPaintable.LayerPainter,
                 || upperCutoffElevation != layerUpperCutoffElevation;
         if (currentContourLines == null || hasPendingContourLines() || contourLineSettingsChanged
                 || !CoordinateUtil.doBoundsContainWithExtraSpace(currentContourLines.getBounds(), clipBounds,
-                        currentContourLines.getSrtmLatLonStep())) {
+                        currentContourLines.getMaxLatLonInterval())) {
 
             contourLineIsostep = layerContourLineIsostep;
             lowerCutoffElevation = layerLowerCutoffElevation;
@@ -371,7 +371,7 @@ public class GlobalElevationDrawHelper implements MapViewPaintable.LayerPainter,
 
     private synchronized void drawElevationRaster(MapViewGraphics graphics, Bounds clipBounds) {
         if (elevationRaster == null || !CoordinateUtil.doBoundsContainWithExtraSpace(elevationRaster.getBounds(),
-                clipBounds, elevationRaster.getLatLonStep())) {
+                clipBounds, elevationRaster.getMaxLatLonInterval())) {
             Bounds scaledBounds = CoordinateUtil.getScaledBounds(clipBounds, BOUNDS_SCALE_FACTOR);
             refreshElevationRaster(scaledBounds);
             if (elevationRaster == null) {

@@ -68,14 +68,15 @@ public class CopernicusDtedFileReader extends DtedFileReader {
         Optional<CopernicusTileSourceInfo> tileInfo = CopernicusTileSourceInfoStore.read(zipFilePath);
         if (tileInfo.isEmpty()) {
             // Metadata is mandatory. Therefore, throw an exception.
-            throw new InvalidElevationDataException(
+            throw new InvalidCopernicusDtedMetadataException(
                     "Tile info sidecar file '" + CopernicusTileSourceInfoStore.getInfoPathFor(zipFilePath)
                             + "' is missing, unreadable or incomplete.");
         }
 
         if (!CopernicusTileSourceInfoStore.isConsistent(zipFilePath, tileInfo.get())) {
-            throw new InvalidElevationDataException("File size of '" + zipFilePath.toAbsolutePath().toString()
-                    + "' is not consistent with file size from metadata.");
+            throw new InvalidCopernicusDtedMetadataException(
+                    "File size of '" + zipFilePath.toAbsolutePath().toString()
+                            + "' is not consistent with file size from metadata.");
         }
 
         String dtedFileName = CopernicusDtedFiles.toCopernicusFileName(tileId, productType);

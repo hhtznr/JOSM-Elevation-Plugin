@@ -389,6 +389,7 @@ public class ContourLines extends AbstractElevationGridPaintable {
      * @return The step in arc-seconds between two adjacent raster points in
      *         latitude or longitude direction.
      */
+    @Deprecated
     public double getSrtmLatLonStep() {
         // TODO: Resolve this temporary compatibility workaround
         // This is safe as long as the constructor requires LatLonElevationTileGridView

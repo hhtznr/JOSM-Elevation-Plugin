@@ -30,7 +30,6 @@ import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
 import hhtznr.josm.plugins.elevation.data.coordinate.CoordinateUtil;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.gui.paintables.ContourLines;
 import hhtznr.josm.plugins.elevation.gui.paintables.ElevationRaster;
 import hhtznr.josm.plugins.elevation.gui.paintables.HillshadeImageTile;
@@ -332,20 +331,19 @@ public class GlobalElevationDrawHelper implements MapViewPaintable.LayerPainter,
             return;
         }
 
-        short minEle = lowerCutoffElevation;
-        short maxEle = upperCutoffElevation;
+        double minEle = lowerCutoffElevation;
+        double maxEle = upperCutoffElevation;
         boolean useFalseColor = false;
         if (layerContourLineColoringScheme == Coloring.Scheme.FALSE_COLOR) {
             if (lowestAndHighestPoints == null || !lowestAndHighestPoints.getBounds().equals(clipBounds)) {
                 refreshLowestAndHighestPoints(clipBounds);
             }
             if (lowestAndHighestPoints != null) {
-                short lowestElevation = (short) lowestAndHighestPoints.getLowestElevation();
-                short highestElevation = (short) lowestAndHighestPoints.getHighestElevation();
-                if (lowestElevation != SrtmTile.SRTM_DATA_VOID && highestElevation != SrtmTile.SRTM_DATA_VOID
-                        && lowestElevation != highestElevation) {
-                    minEle = (short) Math.max(minEle, lowestElevation);
-                    maxEle = (short) Math.min(maxEle, highestElevation);
+                double lowestElevation = lowestAndHighestPoints.getLowestElevation();
+                double highestElevation = lowestAndHighestPoints.getHighestElevation();
+                if (lowestAndHighestPoints.hasValidElevations() && lowestElevation != highestElevation) {
+                    minEle = Math.max(minEle, lowestElevation);
+                    maxEle = Math.min(maxEle, highestElevation);
                     useFalseColor = true;
                 }
             }
@@ -470,9 +468,9 @@ public class GlobalElevationDrawHelper implements MapViewPaintable.LayerPainter,
             lowestPixels.add(p);
         }
         String textLowestElevation = "";
-        short lowestElevation = (short) lowestAndHighestPoints.getLowestElevation();
-        if (lowestElevation != SrtmTile.SRTM_DATA_VOID) {
-            textLowestElevation = Short.toString(lowestElevation);
+        double lowestElevation = lowestAndHighestPoints.getLowestElevation();
+        if (LatLonEle.isValidEle(lowestElevation)) {
+            textLowestElevation = Long.toString(Math.round(lowestElevation));
         }
         int maxHighestPoints = Math.min(highestPoints.size(),
                 ElevationPreferences.MAX_RENDERED_LOWEST_OR_HIGHEST_POINTS);
@@ -483,9 +481,9 @@ public class GlobalElevationDrawHelper implements MapViewPaintable.LayerPainter,
             highestPixels.add(p);
         }
         String textHighestElevation = "";
-        short highestElevation = (short) lowestAndHighestPoints.getHighestElevation();
-        if (highestElevation != SrtmTile.SRTM_DATA_VOID) {
-            textHighestElevation = Short.toString(highestElevation);
+        double highestElevation = lowestAndHighestPoints.getHighestElevation();
+        if (LatLonEle.isValidEle(highestElevation)) {
+            textHighestElevation = Long.toString(Math.round(highestElevation));
         }
 
         // The size of the marker of an elevation data point in display coordinates

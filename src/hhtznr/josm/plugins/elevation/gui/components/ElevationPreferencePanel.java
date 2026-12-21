@@ -295,10 +295,9 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         tfGeoTiffDirectory.setEditable(false);
         btSelectGeoTiffDirectory.addActionListener(event -> showGeoTiffDirectoryChooser());
 
+        buildCopernicusCredentialsPanel();
         buildEarthdataCredentialsPanel();
         buildEarthdataAuthBearerPanel();
-
-        buildCopernicusCredentialsPanel();
 
         JMultilineLabel labelDataSources = buildLabelDataSources();
 
@@ -503,6 +502,31 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.weightx = 1.0;
         pnl.add(new JSeparator(SwingConstants.HORIZONTAL), gc);
 
+        // Row "Copernicus auto-download enabled"
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.NONE;
+        gc.gridwidth = GBC.REMAINDER;
+        pnl.add(cbCopernicusEnableAutoDownload, gc);
+
+        // Row "Copernicus notes"
+        gc.gridy++;
+        gc.fill = GBC.HORIZONTAL;
+        pnl.add(lblCopernicusNotes, gc);
+
+        // Row "Copernicus auth data panel"
+        gc.gridy++;
+        gc.fill = GBC.BOTH;
+        pnl.add(pnlCopernicusPasswordAuth, gc);
+
+        // Separator before next section
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnl.add(new JSeparator(SwingConstants.HORIZONTAL), gc);
+
         // Row "Earthdata auto-download enabled"
         gc.gridy++;
         gc.gridx = 0;
@@ -523,31 +547,6 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.gridy++;
         gc.fill = GBC.BOTH;
         pnl.add(pnlEarthdataAuthData, gc);
-
-        // Separator before next section
-        gc.gridy++;
-        gc.gridx = 0;
-        gc.fill = GBC.HORIZONTAL;
-        gc.gridwidth = GBC.REMAINDER;
-        gc.weightx = 1.0;
-        pnl.add(new JSeparator(SwingConstants.HORIZONTAL), gc);
-
-        // Row "Copernicus auto-download enabled"
-        gc.gridy++;
-        gc.gridx = 0;
-        gc.fill = GBC.NONE;
-        gc.gridwidth = GBC.REMAINDER;
-        pnl.add(cbCopernicusEnableAutoDownload, gc);
-
-        // Row "Copernicus notes"
-        gc.gridy++;
-        gc.fill = GBC.HORIZONTAL;
-        pnl.add(lblCopernicusNotes, gc);
-
-        // Row "Copernicus auth data panel"
-        gc.gridy++;
-        gc.fill = GBC.BOTH;
-        pnl.add(pnlCopernicusPasswordAuth, gc);
 
         // Separator before next section
         gc.gridy++;
@@ -696,6 +695,60 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         return pnl;
     }
 
+    private void buildCopernicusCredentialsPanel() {
+        GBC gc = GBC.std();
+
+        // Credentials panel
+        // Row "User name"
+        gc.gridy = 0;
+        gc.gridx = 0;
+        gc.insets = new Insets(5, 5, 0, 0);
+        gc.fill = GBC.NONE;
+        gc.gridwidth = 1;
+        gc.weightx = 0.0;
+        pnlCopernicusPasswordAuth.add(lblCopernicusUserName, gc);
+
+        gc.gridx++;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnlCopernicusPasswordAuth.add(tfCopernicusUserName, gc);
+
+        // Row "Password"
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.NONE;
+        gc.gridwidth = 1;
+        gc.weightx = 0.0;
+        pnlCopernicusPasswordAuth.add(lblCopernicusPassword, gc);
+
+        gc.gridx++;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnlCopernicusPasswordAuth.add(tfCopernicusPassword, gc);
+
+        // Button "Remove credentials"
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.NONE;
+        gc.gridwidth = 1;
+        gc.weightx = 0.0;
+        pnlCopernicusPasswordAuth.add(new JPanel(), gc);
+
+        gc.gridx++;
+        gc.fill = GBC.NONE;
+        gc.gridwidth = 1;
+        gc.weightx = 0.0;
+        pnlCopernicusPasswordAuth.add(btnCopernicusTestAuth, gc);
+
+        gc.gridx++;
+        gc.fill = GBC.NONE;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnlCopernicusPasswordAuth.add(btnCopernicusRemoveCredentials, gc);
+    }
+
     private void buildEarthdataCredentialsPanel() {
         GBC gc = GBC.std();
 
@@ -790,60 +843,6 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
         pnlEarthdataAuthBearer.add(new JPanel(), gc);
-    }
-
-    private void buildCopernicusCredentialsPanel() {
-        GBC gc = GBC.std();
-
-        // Credentials panel
-        // Row "User name"
-        gc.gridy = 0;
-        gc.gridx = 0;
-        gc.insets = new Insets(5, 5, 0, 0);
-        gc.fill = GBC.NONE;
-        gc.gridwidth = 1;
-        gc.weightx = 0.0;
-        pnlCopernicusPasswordAuth.add(lblCopernicusUserName, gc);
-
-        gc.gridx++;
-        gc.fill = GBC.HORIZONTAL;
-        gc.gridwidth = GBC.REMAINDER;
-        gc.weightx = 1.0;
-        pnlCopernicusPasswordAuth.add(tfCopernicusUserName, gc);
-
-        // Row "Password"
-        gc.gridy++;
-        gc.gridx = 0;
-        gc.fill = GBC.NONE;
-        gc.gridwidth = 1;
-        gc.weightx = 0.0;
-        pnlCopernicusPasswordAuth.add(lblCopernicusPassword, gc);
-
-        gc.gridx++;
-        gc.fill = GBC.HORIZONTAL;
-        gc.gridwidth = GBC.REMAINDER;
-        gc.weightx = 1.0;
-        pnlCopernicusPasswordAuth.add(tfCopernicusPassword, gc);
-
-        // Button "Remove credentials"
-        gc.gridy++;
-        gc.gridx = 0;
-        gc.fill = GBC.NONE;
-        gc.gridwidth = 1;
-        gc.weightx = 0.0;
-        pnlCopernicusPasswordAuth.add(new JPanel(), gc);
-
-        gc.gridx++;
-        gc.fill = GBC.NONE;
-        gc.gridwidth = 1;
-        gc.weightx = 0.0;
-        pnlCopernicusPasswordAuth.add(btnCopernicusTestAuth, gc);
-
-        gc.gridx++;
-        gc.fill = GBC.NONE;
-        gc.gridwidth = GBC.REMAINDER;
-        gc.weightx = 1.0;
-        pnlCopernicusPasswordAuth.add(btnCopernicusRemoveCredentials, gc);
     }
 
     private JPanel buildGeoTiffEnvelopeLayerPanel() {

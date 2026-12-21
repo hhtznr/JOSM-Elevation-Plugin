@@ -399,11 +399,11 @@ public class LatLonElevationTileCacheEntry {
                         status = LatLonElevationTileCacheEntry.Status.FILE_MISSING;
                     }
 
-                    // If an SRTM file with the data exists on disk, read it in
+                    // If an elevation data file with the data exists on disk, read it in
                     if (elevationFile != null) {
                         Logging.info("Elevation: Caching data of elevation tile " + sourceFormatTileId + " from file "
                                 + elevationFile.toString());
-                        // Read the SRTM file as task in a separate thread
+                        // Read the elevation file as task in a separate thread
                         status = LatLonElevationTileCacheEntry.Status.READING_SCHEDULED;
                         try {
                             Future<LatLonElevationGridTile> readFuture = readElevationFile(dataSource);
@@ -424,6 +424,7 @@ public class LatLonElevationTileCacheEntry {
                             }
                         }
                     }
+
                     // If auto-downloading files is enabled, try to download the missing file
                     else if (dataSource.canAutoDownload()) {
                         status = LatLonElevationTileCacheEntry.Status.DOWNLOAD_SCHEDULED;

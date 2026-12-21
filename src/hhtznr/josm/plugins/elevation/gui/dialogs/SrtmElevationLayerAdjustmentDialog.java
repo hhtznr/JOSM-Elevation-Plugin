@@ -24,7 +24,7 @@ import org.openstreetmap.josm.tools.GBC;
 import hhtznr.josm.plugins.elevation.ElevationPlugin;
 import hhtznr.josm.plugins.elevation.ElevationPluginTexts;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.gui.components.ColorChooserButton;
 import hhtznr.josm.plugins.elevation.gui.components.UIFactory;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
@@ -43,12 +43,12 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
     private final SrtmElevationLayer elevationLayer;
 
     // General
-    private final JosmComboBox<SrtmTile.Type> comboBoxSRTMType = new JosmComboBox<>(
-            new SrtmTile.Type[] { SrtmTile.Type.SRTM1, SrtmTile.Type.SRTM3 });
+    private final JosmComboBox<LatLonElevationGridTile.SpatialResolution> comboBoxSpatialResolution = new JosmComboBox<>(
+            new LatLonElevationGridTile.SpatialResolution[] { LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1,
+                    LatLonElevationGridTile.SpatialResolution.ARC_SECOND_3 });
     private final JSpinner spRenderingLimit = UIFactory.createSpinner(
             ElevationPreferences.getSrtmElevationLayerRenderingLimit(),
-            ElevationPreferences.MIN_SRTM_LAYER_RENDERING_LIMIT,
-            ElevationPreferences.MAX_SRTM_LAYER_RENDERING_LIMIT,
+            ElevationPreferences.MIN_SRTM_LAYER_RENDERING_LIMIT, ElevationPreferences.MAX_SRTM_LAYER_RENDERING_LIMIT,
             ElevationPreferences.INCR_SRTM_LAYER_RENDERING_LIMIT);
 
     // Contour lines
@@ -73,9 +73,9 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
     private final ColorChooserButton btnStrokeColor;
 
     // Hillshade
-    private final JSpinner spHillshadeAltitude = UIFactory.createSpinner(ElevationPreferences.getSrtmHillshadeAltitude(),
-            ElevationPreferences.MIN_HILLSHADE_ALTITUDE, ElevationPreferences.MAX_HILLSHADE_ALTITUDE,
-            ElevationPreferences.INCR_HILLSHADE_ALTITUDE);
+    private final JSpinner spHillshadeAltitude = UIFactory.createSpinner(
+            ElevationPreferences.getSrtmHillshadeAltitude(), ElevationPreferences.MIN_HILLSHADE_ALTITUDE,
+            ElevationPreferences.MAX_HILLSHADE_ALTITUDE, ElevationPreferences.INCR_HILLSHADE_ALTITUDE);
 
     private final JSpinner spHillshadeAzimuth = UIFactory.createSpinner(ElevationPreferences.getSrtmHillshadeAzimuth(),
             ElevationPreferences.MIN_HILLSHADE_AZIMUTH, ElevationPreferences.MAX_HILLSHADE_AZIMUTH,
@@ -89,13 +89,13 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
      * @param layer  The elevation layer.
      */
     public SrtmElevationLayerAdjustmentDialog(Component parent, SrtmElevationLayer layer) {
-        super(parent, "SRTM Elevation Layer Adjustment", new String[] { tr("Refresh"), tr("Close") }, false, false);
+        super(parent, "Global Elevation Layer Adjustment", new String[] { tr("Refresh"), tr("Close") }, false, false);
         // Set the icon of the close button via the superclass method
         setButtonIcons("dialogs/refresh.svg", "misc/close.svg");
 
         elevationLayer = layer;
 
-        comboBoxSRTMType.setSelectedItem(ElevationPreferences.getSrtmType());
+        comboBoxSpatialResolution.setSelectedItem(ElevationPreferences.getSpatialResolution());
 
         spRenderingLimit.setToolTipText(ElevationPluginTexts.TOOL_TIP_LAYER_RENDERING_LIMIT);
         spUpperCutoffValue.setToolTipText(ElevationPluginTexts.TOOL_TIP_UPPER_CUTOFF_ELEVATION);
@@ -130,17 +130,17 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
         gc.weightx = 1.0;
         pnl.add(labelSectionGeneral, gc);
 
-        // Row "SRTM Type"
+        // Row "Spatial resolution"
         gc.gridy++;
         gc.gridx = 0;
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(new JLabel("SRTM Type:"), gc);
+        pnl.add(new JLabel("Spatial Resolution:"), gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
-        pnl.add(comboBoxSRTMType, gc);
+        pnl.add(comboBoxSpatialResolution, gc);
 
         gc.gridx++;
         gc.gridwidth = GBC.REMAINDER;
@@ -343,7 +343,8 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
     }
 
     private void refreshLayer() {
-        SrtmTile.Type srtmType = (SrtmTile.Type) comboBoxSRTMType.getSelectedItem();
+        LatLonElevationGridTile.SpatialResolution spatialResolution = (LatLonElevationGridTile.SpatialResolution) comboBoxSpatialResolution
+                .getSelectedItem();
         double renderingLimit = (Double) spRenderingLimit.getValue();
         int isostep = (Integer) spIsostep.getValue();
         short upperCutoff = ((Integer) spUpperCutoffValue.getValue()).shortValue();
@@ -361,8 +362,7 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
         Color color = btnStrokeColor.getSelectedColor();
         int hillshadeAltitude = (Integer) spHillshadeAltitude.getValue();
         int hillshadeAzimuth = (Integer) spHillshadeAzimuth.getValue();
-        // TODO: Replace SRTM-specific implementation by generic solution
-        elevationLayer.getElevationDataProvider().setSpatialResolution(SrtmTile.getSpatialResolution(srtmType));
+        elevationLayer.getElevationDataProvider().setSpatialResolution(spatialResolution);
         elevationLayer.setRenderingLimit(renderingLimit);
         elevationLayer.setContourLineIsostep(isostep);
         elevationLayer.setLowerCutoffElevation(lowerCutoff);
@@ -372,7 +372,8 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
         elevationLayer.setContourLineConstantColor(color);
         elevationLayer.setHillshadeIllumination(hillshadeAltitude, hillshadeAzimuth);
         elevationLayer.triggerRepaint();
-        // Also update the maximum map dimensions of the map view elevation data consumer
+        // Also update the maximum map dimensions of the map view elevation data
+        // consumer
         MapViewElevationDataConsumer mapViewElevationDataConsumer = ElevationPlugin.getMapViewElevationDataConsumer();
         // Generally, it should not be null if the ElevationLayer is not null
         if (mapViewElevationDataConsumer != null) {

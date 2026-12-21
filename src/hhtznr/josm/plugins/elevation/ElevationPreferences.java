@@ -53,6 +53,12 @@ public class ElevationPreferences {
     public static final String LEGACY_ELEVATION_ENABLED = "elevation.enabled";
 
     /**
+     * Former property key for the preferred SRTM type. Replace by
+     * {@link #SPATIAL_RESOLUTION}.
+     */
+    public static final String LEGACY_SRTM_TYPE = "elevation.srtm.type.preferred";
+
+    /**
      * Default path, where elevation data is stored.
      */
     public static final Path DEFAULT_ELEVATION_DIRECTORY = Paths
@@ -126,14 +132,14 @@ public class ElevationPreferences {
             .get(DEFAULT_COPERNICUS_DEM_DIRECTORY.toString(), CopernicusDtedFiles.COPERNICUS_DTED_GLO_90_DATASET_ID);
 
     /**
-     * Property key for SRTM type.
+     * Property key for the spatial resolution.
      */
-    public static final String SRTM_TYPE = "elevation.srtm.type.preferred";
+    public static final String SPATIAL_RESOLUTION = "elevation.global.resolution.preferred";
 
     /**
-     * Default property value for the SRTM type.
+     * Default property value for the spatial resolution.
      */
-    private static final SrtmTile.Type DEFAULT_SRTM_TYPE = SrtmTile.Type.SRTM1;
+    private static final LatLonElevationGridTile.SpatialResolution DEFAULT_SPATIAL_RESOLUTION_TYPE = LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1;
 
     /**
      * Property key for defining the elevation interpolation method.
@@ -799,22 +805,32 @@ public class ElevationPreferences {
     }
 
     /**
-     * Returns the SRTM type.
+     * Removes the legacy 'SRTM type' preference from the settings.
      *
-     * @return The SRTM type, {@code SRTM1} or {@code SRTM3}.
+     * @return {@code true} if the value has changed.
      */
-    public static SrtmTile.Type getSrtmType() {
-        return SrtmTile.Type.fromString(Config.getPref().get(SRTM_TYPE, DEFAULT_SRTM_TYPE.toString()));
+    public static boolean removeSrtmTypePreference() {
+        return Config.getPref().put(LEGACY_SRTM_TYPE, null);
     }
 
     /**
-     * Sets the specified SRTM type in the settings.
+     * Returns the spatial resolution used by default.
      *
-     * @param type The SRTM type.
-     * @return {@code true} if the SRTM type has changed.
+     * @return The spatial resolution.
      */
-    public static boolean setSrtmType(SrtmTile.Type type) {
-        return Config.getPref().put(SRTM_TYPE, type.toString());
+    public static LatLonElevationGridTile.SpatialResolution getSpatialResolution() {
+        return LatLonElevationGridTile.SpatialResolution
+                .fromString(Config.getPref().get(SPATIAL_RESOLUTION, DEFAULT_SPATIAL_RESOLUTION_TYPE.toString()));
+    }
+
+    /**
+     * Sets the spatial resolution used by default in the settings.
+     *
+     * @param resolution The spatial resolution.
+     * @return {@code true} if the spatial resolution has changed.
+     */
+    public static boolean setSpatialResolution(LatLonElevationGridTile.SpatialResolution resolution) {
+        return Config.getPref().put(SPATIAL_RESOLUTION, resolution.toString());
     }
 
     /**
@@ -1453,7 +1469,7 @@ public class ElevationPreferences {
      * @return The elevation data sources.
      */
     public static List<ElevationDataSource> getElevationDataSources() {
-        if (getSrtmType() == SrtmTile.Type.SRTM1) {
+        if (getSpatialResolution() == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
             return ELEVATION_DATA_SOURCES_ARC_SECOND_1;
         }
         return ELEVATION_DATA_SOURCES_ARC_SECOND_3;

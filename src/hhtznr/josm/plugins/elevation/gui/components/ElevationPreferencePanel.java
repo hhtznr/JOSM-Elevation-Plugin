@@ -47,7 +47,6 @@ import org.openstreetmap.josm.tools.OpenBrowser;
 
 import hhtznr.josm.plugins.elevation.ElevationPluginTexts;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedDownloader;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
@@ -79,61 +78,78 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         }
     }
 
-    // SRTM Elevation Layer
-    private final JosmComboBox<SrtmTile.Type> cbSrtmType = new JosmComboBox<>(
-            new SrtmTile.Type[] { SrtmTile.Type.SRTM1, SrtmTile.Type.SRTM3 });
+    // Global Elevation Layer
+    private final JosmComboBox<LatLonElevationGridTile.SpatialResolution> cbSpatialResolution = new JosmComboBox<>(
+            new LatLonElevationGridTile.SpatialResolution[] { LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1,
+                    LatLonElevationGridTile.SpatialResolution.ARC_SECOND_3 });
 
-    private final JosmComboBox<LatLonElevationGridTile.Interpolation> cbSrtmInterpolation = new JosmComboBox<>(
+    private final JosmComboBox<LatLonElevationGridTile.Interpolation> cbInterpolation = new JosmComboBox<>(
             LatLonElevationGridTile.Interpolation.values());
 
-    private final JLabel lblSrtmCacheSize = new JLabel("Target Size of In-Memory SRTM Tile Cache:");
-    private final JSpinner spSrtmCacheSize = UIFactory.createSpinner(
+    private final JLabel lblTileCacheSize = new JLabel("Target Size of In-Memory Tile Cache:");
+    private final JSpinner spTileCacheSize = UIFactory.createSpinner(
             ElevationPreferences.getElevationTileCacheSizeLimit(), ElevationPreferences.MIN_TILE_CACHE_SIZE_LIMIT,
             ElevationPreferences.MAX_TILE_CACHE_SIZE_LIMIT, ElevationPreferences.INCR_TILE_CACHE_SIZE_LIMIT);
 
-    private final JCheckBox cbEnableSrtmElevationLayer = new JCheckBox("Enable SRTM Elevation Visualization Layer");
+    private final JCheckBox cbEnableGlobalElevationLayer = new JCheckBox("Enable Global Elevation Visualization Layer");
 
-    private final JLabel lblSrtmRenderingLimit = new JLabel("SRTM Layer Rendering Map Size Limit:");
-    private final JSpinner spSrtmRenderingLimit = UIFactory.createSpinner(
+    private final JLabel lblGlobalLayerRenderingLimit = new JLabel("Layer Rendering Map Size Limit:");
+    private final JSpinner spGlobalLayerRenderingLimit = UIFactory.createSpinner(
             ElevationPreferences.getSrtmElevationLayerRenderingLimit(),
             ElevationPreferences.MIN_SRTM_LAYER_RENDERING_LIMIT, ElevationPreferences.MAX_SRTM_LAYER_RENDERING_LIMIT,
             ElevationPreferences.INCR_SRTM_LAYER_RENDERING_LIMIT);
-    private final JLabel lblSrtmRenderingLimitUnit = new JLabel("°");
-    private final JLabel lblSrtmIsostep = new JLabel("Contour Line Isostep:");
-    private final JSpinner spSrtmIsostep = UIFactory.createSpinner(ElevationPreferences.getSrtmContourLineIsostep(),
-            ElevationPreferences.MIN_CONTOUR_LINE_ISOSTEP, ElevationPreferences.MAX_CONTOUR_LINE_ISOSTEP,
-            ElevationPreferences.INCR_CONTOUR_LINE_ISOSTEP);
-    private final JLabel lblSrtmIsostepUnit = new JLabel("m");
+    private final JLabel lblGlobalLayerRenderingLimitUnit = new JLabel("°");
+    private final JLabel lblGlobalLayerIsostep = new JLabel("Contour Line Isostep:");
+    private final JSpinner spGlobalLayerIsostep = UIFactory.createSpinner(
+            ElevationPreferences.getSrtmContourLineIsostep(), ElevationPreferences.MIN_CONTOUR_LINE_ISOSTEP,
+            ElevationPreferences.MAX_CONTOUR_LINE_ISOSTEP, ElevationPreferences.INCR_CONTOUR_LINE_ISOSTEP);
+    private final JLabel lblGlobalLayerIsostepUnit = new JLabel("m");
 
-    private final JLabel lblSrtmStrokeWidth = new JLabel("Contour Line Stroke Width:");
+    private final JLabel lblGlobalLayerStrokeWidth = new JLabel("Contour Line Stroke Width:");
 
-    private final JSpinner spSrtmStrokeWidth = UIFactory.createSpinner(
+    private final JSpinner spGlobalLayerStrokeWidth = UIFactory.createSpinner(
             ElevationPreferences.getSrtmContourLineStrokeWidth(), ElevationPreferences.MIN_CONTOUR_LINE_STROKE_WIDTH,
             ElevationPreferences.MAX_CONTOUR_LINE_STROKE_WIDTH, ElevationPreferences.INCR_CONTOUR_LINE_STROKE_WIDTH);
 
-    private final JLabel lblSrtmStrokeWidthUnit = new JLabel("px");
+    private final JLabel lblGlobalLayerStrokeWidthUnit = new JLabel("px");
 
-    private final JLabel lblSrtmContourLineColoring = new JLabel("Contour Line Coloring Scheme:");
+    private final JLabel lblGlobalLayerContourLineColoring = new JLabel("Contour Line Coloring Scheme:");
 
-    private final JosmComboBox<Coloring.Scheme> cbSrtmContourLineColoring = new JosmComboBox<>(
+    private final JosmComboBox<Coloring.Scheme> cbGlobalLayerContourLineColoring = new JosmComboBox<>(
             new Coloring.Scheme[] { Coloring.Scheme.CONSTANT_COLOR, Coloring.Scheme.FALSE_COLOR });
 
-    private final JLabel lblSrtmStrokeColor = new JLabel("Contour Line Constant Color:");
+    private final JLabel lblGlobalLayerStrokeColor = new JLabel("Contour Line Constant Color:");
 
-    private final ColorChooserButton btnSrtmStrokeColor = new ColorChooserButton(this, "Choose Color of Contour Lines",
-            ElevationPreferences.getSrtmContourLineColor());;
+    private final ColorChooserButton btnGlobalLayerStrokeColor = new ColorChooserButton(this,
+            "Choose Color of Contour Lines", ElevationPreferences.getSrtmContourLineColor());;
 
-    private final JLabel lblSrtmHillshadeAltitude = new JLabel("Hillshade Illumination Source Altitude:");
-    private final JSpinner spSrtmHillshadeAltitude = UIFactory.createSpinner(
+    private final JLabel lblGlobaLayerHillshadeAltitude = new JLabel("Hillshade Illumination Source Altitude:");
+    private final JSpinner spGlobalLayerHillshadeAltitude = UIFactory.createSpinner(
             ElevationPreferences.getSrtmHillshadeAltitude(), ElevationPreferences.MIN_HILLSHADE_ALTITUDE,
             ElevationPreferences.MAX_HILLSHADE_ALTITUDE, ElevationPreferences.INCR_HILLSHADE_ALTITUDE);
-    private final JLabel lblSrtmHillshadeAltitudeUnit = new JLabel("°");
+    private final JLabel lblGlobalLayerHillshadeAltitudeUnit = new JLabel("°");
 
-    private final JLabel lblSrtmHillshadeAzimuth = new JLabel("Hillshade Illumination Source Azimuth:");
-    private final JSpinner spSrtmHillshadeAzimuth = UIFactory.createSpinner(
+    private final JLabel lblGlobalLayerHillshadeAzimuth = new JLabel("Hillshade Illumination Source Azimuth:");
+    private final JSpinner spGlobalLayerHillshadeAzimuth = UIFactory.createSpinner(
             ElevationPreferences.getSrtmHillshadeAzimuth(), ElevationPreferences.MIN_HILLSHADE_AZIMUTH,
             ElevationPreferences.MAX_HILLSHADE_AZIMUTH, ElevationPreferences.INCR_HILLSHADE_AZIMUTH);
-    private final JLabel lblSrtmHillshadeAzimuthUnit = new JLabel("°");
+    private final JLabel lblGlobalLayerHillshadeAzimuthUnit = new JLabel("°");
+
+    // Copernicus Data Space Ecosystem (CDSE)
+    private final JCheckBox cbCopernicusEnableAutoDownload = new JCheckBox(
+            "Enable Automatic Downloading of DTED Elevation Data from Copernicus Data Space Ecosystem");
+
+    private final JMultilineLabel lblCopernicusNotes = new JMultilineLabel(I18n.tr(
+            "You need to register as user at <a href=\"{0}\">{1}</a> with request of access to \"General Public Copernicus Contributing Mission\", confirm your e-mail and await confirmation of the access request",
+            ElevationPreferences.COPERNICUS_URL, "Copernicus Data Space Ecosystem (CDSE)"));
+
+    private final JPanel pnlCopernicusPasswordAuth = new AutoSizePanel();
+    private final JLabel lblCopernicusUserName = new JLabel("CDSE User Name:");
+    private final JosmTextField tfCopernicusUserName = new JosmTextField();
+    private final JLabel lblCopernicusPassword = new JLabel("CDSE Password:");
+    private final JosmPasswordField tfCopernicusPassword = new JosmPasswordField();
+    private final JButton btnCopernicusTestAuth = new JButton(new TestCopernicusAuthorizationAction());
+    private final JButton btnCopernicusRemoveCredentials = new JButton(new RemoveCopernicusCredentialsAction());
 
     // NASA Earthdata
     private final JCheckBox cbEarthdataEnableAutoDownload = new JCheckBox(
@@ -159,22 +175,6 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
     private final JLabel lblEarthdataAuthBearer = new JLabel("Earthdata Authorization Bearer Token:");
     private final JosmTextField tfEarthdataAuthBearer = new JosmTextField(70);
     private final JButton btnEarthdataRemoveAuthBearer = new JButton(new RemoveEarthdataAuthBearerAction());
-
-    // Copernicus Data Space Ecosystem (CDSE)
-    private final JCheckBox cbCopernicusEnableAutoDownload = new JCheckBox(
-            "Enable Automatic Downloading of DTED Elevation Data from Copernicus Data Space Ecosystem");
-
-    private final JMultilineLabel lblCopernicusNotes = new JMultilineLabel(I18n.tr(
-            "You need to register as user at <a href=\"{0}\">{1}</a> with request of access to \"General Public Copernicus Contributing Mission\", confirm your e-mail and await confirmation of the access request",
-            ElevationPreferences.COPERNICUS_URL, "Copernicus Data Space Ecosystem (CDSE)"));
-
-    private final JPanel pnlCopernicusPasswordAuth = new AutoSizePanel();
-    private final JLabel lblCopernicusUserName = new JLabel("CDSE User Name:");
-    private final JosmTextField tfCopernicusUserName = new JosmTextField();
-    private final JLabel lblCopernicusPassword = new JLabel("CDSE Password:");
-    private final JosmPasswordField tfCopernicusPassword = new JosmPasswordField();
-    private final JButton btnCopernicusTestAuth = new JButton(new TestCopernicusAuthorizationAction());
-    private final JButton btnCopernicusRemoveCredentials = new JButton(new RemoveCopernicusCredentialsAction());
 
     // GeoTIFF Overview Layer
     private final JCheckBox cbEnableGeoTiffEnvelopeLayer = new JCheckBox("Enable GeoTIFF Overview Layer");
@@ -223,7 +223,7 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         add(buildPreferencePanel(), GBC.eop().anchor(GBC.NORTHWEST).fill(GBC.BOTH));
 
         initFromPreferences();
-        updateSrtmLayerEnabledState();
+        updateGlobalLayerEnabledState();
         updateGeoTiffLayerEnabledState();
     }
 
@@ -233,17 +233,17 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
      * @return Panel with elevation preferences.
      */
     private final JPanel buildPreferencePanel() {
-        cbEnableSrtmElevationLayer.addItemListener(event -> updateSrtmLayerEnabledState());
+        cbEnableGlobalElevationLayer.addItemListener(event -> updateGlobalLayerEnabledState());
 
-        spSrtmRenderingLimit.setToolTipText(ElevationPluginTexts.TOOL_TIP_LAYER_RENDERING_LIMIT);
+        spGlobalLayerRenderingLimit.setToolTipText(ElevationPluginTexts.TOOL_TIP_LAYER_RENDERING_LIMIT);
 
-        spSrtmHillshadeAltitude.setToolTipText(ElevationPluginTexts.TOOL_TIP_HILLSHADE_ALTITUDE);
-        spSrtmHillshadeAzimuth.setToolTipText(ElevationPluginTexts.TOOL_TIP_HILLSHADE_AZIMUTH);
+        spGlobalLayerHillshadeAltitude.setToolTipText(ElevationPluginTexts.TOOL_TIP_HILLSHADE_ALTITUDE);
+        spGlobalLayerHillshadeAzimuth.setToolTipText(ElevationPluginTexts.TOOL_TIP_HILLSHADE_AZIMUTH);
 
         cbEarthdataEnableAutoDownload.setToolTipText(I18n.tr("SRTM files will be downloaded from {0} or {1}",
                 ElevationPreferences.EARTHDATA_SRTM1_SERVER_BASE_URL,
                 ElevationPreferences.EARTHDATA_SRTM3_SERVER_BASE_URL));
-        cbEarthdataEnableAutoDownload.addItemListener(event -> updateSrtmLayerEnabledState());
+        cbEarthdataEnableAutoDownload.addItemListener(event -> updateGlobalLayerEnabledState());
 
         JPanel pnlEarthdataAuthButtons = new JPanel(new FlowLayout(FlowLayout.LEADING));
         pnlEarthdataAuthButtons.add(rbEarthdataPasswordAuth);
@@ -282,7 +282,7 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
             }
         });
 
-        cbCopernicusEnableAutoDownload.addItemListener(event -> updateSrtmLayerEnabledState());
+        cbCopernicusEnableAutoDownload.addItemListener(event -> updateGlobalLayerEnabledState());
 
         lblCopernicusNotes.setEditable(false);
         lblCopernicusNotes.addHyperlinkListener(event -> {
@@ -306,7 +306,7 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         // Elevation preferences panel
         JPanel pnl = new AutoSizePanel();
 
-        // SRTM Elevation Layer
+        // Global Elevation Layer
 
         // Row "General"
         gc.gridy = 0;
@@ -316,18 +316,18 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.weightx = 1.0;
         pnl.add(new JLabel("General"), gc);
 
-        // Row "SRTM type"
+        // Row "Spatial resolution"
         gc.gridy++;
         gc.gridx = 0;
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(new JLabel("SRTM Type:"), gc);
+        pnl.add(new JLabel("Spatial Resolution:"), gc);
 
         gc.gridx++;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnl.add(cbSrtmType, gc);
+        pnl.add(cbSpatialResolution, gc);
 
         // Row "Interpolation"
         gc.gridy++;
@@ -339,17 +339,17 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.gridx++;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnl.add(cbSrtmInterpolation, gc);
+        pnl.add(cbInterpolation, gc);
 
         // Row "Cache size"
         gc.gridy++;
         gc.gridx = 0;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(lblSrtmCacheSize, gc);
+        pnl.add(lblTileCacheSize, gc);
 
         gc.gridx++;
-        pnl.add(spSrtmCacheSize, gc);
+        pnl.add(spTileCacheSize, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
@@ -369,7 +369,7 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.gridy++;
         gc.gridx = 0;
         gc.fill = GBC.NONE;
-        pnl.add(cbEnableSrtmElevationLayer, gc);
+        pnl.add(cbEnableGlobalElevationLayer, gc);
 
         // Row "Layer rendering limit"
         gc.gridy++;
@@ -377,59 +377,59 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(lblSrtmRenderingLimit, gc);
+        pnl.add(lblGlobalLayerRenderingLimit, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
-        pnl.add(spSrtmRenderingLimit, gc);
+        pnl.add(spGlobalLayerRenderingLimit, gc);
 
         gc.gridx++;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnl.add(lblSrtmRenderingLimitUnit, gc);
+        pnl.add(lblGlobalLayerRenderingLimitUnit, gc);
 
         // Row "Contour line isostep"
         gc.gridy++;
         gc.gridx = 0;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(lblSrtmIsostep, gc);
+        pnl.add(lblGlobalLayerIsostep, gc);
 
         gc.gridx++;
-        pnl.add(spSrtmIsostep, gc);
+        pnl.add(spGlobalLayerIsostep, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnl.add(lblSrtmIsostepUnit, gc);
+        pnl.add(lblGlobalLayerIsostepUnit, gc);
 
         // Row "Contour line stroke width"
         gc.gridy++;
         gc.gridx = 0;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(lblSrtmStrokeWidth, gc);
+        pnl.add(lblGlobalLayerStrokeWidth, gc);
 
         gc.gridx++;
-        pnl.add(spSrtmStrokeWidth, gc);
+        pnl.add(spGlobalLayerStrokeWidth, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnl.add(lblSrtmStrokeWidthUnit, gc);
+        pnl.add(lblGlobalLayerStrokeWidthUnit, gc);
 
         // Row "Contour line coloring scheme"
         gc.gridy++;
         gc.gridx = 0;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(lblSrtmContourLineColoring, gc);
+        pnl.add(lblGlobalLayerContourLineColoring, gc);
 
         gc.gridx++;
         gc.fill = GBC.BOTH;
-        pnl.add(cbSrtmContourLineColoring, gc);
+        pnl.add(cbGlobalLayerContourLineColoring, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
@@ -442,11 +442,11 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.gridx = 0;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(lblSrtmStrokeColor, gc);
+        pnl.add(lblGlobalLayerStrokeColor, gc);
 
         gc.gridx++;
         gc.fill = GBC.BOTH;
-        pnl.add(btnSrtmStrokeColor, gc);
+        pnl.add(btnGlobalLayerStrokeColor, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
@@ -467,32 +467,32 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.gridx = 0;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(lblSrtmHillshadeAltitude, gc);
+        pnl.add(lblGlobaLayerHillshadeAltitude, gc);
 
         gc.gridx++;
-        pnl.add(spSrtmHillshadeAltitude, gc);
+        pnl.add(spGlobalLayerHillshadeAltitude, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnl.add(lblSrtmHillshadeAltitudeUnit, gc);
+        pnl.add(lblGlobalLayerHillshadeAltitudeUnit, gc);
 
         // Row "Hillshade azimuth"
         gc.gridy++;
         gc.gridx = 0;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(lblSrtmHillshadeAzimuth, gc);
+        pnl.add(lblGlobalLayerHillshadeAzimuth, gc);
 
         gc.gridx++;
-        pnl.add(spSrtmHillshadeAzimuth, gc);
+        pnl.add(spGlobalLayerHillshadeAzimuth, gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnl.add(lblSrtmHillshadeAzimuthUnit, gc);
+        pnl.add(lblGlobalLayerHillshadeAzimuthUnit, gc);
 
         // Separator before next section
         gc.gridy++;
@@ -952,17 +952,31 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
      * Initializes the panel with the values from the preferences.
      */
     private final void initFromPreferences() {
-        // SRTM Elevation Layer
-        cbSrtmType.setSelectedItem(ElevationPreferences.getSrtmType());
-        cbSrtmInterpolation.setSelectedItem(ElevationPreferences.getElevationInterpolation());
-        cbEnableSrtmElevationLayer.setSelected(ElevationPreferences.getSrtmElevationLayerEnabled());
-        cbSrtmContourLineColoring.setSelectedItem(ElevationPreferences.getSrtmContourLineColoringScheme());
+        // Global Elevation Layer
+        cbSpatialResolution.setSelectedItem(ElevationPreferences.getSpatialResolution());
+        cbInterpolation.setSelectedItem(ElevationPreferences.getElevationInterpolation());
+        cbEnableGlobalElevationLayer.setSelected(ElevationPreferences.getSrtmElevationLayerEnabled());
+        cbGlobalLayerContourLineColoring.setSelectedItem(ElevationPreferences.getSrtmContourLineColoringScheme());
         cbEarthdataEnableAutoDownload.setSelected(ElevationPreferences.getEarthdataAutoDownloadEnabled());
 
         if (ElevationPreferences.getEarthdataServerAuthType() == EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN) {
             rbEarthdataAuthBearer.setSelected(true);
         } else {
             rbEarthdataPasswordAuth.setSelected(true);
+        }
+
+        // Copernicus
+        cbCopernicusEnableAutoDownload.setSelected(ElevationPreferences.getCopernicusAutoDownloadEnabled());
+        PasswordAuthentication copernicusPasswordAuth = ElevationPreferences.lookupCopernicusCredentials();
+        if (copernicusPasswordAuth != null) {
+            String copernicusUserName = copernicusPasswordAuth.getUserName();
+            char[] copernicusaPassword = copernicusPasswordAuth.getPassword();
+            if (copernicusUserName != null) {
+                tfCopernicusUserName.setText(copernicusUserName);
+            }
+            if (copernicusaPassword != null) {
+                tfCopernicusPassword.setText(String.valueOf(copernicusaPassword));
+            }
         }
 
         // Earthdata
@@ -983,20 +997,6 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
             tfEarthdataAuthBearer.setText(oAuthToken.getBearerToken());
         }
 
-        // Copernicus
-        cbCopernicusEnableAutoDownload.setSelected(ElevationPreferences.getCopernicusAutoDownloadEnabled());
-        PasswordAuthentication copernicusPasswordAuth = ElevationPreferences.lookupCopernicusCredentials();
-        if (copernicusPasswordAuth != null) {
-            String copernicusUserName = copernicusPasswordAuth.getUserName();
-            char[] copernicusaPassword = copernicusPasswordAuth.getPassword();
-            if (copernicusUserName != null) {
-                tfCopernicusUserName.setText(copernicusUserName);
-            }
-            if (copernicusaPassword != null) {
-                tfCopernicusPassword.setText(String.valueOf(copernicusaPassword));
-            }
-        }
-
         // GeoTIFF Overview Layer
         cbEnableGeoTiffEnvelopeLayer.setSelected(ElevationPreferences.getGeoTiffEnvelopeLayerEnabled());
         Path path = ElevationPreferences.getGeoTiffIndexDirectory();
@@ -1009,27 +1009,27 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         cbGeoTiffContourLineColoring.setSelectedItem(ElevationPreferences.getGeoTiffContourLineColoringScheme());
     }
 
-    private final void updateSrtmLayerEnabledState() {
-        boolean elevationLayerEnabled = cbEnableSrtmElevationLayer.isSelected();
-        lblSrtmRenderingLimit.setEnabled(elevationLayerEnabled);
-        spSrtmRenderingLimit.setEnabled(elevationLayerEnabled);
-        lblSrtmRenderingLimitUnit.setEnabled(elevationLayerEnabled);
-        lblSrtmIsostep.setEnabled(elevationLayerEnabled);
-        spSrtmIsostep.setEnabled(elevationLayerEnabled);
-        lblSrtmIsostepUnit.setEnabled(elevationLayerEnabled);
-        lblSrtmStrokeWidth.setEnabled(elevationLayerEnabled);
-        spSrtmStrokeWidth.setEnabled(elevationLayerEnabled);
-        lblSrtmStrokeWidthUnit.setEnabled(elevationLayerEnabled);
-        lblSrtmContourLineColoring.setEnabled(elevationLayerEnabled);
-        cbSrtmContourLineColoring.setEnabled(elevationLayerEnabled);
-        lblSrtmStrokeColor.setEnabled(elevationLayerEnabled);
-        btnSrtmStrokeColor.setEnabled(elevationLayerEnabled);
-        lblSrtmHillshadeAltitude.setEnabled(elevationLayerEnabled);
-        spSrtmHillshadeAltitude.setEnabled(elevationLayerEnabled);
-        lblSrtmHillshadeAltitudeUnit.setEnabled(elevationLayerEnabled);
-        lblSrtmHillshadeAzimuth.setEnabled(elevationLayerEnabled);
-        spSrtmHillshadeAzimuth.setEnabled(elevationLayerEnabled);
-        lblSrtmHillshadeAzimuthUnit.setEnabled(elevationLayerEnabled);
+    private final void updateGlobalLayerEnabledState() {
+        boolean elevationLayerEnabled = cbEnableGlobalElevationLayer.isSelected();
+        lblGlobalLayerRenderingLimit.setEnabled(elevationLayerEnabled);
+        spGlobalLayerRenderingLimit.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerRenderingLimitUnit.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerIsostep.setEnabled(elevationLayerEnabled);
+        spGlobalLayerIsostep.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerIsostepUnit.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerStrokeWidth.setEnabled(elevationLayerEnabled);
+        spGlobalLayerStrokeWidth.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerStrokeWidthUnit.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerContourLineColoring.setEnabled(elevationLayerEnabled);
+        cbGlobalLayerContourLineColoring.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerStrokeColor.setEnabled(elevationLayerEnabled);
+        btnGlobalLayerStrokeColor.setEnabled(elevationLayerEnabled);
+        lblGlobaLayerHillshadeAltitude.setEnabled(elevationLayerEnabled);
+        spGlobalLayerHillshadeAltitude.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerHillshadeAltitudeUnit.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerHillshadeAzimuth.setEnabled(elevationLayerEnabled);
+        spGlobalLayerHillshadeAzimuth.setEnabled(elevationLayerEnabled);
+        lblGlobalLayerHillshadeAzimuthUnit.setEnabled(elevationLayerEnabled);
 
         // Earthdata credentials
         cbEarthdataEnableAutoDownload.setEnabled(elevationLayerEnabled);
@@ -1090,20 +1090,27 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
      * Saves the current values to the preferences.
      */
     public void saveToPreferences() {
-        // SRTM Elevation Layer
-        ElevationPreferences.setSrtmType((SrtmTile.Type) cbSrtmType.getSelectedItem());
-        ElevationPreferences.setElevationInterpolation(
-                (LatLonElevationGridTile.Interpolation) cbSrtmInterpolation.getSelectedItem());
-        ElevationPreferences.setElevationTileCacheSizeLimit((Integer) spSrtmCacheSize.getValue());
-        ElevationPreferences.setSrtmElevationLayerEnabled(cbEnableSrtmElevationLayer.isSelected());
-        ElevationPreferences.setSrtmElevationLayerRenderingLimit((Double) spSrtmRenderingLimit.getValue());
-        ElevationPreferences.setSrtmContourLineIsostep((Integer) spSrtmIsostep.getValue());
-        ElevationPreferences.setSrtmContourLineStrokeWidth((Double) spSrtmStrokeWidth.getValue());
+        // Global Elevation Layer
+        ElevationPreferences.setSpatialResolution(
+                (LatLonElevationGridTile.SpatialResolution) cbSpatialResolution.getSelectedItem());
         ElevationPreferences
-                .setSrtmContourLineColoringScheme((Coloring.Scheme) cbSrtmContourLineColoring.getSelectedItem());
-        ElevationPreferences.setSrtmContourLineColor(btnSrtmStrokeColor.getSelectedColor());
-        ElevationPreferences.setSrtmHillshadeAltitude((Integer) spSrtmHillshadeAltitude.getValue());
-        ElevationPreferences.setSrtmHillshadeAzimuth((Integer) spSrtmHillshadeAzimuth.getValue());
+                .setElevationInterpolation((LatLonElevationGridTile.Interpolation) cbInterpolation.getSelectedItem());
+        ElevationPreferences.setElevationTileCacheSizeLimit((Integer) spTileCacheSize.getValue());
+        ElevationPreferences.setSrtmElevationLayerEnabled(cbEnableGlobalElevationLayer.isSelected());
+        ElevationPreferences.setSrtmElevationLayerRenderingLimit((Double) spGlobalLayerRenderingLimit.getValue());
+        ElevationPreferences.setSrtmContourLineIsostep((Integer) spGlobalLayerIsostep.getValue());
+        ElevationPreferences.setSrtmContourLineStrokeWidth((Double) spGlobalLayerStrokeWidth.getValue());
+        ElevationPreferences
+                .setSrtmContourLineColoringScheme((Coloring.Scheme) cbGlobalLayerContourLineColoring.getSelectedItem());
+        ElevationPreferences.setSrtmContourLineColor(btnGlobalLayerStrokeColor.getSelectedColor());
+        ElevationPreferences.setSrtmHillshadeAltitude((Integer) spGlobalLayerHillshadeAltitude.getValue());
+        ElevationPreferences.setSrtmHillshadeAzimuth((Integer) spGlobalLayerHillshadeAzimuth.getValue());
+
+        // Copernicus
+        ElevationPreferences.setCopernicusAutoDownloadEnabled(cbCopernicusEnableAutoDownload.isSelected());
+        String copernicusUserName = tfCopernicusUserName.getText();
+        char[] copernicusPassword = tfCopernicusPassword.getPassword();
+        ElevationPreferences.storeCopernicusCredentials(copernicusUserName, copernicusPassword);
 
         // Earthdata
         ElevationPreferences.setEarthdataAutoDownloadEnabled(cbEarthdataEnableAutoDownload.isSelected());
@@ -1116,12 +1123,6 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
             ElevationPreferences.storeEarthdataOAuthToken(tfEarthdataAuthBearer.getText());
             ElevationPreferences.setSrtmServerAuthType(EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN);
         }
-
-        // Copernicus
-        ElevationPreferences.setCopernicusAutoDownloadEnabled(cbCopernicusEnableAutoDownload.isSelected());
-        String copernicusUserName = tfCopernicusUserName.getText();
-        char[] copernicusPassword = tfCopernicusPassword.getPassword();
-        ElevationPreferences.storeCopernicusCredentials(copernicusUserName, copernicusPassword);
 
         // GeoTIFF Overview Layer
         ElevationPreferences.setGeoTiffEnvelopeLayerEnabled(cbEnableGeoTiffEnvelopeLayer.isSelected());

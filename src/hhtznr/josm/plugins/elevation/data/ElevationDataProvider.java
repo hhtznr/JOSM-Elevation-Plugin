@@ -23,7 +23,6 @@ import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndexListener;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.ElevationTileGridView;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
@@ -69,10 +68,9 @@ public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevat
      * Creates a new elevation data provider based on preferences or defaults.
      */
     public ElevationDataProvider() {
-        // TODO: SrtmTile.getSpatialResolution(ElevationPreferences.getSrtmType())
         this(ElevationPreferences.getElevationDataSources(), ElevationPreferences.getElevationTileCacheSizeLimit(),
-                SrtmTile.getSpatialResolution(ElevationPreferences.getSrtmType()),
-                ElevationPreferences.getElevationInterpolation(), ElevationPreferences.getGeoTiffIndexDirectory(),
+                ElevationPreferences.getSpatialResolution(), ElevationPreferences.getElevationInterpolation(),
+                ElevationPreferences.getGeoTiffIndexDirectory(),
                 ElevationPreferences.getGeoTiffIndexDirectoryRecursive());
     }
 

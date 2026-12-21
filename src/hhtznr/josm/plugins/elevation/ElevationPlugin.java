@@ -30,7 +30,6 @@ import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.concurrent.ParallelExecutorService;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.gui.actions.AddGeoTiffEnvelopeLayerAction;
 import hhtznr.josm.plugins.elevation.gui.actions.AddSrtmElevationLayerAction;
@@ -319,18 +318,17 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
      * Reconfigures this plugin's elevation data provider based on the preferences.
      */
     public void reconfigureElevationDataProvider() {
-        // SRTM file type to read and download
-        SrtmTile.Type srtmType = ElevationPreferences.getSrtmType();
+        // Spatial resolution of elevation data files to read and download
+        LatLonElevationGridTile.SpatialResolution resolution = ElevationPreferences.getSpatialResolution();
         // Elevation interpolation method
         LatLonElevationGridTile.Interpolation elevationInterpolation = ElevationPreferences.getElevationInterpolation();
         // Maximum size of the SRTM tile cache
         int cacheSizeLimit = ElevationPreferences.getElevationTileCacheSizeLimit();
 
         // Configure the elevation data provider
-        // Setting the SRTM type also sets the appropriate SRTM data sources and flushes
-        // the cache
-        // TODO: Replace SRTM type by more generic solution
-        if (elevationDataProvider.setSpatialResolution(SrtmTile.getSpatialResolution(srtmType))) {
+        // Setting the spatial resolution also sets the appropriate data sources and
+        // flushes the cache
+        if (elevationDataProvider.setSpatialResolution(resolution)) {
             // Renew or delete the map view elevation data consumer
             MapFrame mapFrame = MainApplication.getMap();
             if (mapFrame != null) {

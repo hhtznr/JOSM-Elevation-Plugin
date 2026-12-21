@@ -53,7 +53,7 @@ public class ElevationPreferences {
     public static final String LEGACY_ELEVATION_ENABLED = "elevation.enabled";
 
     /**
-     * Former property key for the preferred SRTM type. Replace by
+     * Former property key for the preferred SRTM type. Replaced by
      * {@link #SPATIAL_RESOLUTION}.
      */
     public static final String LEGACY_SRTM_TYPE = "elevation.srtm.type.preferred";

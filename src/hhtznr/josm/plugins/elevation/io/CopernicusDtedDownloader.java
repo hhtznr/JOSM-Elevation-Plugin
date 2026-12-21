@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.NoSuchAlgorithmException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,6 +25,8 @@ import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedDataSource;
+import hhtznr.josm.plugins.elevation.data.dted.CopernicusTileSourceInfo;
+import hhtznr.josm.plugins.elevation.data.dted.CopernicusTileSourceInfoStore;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -42,7 +45,7 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
      * The CDSE URL from which the IDs and other metadata of data products available
      * for download can be requested.
      */
-    public static final String CATALOGUE_URL = "https://catalogue.dataspace.copernicus.eu/odata/v1/Products";
+    public static final String CATALOG_URL = "https://catalogue.dataspace.copernicus.eu/odata/v1/Products";
 
     private static CopernicusDtedDownloader instance = null;
 
@@ -140,9 +143,15 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
         String copernicusDatasetId = copernicusDtedDataSource.getDtedProductType().toString();
 
         // Try to find the most recent online product ID of the tile
-        Optional<String> productId;
+        Optional<CopernicusTileSourceInfo> tileInfo;
         try {
-            productId = findProductId(copernicusTileId, copernicusDatasetId, credentials);
+            tileInfo = findProduct(copernicusTileId, copernicusDatasetId, credentials);
+        } catch (IllegalArgumentException e) {
+            Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
+                    + " failed due to an exception when parsing the response from the CDSE product catalog: "
+                    + e.toString());
+            downloadFailed(tileId, copernicusDtedDataSource, e);
+            return Optional.empty();
         } catch (IOException e) {
             Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
                     + " failed due to I/O Exception attempting to find Copernicus product: " + e.toString());
@@ -150,8 +159,8 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
             return Optional.empty();
         }
 
-        // If no product ID was returned
-        if (productId.isEmpty()) {
+        // If no product info was returned
+        if (tileInfo.isEmpty()) {
             String message = "No data product found for Copernicus DTED tile " + copernicusTileId + " in dataset "
                     + copernicusDatasetId;
             Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
@@ -165,9 +174,11 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
                     + copernicusDtedDataSource + " interrupted.");
         }
 
-        Path zipFilePath;
+        Path zipFileTargetPath;
+        Path zipFileTempPath;
         try {
-            zipFilePath = copernicusDtedDataSource.getLocalElevationDataFilePath(tileId);
+            zipFileTargetPath = copernicusDtedDataSource.getLocalElevationDataFilePath(tileId);
+            zipFileTempPath = zipFileTargetPath.resolveSibling(zipFileTargetPath.getFileName() + ".tmp");
         } catch (InvalidPathException e) {
             Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
                     + " failed because the download file path could not be created");
@@ -175,15 +186,20 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
             return Optional.empty();
         }
         try {
+            // Download the file
             // May also throw InterruptedException
-            downloadProduct(tileId, copernicusDtedDataSource, productId.get(), zipFilePath, null, credentials);
-            Logging.info("Elevation: Successfully downloaded DTED file " + zipFilePath.getFileName().toString()
+            downloadProduct(tileId, copernicusDtedDataSource, tileInfo.get().getId(), zipFileTempPath, null,
+                    credentials);
+
+            CopernicusTileSourceInfoStore.install(zipFileTargetPath, zipFileTempPath, tileInfo.get());
+
+            Logging.info("Elevation: Successfully downloaded DTED file " + zipFileTargetPath.getFileName().toString()
                     + " to directory: " + dataSource.getDataDirectory().toString());
-            downloadSucceeded(tileId, zipFilePath, dataSource);
-            return Optional.of(zipFilePath);
+            downloadSucceeded(tileId, zipFileTargetPath, dataSource);
+            return Optional.of(zipFileTargetPath);
         } catch (IllegalArgumentException e) {
             Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
-                    + " failed due to invalid product UUID: " + productId.get());
+                    + " failed due to invalid product UUID: " + tileInfo.get().getId());
             downloadFailed(tileId, copernicusDtedDataSource, e);
             return Optional.empty();
         } catch (HttpException e) {
@@ -207,37 +223,54 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
                     + " failed due to I/O Exception: " + e.toString());
             downloadFailed(tileId, copernicusDtedDataSource, e);
             return Optional.empty();
+        } catch (NoSuchAlgorithmException e) {
+            Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
+                    + " failed because its checksum could not be verified: " + e.toString());
+            downloadFailed(tileId, copernicusDtedDataSource, e);
+            return Optional.empty();
         }
     }
 
-    private Optional<String> findProductId(String copernicusTileId, String copernicusDatasetId,
-            PasswordAuthentication credentials) throws IOException {
+    private Optional<CopernicusTileSourceInfo> findProduct(String copernicusTileId, String copernicusDatasetId,
+            PasswordAuthentication credentials) throws IllegalArgumentException, IOException {
         String filter = "Attributes/OData.CSC.StringAttribute/any(att:att/Name eq 'gridId'"
                 + " and att/OData.CSC.StringAttribute/Value eq '" + copernicusTileId + "')"
                 + " and Attributes/OData.CSC.StringAttribute/any(att:att/Name eq 'productType'"
                 + " and att/OData.CSC.StringAttribute/Value eq '" + copernicusDatasetId + "')" + " and Online eq true";
 
-        String query = "$filter=" + encode(filter) + "&$select=" + encode("Id,Name,PublicationDate") + "&$orderby="
+        String query = "$filter=" + encode(filter) + "&$select="
+                + encode("Id,Name,ModificationDate,PublicationDate,ContentLength,Checksum") + "&$orderby="
                 + encode("PublicationDate desc") + "&$top=1";
 
         String accessToken = copernicusAuth.getValidAccessToken(credentials);
 
-        HttpClient client = HttpClient.create(new URL(CATALOGUE_URL + "?" + query), "GET")
+        HttpClient client = HttpClient.create(new URL(CATALOG_URL + "?" + query), "GET")
                 .setHeader("Authorization", "Bearer " + accessToken).setHeader("Accept", "application/json");
 
         HttpClient.Response response = client.connect();
         try {
             String content = response.fetchContent();
             if (response.getResponseCode() != HttpURLConnection.HTTP_OK) {
-                throw new IOException("Catalogue request failed: " + response.getResponseCode() + " " + content);
+                throw new IOException("Catalog request failed: " + response.getResponseCode() + " " + content);
             }
             try (JsonReader reader = Json.createReader(new StringReader(content))) {
-                JsonArray values = reader.readObject().getJsonArray("value");
-                if (values == null || values.isEmpty()) {
+                JsonObject jsonObject = reader.readObject();
+
+                JsonArray entries = jsonObject.getJsonArray("value");
+                if (entries == null) {
+                    throw new IllegalArgumentException("Catalog response has no 'value' array: " + content);
+                }
+                if (entries.isEmpty()) {
+                    // no product for this cell (e.g. open sea) or it is offline
                     return Optional.empty();
                 }
-                JsonObject first = values.getJsonObject(0);
-                return Optional.of(first.getString("Id"));
+
+                // $top=1 with $orderby=PublicationDate desc
+                // -> the first entry is the latest published product
+                // May throw IllegalArgumentException if catalog response cannot be parsed
+                CopernicusTileSourceInfo infoRecord = CopernicusTileSourceInfo
+                        .fromCatalogJson(entries.getJsonObject(0));
+                return Optional.of(infoRecord);
             }
         } finally {
             response.disconnect();

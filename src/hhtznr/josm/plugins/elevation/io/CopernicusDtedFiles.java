@@ -34,7 +34,7 @@ public class CopernicusDtedFiles {
      * {@link #toCopernicusFileName(LatLonElevationGridTileId, DtedProductType)}
      */
     public static final Pattern COPERNICUS_DTED_FILE_NAME_PATTERN = Pattern
-            .compile("^Copernicus_DSM_10_([NS])(\\d{2})_00_([EW])(\\d{3})_00_DEM\\.(dt1|dt2)$");
+            .compile("^Copernicus_DSM_(10|30)_([NS])(\\d{2})_00_([EW])(\\d{3})_00_DEM\\.(dt1|dt2)$");
 
     /**
      * Regular expression pattern matching the file name of a ZIP file containing a
@@ -108,8 +108,9 @@ public class CopernicusDtedFiles {
     public static String toCopernicusFileName(LatLonElevationGridTileId tileId, DtedProductType productType) {
         int lat = tileId.getLatitude();
         int lon = tileId.getLongitude();
-        String extension = productType == DtedProductType.COPERNICUS_GLO_90_DTED_PRODUCT ? "dt1" : "dt2";
-        return String.format("Copernicus_DSM_10_%c%02d_00_%c%03d_00_DEM.%s", lat >= 0 ? 'N' : 'S', Math.abs(lat),
+        String dsm = productType == DtedProductType.COPERNICUS_GLO_30_DTED_PRODUCT ? "DSM_10" : "DSM_30";
+        String extension = productType == DtedProductType.COPERNICUS_GLO_30_DTED_PRODUCT ? "dt2" : "dt1";
+        return String.format("Copernicus_%s_%c%02d_00_%c%03d_00_DEM.%s", dsm, lat >= 0 ? 'N' : 'S', Math.abs(lat),
                 lon >= 0 ? 'E' : 'W', Math.abs(lon), extension);
     }
 

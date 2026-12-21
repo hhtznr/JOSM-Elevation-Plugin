@@ -1,11 +1,13 @@
 # JOSM Elevation Plugin
-**Elevation** is a plugin for the [OpenStreetMap](https://www.openstreetmap.org/) editor [JOSM](https://josm.openstreetmap.de/). It displays local terrain elevation, visualizes terrain elevation in the map view and provides elevation tools. It is designed to use publicly available elevation data from NASA's [Shuttle Radar Topography Mission (SRTM)](https://www.earthdata.nasa.gov/sensors/srtm) and [Sonny's LiDAR Digital Terrain Models of Europe](https://sonny.4lima.de/). It can be configured to automatically download SRTM elevation data from [NASA Earthdata](https://www.earthdata.nasa.gov/).
+**Elevation** is a plugin for the [OpenStreetMap](https://www.openstreetmap.org/) editor [JOSM](https://josm.openstreetmap.de/). It displays local terrain elevation, visualizes terrain elevation in the map view and provides elevation tools.
+
+It is designed to use publicly available elevation data from [Sonny's LiDAR Digital Terrain Models of Europe](https://sonny.4lima.de/), [Copernicus Data Space Ecosystem (CDSE)](https://dataspace.copernicus.eu/) and NASA's [Shuttle Radar Topography Mission (SRTM)](https://www.earthdata.nasa.gov/sensors/srtm). It can be configured to automatically download elevation data as _DTED_ files from [CDSE](https://dataspace.copernicus.eu/) and _SRTM_ files from [Earthdata](https://www.earthdata.nasa.gov/).
 
 Further, it can open small high-resolution GeoTIFF files and visualize their elevation data. To facilitate opening of GeoTIFF files for the current map view, the plugin provides a GeoTIFF overview layer showing the bounds of GeoTIFF files in a designated directory and visualizing them upon double-click on the bounds.
 
 ## Features
 - Terrain elevation at the mouse pointer location
-- SRTM elevation visualization layer
+- Global elevation visualization layer (_DTED_, _SRTM_)
   - Contour lines
   - Hillshade
   - Lowest and highest points in the map view
@@ -17,14 +19,14 @@ Further, it can open small high-resolution GeoTIFF files and visualize their ele
   - Contour lines
   - Lowest and highest points in the map view
   - Grayscale image with adjustable opacity
-- SRTM elevation tools
+- Elevation tools (_DTED_, _SRTM_)
   - Set node elevation
   - Set peak prominence
   - Topographic isolation finder
   - Key col finder
 
 This JOSM screenshot provides an overview of some of the features of the **Elevation** plugin:
-![JOSM Elevation plugin -  Overview with highlighted features](https://github.com/hhtznr/JOSM-Elevation-Plugin/releases/download/v0.19.3/JOSM.Elevation.plugin.0.19.3.-.Overview.png)
+![JOSM Elevation plugin -  Overview with highlighted features](https://github.com/hhtznr/JOSM-Elevation-Plugin/releases/download/v0.20.0/JOSM.Elevation.plugin.0.20.0.-.Overview.png)
 
 ## Building from source
 **Elevation** plugin is configured as [Eclipse](https://www.eclipse.org/) Java project. The project directory must be placed in <code>josm/plugins</code> of the original [JOSM source](https://josm.openstreetmap.de/svn/trunk) tree for [build.xml](https://github.com/hhtznr/JOSM-Elevation-Plugin/blob/main/build.xml) to work. The location of the JOSM project needs to be specified on the build path. The built plugin <code>Elevation.jar</code> will be found in <code>josm/dist</code>.

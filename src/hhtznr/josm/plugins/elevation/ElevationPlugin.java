@@ -45,8 +45,8 @@ import hhtznr.josm.plugins.elevation.gui.dialogs.SrtmFileDownloadErrorDialog;
 import hhtznr.josm.plugins.elevation.gui.dialogs.TopographicIsolationFinderAction;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffElevationLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
-import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.gui.layers.GlobalElevationLayer;
+import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedDownloader;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
@@ -95,6 +95,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         super(info);
         Migration.migrateSRTMDirectory();
         Migration.removeElevationEnabledPreference();
+        Migration.migrateSrtmTypePreference();
 
         createElevationDataDirectories();
 

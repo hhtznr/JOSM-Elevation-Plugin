@@ -6,9 +6,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
+import org.openstreetmap.josm.spi.preferences.Config;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.io.SrtmFiles;
 
 /**
@@ -57,7 +59,7 @@ public class Migration {
         }
 
         if (migrateSRTM1) {
-            try (DirectoryStream<Path>stream = Files.newDirectoryStream(ElevationPreferences.LEGACY_SRTM_DIRECTORY)) {
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(ElevationPreferences.LEGACY_SRTM_DIRECTORY)) {
                 for (Path file : stream) {
                     if (Files.isRegularFile(file) && SrtmFiles.getSRTMTileTypeFromEarthdataFileName(
                             file.getFileName().toString()) == SrtmTile.Type.SRTM1) {
@@ -75,7 +77,7 @@ public class Migration {
         }
 
         if (migrateSRTM3) {
-            try (DirectoryStream<Path>stream = Files.newDirectoryStream(ElevationPreferences.LEGACY_SRTM_DIRECTORY)) {
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(ElevationPreferences.LEGACY_SRTM_DIRECTORY)) {
                 for (Path file : stream) {
                     if (Files.isRegularFile(file) && SrtmFiles.getSRTMTileTypeFromEarthdataFileName(
                             file.getFileName().toString()) == SrtmTile.Type.SRTM3) {
@@ -91,7 +93,7 @@ public class Migration {
             }
         }
 
-        try (DirectoryStream<Path>stream = Files.newDirectoryStream(ElevationPreferences.LEGACY_SRTM_DIRECTORY)) {
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(ElevationPreferences.LEGACY_SRTM_DIRECTORY)) {
             if (!stream.iterator().hasNext()) {
                 Files.delete(ElevationPreferences.LEGACY_SRTM_DIRECTORY);
                 Logging.info("Elevation: Deleted empty legacy SRTM directory '"
@@ -116,6 +118,28 @@ public class Migration {
     public static void removeElevationEnabledPreference() {
         if (ElevationPreferences.removeElevationEnabledPreference()) {
             Logging.info("Removed legacy 'elevation enabled' preference");
+        }
+    }
+
+    /**
+     * Migrates and removes the preferences key previously used to set the preferred
+     * SRTM type.
+     *
+     * @since 0.20.0
+     */
+    public static void migrateSrtmTypePreference() {
+        // Retrieve the legacry config value if available
+        // The default was SRTM1
+        SrtmTile.Type srtmType = SrtmTile.Type.fromString(Config.getPref().get(ElevationPreferences.LEGACY_SRTM_TYPE));
+        if (srtmType != null && srtmType == SrtmTile.Type.SRTM3) {
+            ElevationPreferences.setSpatialResolution(LatLonElevationGridTile.SpatialResolution.ARC_SECOND_3);
+            Logging.info("Migrated legacy 'SRTM type' preference with value '" + srtmType.toString()
+                    + "' to spatial resolution preference with corresponding value '"
+                    + LatLonElevationGridTile.SpatialResolution.ARC_SECOND_3.toString() + "'");
+        }
+
+        if (ElevationPreferences.removeSrtmTypePreference()) {
+            Logging.info("Removed legacy 'SRTM type' preference.");
         }
     }
 }

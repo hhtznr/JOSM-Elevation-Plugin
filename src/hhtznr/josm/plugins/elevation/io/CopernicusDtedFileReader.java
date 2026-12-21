@@ -4,12 +4,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.util.Enumeration;
+import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedDataSource;
 import hhtznr.josm.plugins.elevation.data.dted.CopernicusDtedTile;
+import hhtznr.josm.plugins.elevation.data.dted.CopernicusTileSourceInfo;
+import hhtznr.josm.plugins.elevation.data.dted.CopernicusTileSourceInfoStore;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 
 /**
@@ -59,10 +62,24 @@ public class CopernicusDtedFileReader extends DtedFileReader {
 
         String zipFileName = CopernicusDtedFiles.toCopernicusZipFileName(tileId, productType);
 
-        Path zipPath = corpernicusDtedDataSource.getDataDirectory().resolve(zipFileName);
+        Path zipFilePath = corpernicusDtedDataSource.getDataDirectory().resolve(zipFileName);
+
+        // Try to read the sidecar file with the metadata
+        Optional<CopernicusTileSourceInfo> tileInfo = CopernicusTileSourceInfoStore.read(zipFilePath);
+        if (tileInfo.isEmpty()) {
+            // Metadata is mandatory. Therefore, throw an exception.
+            throw new InvalidElevationDataException(
+                    "Tile info sidecar file '" + CopernicusTileSourceInfoStore.getInfoPathFor(zipFilePath)
+                            + "' is missing, unreadable or incomplete.");
+        }
+
+        if (!CopernicusTileSourceInfoStore.isConsistent(zipFilePath, tileInfo.get())) {
+            throw new InvalidElevationDataException("File size of '" + zipFilePath.toAbsolutePath().toString()
+                    + "' is not consistent with file size from metadata.");
+        }
 
         String dtedFileName = CopernicusDtedFiles.toCopernicusFileName(tileId, productType);
-        try (ZipFile zip = new ZipFile(zipPath.toFile())) {
+        try (ZipFile zip = new ZipFile(zipFilePath.toFile())) {
             ZipEntry demEntry = null;
             Enumeration<? extends ZipEntry> entries = zip.entries();
 
@@ -76,7 +93,7 @@ public class CopernicusDtedFileReader extends DtedFileReader {
             }
 
             if (demEntry == null) {
-                throw new IOException("DTED file '" + dtedFileName + "' not found in '" + zipPath + "'");
+                throw new IOException("DTED file '" + dtedFileName + "' not found in '" + zipFilePath + "'");
             }
 
             InputStream inputStream = zip.getInputStream(demEntry);

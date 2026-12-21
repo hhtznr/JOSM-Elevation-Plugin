@@ -5,8 +5,6 @@ import java.util.Objects;
 import org.openstreetmap.josm.data.coor.ILatLon;
 import org.openstreetmap.josm.data.coor.LatLon;
 
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
-
 /**
  * Extensions of JOSM coordinates in LatLon space adding the elevation.
  *
@@ -43,19 +41,6 @@ public class LatLonEle extends LatLon {
      */
     public LatLonEle(ILatLon latLon, double ele) {
         this(latLon.lat(), latLon.lon(), ele);
-    }
-
-    /**
-     * Creates a new LatLon coordinate with assigned elevation value. Takes the
-     * elevation value as a short and sets the internal elevation value to
-     * {@link #NO_VALID_ELEVATION} if the provided elevation has the special value
-     * {@link SrtmTile#SRTM_DATA_VOID}.
-     *
-     * @param latLon The LatLon coordinate.
-     * @param ele    The elevation in meters.
-     */
-    public LatLonEle(ILatLon latLon, short ele) {
-        this(latLon, ele == SrtmTile.SRTM_DATA_VOID ? NO_VALID_ELEVATION : ele);
     }
 
     /**

@@ -95,20 +95,21 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
 
     private final JLabel lblGlobalLayerRenderingLimit = new JLabel("Layer Rendering Map Size Limit:");
     private final JSpinner spGlobalLayerRenderingLimit = UIFactory.createSpinner(
-            ElevationPreferences.getSrtmElevationLayerRenderingLimit(),
-            ElevationPreferences.MIN_SRTM_LAYER_RENDERING_LIMIT, ElevationPreferences.MAX_SRTM_LAYER_RENDERING_LIMIT,
-            ElevationPreferences.INCR_SRTM_LAYER_RENDERING_LIMIT);
+            ElevationPreferences.getGlobalElevationLayerRenderingLimit(),
+            ElevationPreferences.MIN_GLOBAL_LAYER_RENDERING_LIMIT,
+            ElevationPreferences.MAX_GLOBAL_LAYER_RENDERING_LIMIT,
+            ElevationPreferences.INCR_GLOBAL_LAYER_RENDERING_LIMIT);
     private final JLabel lblGlobalLayerRenderingLimitUnit = new JLabel("°");
     private final JLabel lblGlobalLayerIsostep = new JLabel("Contour Line Isostep:");
     private final JSpinner spGlobalLayerIsostep = UIFactory.createSpinner(
-            ElevationPreferences.getSrtmContourLineIsostep(), ElevationPreferences.MIN_CONTOUR_LINE_ISOSTEP,
-            ElevationPreferences.MAX_CONTOUR_LINE_ISOSTEP, ElevationPreferences.INCR_CONTOUR_LINE_ISOSTEP);
+            ElevationPreferences.getGlobalContourLineIsostep(), ElevationPreferences.MIN_CONTOUR_LINE_ISOSTEP,
+            ElevationPreferences.MAX_CONTOUR_LINE_ISOSTEP, ElevationPreferences.INCR_GLOBAL_CONTOUR_LINE_ISOSTEP);
     private final JLabel lblGlobalLayerIsostepUnit = new JLabel("m");
 
     private final JLabel lblGlobalLayerStrokeWidth = new JLabel("Contour Line Stroke Width:");
 
     private final JSpinner spGlobalLayerStrokeWidth = UIFactory.createSpinner(
-            ElevationPreferences.getSrtmContourLineStrokeWidth(), ElevationPreferences.MIN_CONTOUR_LINE_STROKE_WIDTH,
+            ElevationPreferences.getGlobalContourLineStrokeWidth(), ElevationPreferences.MIN_CONTOUR_LINE_STROKE_WIDTH,
             ElevationPreferences.MAX_CONTOUR_LINE_STROKE_WIDTH, ElevationPreferences.INCR_CONTOUR_LINE_STROKE_WIDTH);
 
     private final JLabel lblGlobalLayerStrokeWidthUnit = new JLabel("px");
@@ -121,17 +122,17 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
     private final JLabel lblGlobalLayerStrokeColor = new JLabel("Contour Line Constant Color:");
 
     private final ColorChooserButton btnGlobalLayerStrokeColor = new ColorChooserButton(this,
-            "Choose Color of Contour Lines", ElevationPreferences.getSrtmContourLineColor());;
+            "Choose Color of Contour Lines", ElevationPreferences.getGlobalContourLineColor());;
 
     private final JLabel lblGlobaLayerHillshadeAltitude = new JLabel("Hillshade Illumination Source Altitude:");
     private final JSpinner spGlobalLayerHillshadeAltitude = UIFactory.createSpinner(
-            ElevationPreferences.getSrtmHillshadeAltitude(), ElevationPreferences.MIN_HILLSHADE_ALTITUDE,
+            ElevationPreferences.getGlobalHillshadeAltitude(), ElevationPreferences.MIN_HILLSHADE_ALTITUDE,
             ElevationPreferences.MAX_HILLSHADE_ALTITUDE, ElevationPreferences.INCR_HILLSHADE_ALTITUDE);
     private final JLabel lblGlobalLayerHillshadeAltitudeUnit = new JLabel("°");
 
     private final JLabel lblGlobalLayerHillshadeAzimuth = new JLabel("Hillshade Illumination Source Azimuth:");
     private final JSpinner spGlobalLayerHillshadeAzimuth = UIFactory.createSpinner(
-            ElevationPreferences.getSrtmHillshadeAzimuth(), ElevationPreferences.MIN_HILLSHADE_AZIMUTH,
+            ElevationPreferences.getGlobalHillshadeAzimuth(), ElevationPreferences.MIN_HILLSHADE_AZIMUTH,
             ElevationPreferences.MAX_HILLSHADE_AZIMUTH, ElevationPreferences.INCR_HILLSHADE_AZIMUTH);
     private final JLabel lblGlobalLayerHillshadeAzimuthUnit = new JLabel("°");
 
@@ -187,13 +188,13 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
     private final JLabel lblGeoTiffIsostep = new JLabel("Contour Line Isostep:");
     private final JSpinner spGeoTiffIsostep = UIFactory.createSpinner(
             ElevationPreferences.getGeoTiffContourLineIsostep(), ElevationPreferences.MIN_CONTOUR_LINE_ISOSTEP,
-            ElevationPreferences.MAX_CONTOUR_LINE_ISOSTEP, ElevationPreferences.INCR_CONTOUR_LINE_ISOSTEP);
+            ElevationPreferences.MAX_CONTOUR_LINE_ISOSTEP, ElevationPreferences.INCR_GLOBAL_CONTOUR_LINE_ISOSTEP);
     private final JLabel lblGeoTiffIsostepUnit = new JLabel("m");
 
     private final JLabel lblGeoTiffStrokeWidth = new JLabel("Contour Line Stroke Width:");
 
     private final JSpinner spGeoTiffStrokeWidth = UIFactory.createSpinner(
-            ElevationPreferences.getSrtmContourLineStrokeWidth(), ElevationPreferences.MIN_CONTOUR_LINE_STROKE_WIDTH,
+            ElevationPreferences.getGlobalContourLineStrokeWidth(), ElevationPreferences.MIN_CONTOUR_LINE_STROKE_WIDTH,
             ElevationPreferences.MAX_CONTOUR_LINE_STROKE_WIDTH, ElevationPreferences.INCR_CONTOUR_LINE_STROKE_WIDTH);
 
     private final JLabel lblGeoTiffStrokeWidthUnit = new JLabel("px");
@@ -955,8 +956,8 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         // Global Elevation Layer
         cbSpatialResolution.setSelectedItem(ElevationPreferences.getSpatialResolution());
         cbInterpolation.setSelectedItem(ElevationPreferences.getElevationInterpolation());
-        cbEnableGlobalElevationLayer.setSelected(ElevationPreferences.getSrtmElevationLayerEnabled());
-        cbGlobalLayerContourLineColoring.setSelectedItem(ElevationPreferences.getSrtmContourLineColoringScheme());
+        cbEnableGlobalElevationLayer.setSelected(ElevationPreferences.getGlobalElevationLayerEnabled());
+        cbGlobalLayerContourLineColoring.setSelectedItem(ElevationPreferences.getGlobalContourLineColoringScheme());
         cbEarthdataEnableAutoDownload.setSelected(ElevationPreferences.getEarthdataAutoDownloadEnabled());
 
         if (ElevationPreferences.getEarthdataServerAuthType() == EarthdataSrtmFileDownloader.AuthType.BEARER_TOKEN) {
@@ -1096,15 +1097,15 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         ElevationPreferences
                 .setElevationInterpolation((LatLonElevationGridTile.Interpolation) cbInterpolation.getSelectedItem());
         ElevationPreferences.setElevationTileCacheSizeLimit((Integer) spTileCacheSize.getValue());
-        ElevationPreferences.setSrtmElevationLayerEnabled(cbEnableGlobalElevationLayer.isSelected());
-        ElevationPreferences.setSrtmElevationLayerRenderingLimit((Double) spGlobalLayerRenderingLimit.getValue());
-        ElevationPreferences.setSrtmContourLineIsostep((Integer) spGlobalLayerIsostep.getValue());
-        ElevationPreferences.setSrtmContourLineStrokeWidth((Double) spGlobalLayerStrokeWidth.getValue());
-        ElevationPreferences
-                .setSrtmContourLineColoringScheme((Coloring.Scheme) cbGlobalLayerContourLineColoring.getSelectedItem());
-        ElevationPreferences.setSrtmContourLineColor(btnGlobalLayerStrokeColor.getSelectedColor());
-        ElevationPreferences.setSrtmHillshadeAltitude((Integer) spGlobalLayerHillshadeAltitude.getValue());
-        ElevationPreferences.setSrtmHillshadeAzimuth((Integer) spGlobalLayerHillshadeAzimuth.getValue());
+        ElevationPreferences.setGlobalElevationLayerEnabled(cbEnableGlobalElevationLayer.isSelected());
+        ElevationPreferences.setGlobalElevationLayerRenderingLimit((Double) spGlobalLayerRenderingLimit.getValue());
+        ElevationPreferences.setGlobalContourLineIsostep((Integer) spGlobalLayerIsostep.getValue());
+        ElevationPreferences.setGlobalContourLineStrokeWidth((Double) spGlobalLayerStrokeWidth.getValue());
+        ElevationPreferences.setGlobalContourLineColoringScheme(
+                (Coloring.Scheme) cbGlobalLayerContourLineColoring.getSelectedItem());
+        ElevationPreferences.setGlobalContourLineColor(btnGlobalLayerStrokeColor.getSelectedColor());
+        ElevationPreferences.setGlobalHillshadeAltitude((Integer) spGlobalLayerHillshadeAltitude.getValue());
+        ElevationPreferences.setGlobalHillshadeAzimuth((Integer) spGlobalLayerHillshadeAzimuth.getValue());
 
         // Copernicus
         ElevationPreferences.setCopernicusAutoDownloadEnabled(cbCopernicusEnableAutoDownload.isSelected());

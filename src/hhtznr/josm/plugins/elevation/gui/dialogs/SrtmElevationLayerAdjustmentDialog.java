@@ -47,12 +47,13 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
             new LatLonElevationGridTile.SpatialResolution[] { LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1,
                     LatLonElevationGridTile.SpatialResolution.ARC_SECOND_3 });
     private final JSpinner spRenderingLimit = UIFactory.createSpinner(
-            ElevationPreferences.getSrtmElevationLayerRenderingLimit(),
-            ElevationPreferences.MIN_SRTM_LAYER_RENDERING_LIMIT, ElevationPreferences.MAX_SRTM_LAYER_RENDERING_LIMIT,
-            ElevationPreferences.INCR_SRTM_LAYER_RENDERING_LIMIT);
+            ElevationPreferences.getGlobalElevationLayerRenderingLimit(),
+            ElevationPreferences.MIN_GLOBAL_LAYER_RENDERING_LIMIT,
+            ElevationPreferences.MAX_GLOBAL_LAYER_RENDERING_LIMIT,
+            ElevationPreferences.INCR_GLOBAL_LAYER_RENDERING_LIMIT);
 
     // Contour lines
-    private final JSpinner spIsostep = UIFactory.createSpinner(ElevationPreferences.getSrtmContourLineIsostep(), 1,
+    private final JSpinner spIsostep = UIFactory.createSpinner(ElevationPreferences.getGlobalContourLineIsostep(), 1,
             ElevationPreferences.MAX_CONTOUR_LINE_ISOSTEP, 1);
 
     private final JSpinner spUpperCutoffValue = UIFactory.createSpinner(
@@ -63,9 +64,9 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
             ElevationPreferences.DEFAULT_LOWER_CUTOFF_ELEVATION, ElevationPreferences.DEFAULT_LOWER_CUTOFF_ELEVATION,
             ElevationPreferences.DEFAULT_UPPER_CUTOFF_ELEVATION, 1);
 
-    private final JSpinner spStrokeWidth = UIFactory.createSpinner(ElevationPreferences.getSrtmContourLineStrokeWidth(),
-            ElevationPreferences.MIN_CONTOUR_LINE_STROKE_WIDTH, ElevationPreferences.MAX_CONTOUR_LINE_STROKE_WIDTH,
-            ElevationPreferences.INCR_CONTOUR_LINE_STROKE_WIDTH);
+    private final JSpinner spStrokeWidth = UIFactory.createSpinner(
+            ElevationPreferences.getGlobalContourLineStrokeWidth(), ElevationPreferences.MIN_CONTOUR_LINE_STROKE_WIDTH,
+            ElevationPreferences.MAX_CONTOUR_LINE_STROKE_WIDTH, ElevationPreferences.INCR_CONTOUR_LINE_STROKE_WIDTH);
 
     private final JosmComboBox<Coloring.Scheme> comboBoxColoring = new JosmComboBox<>(
             new Coloring.Scheme[] { Coloring.Scheme.CONSTANT_COLOR, Coloring.Scheme.FALSE_COLOR });
@@ -74,12 +75,12 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
 
     // Hillshade
     private final JSpinner spHillshadeAltitude = UIFactory.createSpinner(
-            ElevationPreferences.getSrtmHillshadeAltitude(), ElevationPreferences.MIN_HILLSHADE_ALTITUDE,
+            ElevationPreferences.getGlobalHillshadeAltitude(), ElevationPreferences.MIN_HILLSHADE_ALTITUDE,
             ElevationPreferences.MAX_HILLSHADE_ALTITUDE, ElevationPreferences.INCR_HILLSHADE_ALTITUDE);
 
-    private final JSpinner spHillshadeAzimuth = UIFactory.createSpinner(ElevationPreferences.getSrtmHillshadeAzimuth(),
-            ElevationPreferences.MIN_HILLSHADE_AZIMUTH, ElevationPreferences.MAX_HILLSHADE_AZIMUTH,
-            ElevationPreferences.INCR_HILLSHADE_AZIMUTH);
+    private final JSpinner spHillshadeAzimuth = UIFactory.createSpinner(
+            ElevationPreferences.getGlobalHillshadeAzimuth(), ElevationPreferences.MIN_HILLSHADE_AZIMUTH,
+            ElevationPreferences.MAX_HILLSHADE_AZIMUTH, ElevationPreferences.INCR_HILLSHADE_AZIMUTH);
 
     /**
      * Constructs a dialog that allows to dynamically adjust rendering parameters of
@@ -101,9 +102,9 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
         spUpperCutoffValue.setToolTipText(ElevationPluginTexts.TOOL_TIP_UPPER_CUTOFF_ELEVATION);
         spLowerCutoffValue.setToolTipText(ElevationPluginTexts.TOOL_TIP_LOWER_CUTOFF_ELEVATION);
 
-        comboBoxColoring.setSelectedItem(ElevationPreferences.getSrtmContourLineColoringScheme());
+        comboBoxColoring.setSelectedItem(ElevationPreferences.getGlobalContourLineColoringScheme());
         btnStrokeColor = new ColorChooserButton(this, "Choose Color of Contour Lines",
-                ElevationPreferences.getSrtmContourLineColor());
+                ElevationPreferences.getGlobalContourLineColor());
 
         spHillshadeAltitude.setToolTipText(ElevationPluginTexts.TOOL_TIP_HILLSHADE_ALTITUDE);
         spHillshadeAzimuth.setToolTipText(ElevationPluginTexts.TOOL_TIP_HILLSHADE_AZIMUTH);

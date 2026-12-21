@@ -77,8 +77,8 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
             short upperCutoffElevation) {
         super("SRTM Elevation Layer", ImageProvider.get("layers", "elevation_srtm.svg"), contourLineIsostep,
                 contourLineStrokeWidth, contourLineColoringScheme, contourLineConstantColor, lowerCutoffElevation,
-                upperCutoffElevation, ElevationPreferences.getSrtmContourLinesEnabled(),
-                ElevationPreferences.getSrtmLowestAndHighestPointsEnabled());
+                upperCutoffElevation, ElevationPreferences.getGlobalContourLinesEnabled(),
+                ElevationPreferences.getGlobalLowestAndHighestPointsEnabled());
         this.layerPainter = new SrtmElevationDrawHelper(this);
         this.renderingLimitArcDegrees = renderingLimitArcDegrees;
 
@@ -86,8 +86,8 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         this.hillshadeAzimuth = hillshadeAzimuth;
         this.elevationDataProvider = elevationDataProvider;
         elevationDataProvider.addElevationDataProviderListener(this);
-        hillshadeEnabled = ElevationPreferences.getSrtmHillshadeEnabled();
-        elevationRasterEnabled = ElevationPreferences.getSrtmElevationRasterEnabled();
+        hillshadeEnabled = ElevationPreferences.getGlobalHillshadeEnabled();
+        elevationRasterEnabled = ElevationPreferences.getGlobalElevationRasterEnabled();
     }
 
     /**
@@ -245,7 +245,7 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         @Override
         public void actionPerformed(ActionEvent e) {
             boolean enabled = SrtmElevationLayer.this.toggleContourLinesEnabled();
-            ElevationPreferences.setSrtmContourLinesEnabled(enabled);
+            ElevationPreferences.setGlobalContourLinesEnabled(enabled);
             if (enabled) {
                 Logging.info("Elevation: SRTM contour lines enabled");
             } else {
@@ -273,7 +273,7 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         @Override
         public void actionPerformed(ActionEvent e) {
             boolean enabled = SrtmElevationLayer.this.toggleLowestAndHighestPointsEnabled();
-            ElevationPreferences.setSrtmLowestAndHighestPointsEnabled(enabled);
+            ElevationPreferences.setGlobalLowestAndHighestPointsEnabled(enabled);
             if (enabled) {
                 Logging.info("Elevation: SRTM lowest and highest points enabled");
             } else {
@@ -302,7 +302,7 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         public void actionPerformed(ActionEvent e) {
             SrtmElevationLayer layer = SrtmElevationLayer.this;
             layer.hillshadeEnabled = !layer.hillshadeEnabled;
-            ElevationPreferences.setSrtmHillshadeEnabled(layer.hillshadeEnabled);
+            ElevationPreferences.setGlobalHillshadeEnabled(layer.hillshadeEnabled);
             if (layer.hillshadeEnabled) {
                 Logging.info("Elevation: SRTM hillshade enabled");
             } else {
@@ -331,7 +331,7 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         public void actionPerformed(ActionEvent e) {
             SrtmElevationLayer layer = SrtmElevationLayer.this;
             layer.elevationRasterEnabled = !layer.elevationRasterEnabled;
-            ElevationPreferences.setSrtmElevationRasterEnabled(layer.elevationRasterEnabled);
+            ElevationPreferences.setGlobalElevationRasterEnabled(layer.elevationRasterEnabled);
             if (layer.elevationRasterEnabled) {
                 Logging.info("Elevation: SRTM elevation raster points enabled");
             } else {

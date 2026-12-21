@@ -280,7 +280,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
             openGeoTiffAction.setEnabled(false);
         } else {
             if (mapViewElevationDataConsumer == null) {
-                double renderingLimit = ElevationPreferences.getSrtmElevationLayerRenderingLimit();
+                double renderingLimit = ElevationPreferences.getGlobalElevationLayerRenderingLimit();
                 try {
                     mapViewElevationDataConsumer = elevationDataProvider.getMapViewElevationDataConsumer(newFrame,
                             renderingLimit);
@@ -295,7 +295,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
         addLocalElevationLabel(newFrame);
         // newFrame is null if the map was active and the last layer is closed
         if (newFrame != null) {
-            setSrtmElevationLayerEnabled(ElevationPreferences.getSrtmElevationLayerEnabled());
+            setSrtmElevationLayerEnabled(ElevationPreferences.getGlobalElevationLayerEnabled());
             setGeoTiffEnvelopeLayerEnabled(ElevationPreferences.getGeoTiffEnvelopeLayerEnabled(), false);
         }
     }
@@ -332,7 +332,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
             // Renew or delete the map view elevation data consumer
             MapFrame mapFrame = MainApplication.getMap();
             if (mapFrame != null) {
-                double renderingLimit = ElevationPreferences.getSrtmElevationLayerRenderingLimit();
+                double renderingLimit = ElevationPreferences.getGlobalElevationLayerRenderingLimit();
                 try {
                     mapViewElevationDataConsumer = elevationDataProvider.getMapViewElevationDataConsumer(mapFrame,
                             renderingLimit);
@@ -422,26 +422,26 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
             synchronized (elevationLayerLock) {
                 // Initialize and registers the layer, if it is null
                 if (elevationLayer == null) {
-                    double renderingLimit = ElevationPreferences.getSrtmElevationLayerRenderingLimit();
-                    int isostep = ElevationPreferences.getSrtmContourLineIsostep();
-                    float strokeWidth = ElevationPreferences.getSrtmContourLineStrokeWidth();
-                    Coloring.Scheme coloringScheme = ElevationPreferences.getSrtmContourLineColoringScheme();
-                    Color color = ElevationPreferences.getSrtmContourLineColor();
-                    int altitude = ElevationPreferences.getSrtmHillshadeAltitude();
-                    int azimuth = ElevationPreferences.getSrtmHillshadeAzimuth();
+                    double renderingLimit = ElevationPreferences.getGlobalElevationLayerRenderingLimit();
+                    int isostep = ElevationPreferences.getGlobalContourLineIsostep();
+                    float strokeWidth = ElevationPreferences.getGlobalContourLineStrokeWidth();
+                    Coloring.Scheme coloringScheme = ElevationPreferences.getGlobalContourLineColoringScheme();
+                    Color color = ElevationPreferences.getGlobalContourLineColor();
+                    int altitude = ElevationPreferences.getGlobalHillshadeAltitude();
+                    int azimuth = ElevationPreferences.getGlobalHillshadeAzimuth();
                     short lowerCutoff = ElevationPreferences.DEFAULT_LOWER_CUTOFF_ELEVATION;
                     short upperCutoff = ElevationPreferences.DEFAULT_UPPER_CUTOFF_ELEVATION;
                     elevationLayer = new SrtmElevationLayer(elevationDataProvider, renderingLimit, isostep, strokeWidth,
                             coloringScheme, color, altitude, azimuth, lowerCutoff, upperCutoff);
                 } else {
-                    elevationLayer.setRenderingLimit(ElevationPreferences.getSrtmElevationLayerRenderingLimit());
-                    elevationLayer.setContourLineIsostep(ElevationPreferences.getSrtmContourLineIsostep());
-                    elevationLayer.setContourLineStrokeWidth(ElevationPreferences.getSrtmContourLineStrokeWidth());
+                    elevationLayer.setRenderingLimit(ElevationPreferences.getGlobalElevationLayerRenderingLimit());
+                    elevationLayer.setContourLineIsostep(ElevationPreferences.getGlobalContourLineIsostep());
+                    elevationLayer.setContourLineStrokeWidth(ElevationPreferences.getGlobalContourLineStrokeWidth());
                     elevationLayer
-                            .setContourLineColoringScheme(ElevationPreferences.getSrtmContourLineColoringScheme());
-                    elevationLayer.setContourLineConstantColor(ElevationPreferences.getSrtmContourLineColor());
-                    elevationLayer.setHillshadeIllumination(ElevationPreferences.getSrtmHillshadeAltitude(),
-                            ElevationPreferences.getSrtmHillshadeAzimuth());
+                            .setContourLineColoringScheme(ElevationPreferences.getGlobalContourLineColoringScheme());
+                    elevationLayer.setContourLineConstantColor(ElevationPreferences.getGlobalContourLineColor());
+                    elevationLayer.setHillshadeIllumination(ElevationPreferences.getGlobalHillshadeAltitude(),
+                            ElevationPreferences.getGlobalHillshadeAzimuth());
                 }
 
             }
@@ -457,7 +457,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
             removeElevationLayer();
             // Allow re-adding the elevation layer if enabled in the preferences
             // i.e. the layer was (temporarily) removed by the user
-            if (ElevationPreferences.getSrtmElevationLayerEnabled()) {
+            if (ElevationPreferences.getGlobalElevationLayerEnabled()) {
                 addElevationLayerAction.setEnabled(true);
             }
         }

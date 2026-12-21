@@ -29,15 +29,15 @@ public final class ElevationTabPreferenceSetting extends DefaultTabPreferenceSet
      * @param plugin The plugin instance for which this tab is created.
      */
     public ElevationTabPreferenceSetting(ElevationPlugin plugin) {
-        super("elevation", I18n.tr("Elevation Data"),
-                I18n.tr("Elevation preferences and connection settings for the NASA Earthdata SRTM server."));
+        super("elevation", I18n.tr("Elevation Data"), I18n
+                .tr("Elevation visulalization preferences and connection settings for elevation data auto-download."));
         this.plugin = plugin;
     }
 
     @Override
     public void addGui(PreferenceTabbedPane gui) {
         pnlElevationPreferences = new ElevationPreferencePanel();
-        pnlElevationPreferences.add(Box.createVerticalGlue(), GBC.eol().fill());
+        pnlElevationPreferences.add(Box.createVerticalGlue(), GBC.std().fill());
         gui.createPreferenceTab(this, true).add(pnlElevationPreferences, GBC.eol().fill());
     }
 
@@ -54,15 +54,18 @@ public final class ElevationTabPreferenceSetting extends DefaultTabPreferenceSet
         if (srtmElevationLayerEnabled && !plugin.isElevationLayerEnabled()) {
             // Reconfigure the data provider (can include change of SRTM type)
             plugin.reconfigureElevationDataProvider();
-            // And afterwards enable the layer which will immediately use the new data provider configuration
+            // And afterwards enable the layer which will immediately use the new data
+            // provider configuration
             plugin.setSrtmElevationLayerEnabled(srtmElevationLayerEnabled);
         }
         // If the elevation layer is to be disabled or was previously already enabled
-        else  {
-            // Set the enabled state of the layer first (only has an effect if it gets disabled)
+        else {
+            // Set the enabled state of the layer first (only has an effect if it gets
+            // disabled)
             plugin.setSrtmElevationLayerEnabled(srtmElevationLayerEnabled);
             // And afterwards reconfigure the data provider
-            // This avoids rendering the layer with a new configuration if it gets disabled anyway
+            // This avoids rendering the layer with a new configuration if it gets disabled
+            // anyway
             plugin.reconfigureElevationDataProvider();
         }
 

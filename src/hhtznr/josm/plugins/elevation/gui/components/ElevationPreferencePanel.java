@@ -57,8 +57,8 @@ import hhtznr.josm.plugins.elevation.util.DrawUtils;
 
 /**
  * Component allowing to enable or disable the plugin functionality, define the
- * directory where SRTM files are stored and settings for the server where these
- * can be downloaded.
+ * directory where elevation files are stored and settings for the server where
+ * these can be downloaded.
  *
  * @author Harald Hetzner
  */
@@ -165,8 +165,8 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
             "Enable Automatic Downloading of DTED Elevation Data from Copernicus Data Space Ecosystem");
 
     private final JMultilineLabel lblCopernicusNotes = new JMultilineLabel(I18n.tr(
-            "You need to register as user at <a href=\"{0}\">{1}</a>", ElevationPreferences.COPERNICUS_URL,
-            "Copernicus Data Space Ecosystem (CDSE) with request of access to \"General Public Copernicus Contributing Mission\", confirm your e-mail and await confirmation of the access request"));
+            "You need to register as user at <a href=\"{0}\">{1}</a> with request of access to \"General Public Copernicus Contributing Mission\", confirm your e-mail and await confirmation of the access request",
+            ElevationPreferences.COPERNICUS_URL, "Copernicus Data Space Ecosystem (CDSE)"));
 
     private final JPanel pnlCopernicusPasswordAuth = new AutoSizePanel();
     private final JLabel lblCopernicusUserName = new JLabel("CDSE User Name:");
@@ -233,35 +233,6 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
      * @return Panel with elevation preferences.
      */
     private final JPanel buildPreferencePanel() {
-        StringBuilder sb = new StringBuilder();
-        sb.append("<html>");
-        sb.append("<body style='width:700px;'>");
-        sb.append(I18n.tr(
-                "SRTM1 files (elevation sampled at 1 arc seconds) of the whole Earth can be downloaded from <a href=\"{0}\">{0}</a> and need to be placed in {1}<br><br>",
-                ElevationPreferences.SRTM1_MANUAL_DOWNLOAD_URL,
-                ElevationPreferences.DEFAULT_EARTHDATA_SRTM1_DIRECTORY.toAbsolutePath().toString()));
-        sb.append(I18n.tr(
-                "SRTM3 files (elevation sampled at 3 arc seconds) of the whole Earth can be downloaded from <a href=\"{0}\">{0}</a> and need to be placed in {1}<br><br>",
-                ElevationPreferences.SRTM3_MANUAL_DOWNLOAD_URL,
-                ElevationPreferences.DEFAULT_EARTHDATA_SRTM3_DIRECTORY.toAbsolutePath().toString()));
-        sb.append(I18n.tr(
-                "High quality SRTM1 files (elevation sampled at 1 arc seconds) of Europe can be downloaded from <a href=\"{0}\">{0}</a> and need to be placed in {1}<br><br>",
-                ElevationPreferences.SONNY_LIDAR_DTM1_BASE_URL,
-                ElevationPreferences.DEFAULT_SONNY_LIDAR_DTM1_DIRECTORY.toAbsolutePath().toString()));
-        sb.append(I18n.tr(
-                "High quality SRTM3 files (elevation sampled at 3 arc seconds) of Europe can be downloaded from <a href=\"{0}\">{0}</a> and need to be placed in {1}<br>",
-                ElevationPreferences.SONNY_LIDAR_DTM3_BASE_URL,
-                ElevationPreferences.DEFAULT_SONNY_LIDAR_DTM3_DIRECTORY.toAbsolutePath().toString()));
-        sb.append("</body>");
-        sb.append("</html>");
-
-        JMultilineLabel labelSRTMSources = new JMultilineLabel(sb.toString());
-        labelSRTMSources.addHyperlinkListener(event -> {
-            if (event.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
-                OpenBrowser.displayUrl(event.getURL().toString());
-            }
-        });
-
         cbEnableSrtmElevationLayer.addItemListener(event -> updateSrtmLayerEnabledState());
 
         spSrtmRenderingLimit.setToolTipText(ElevationPluginTexts.TOOL_TIP_LAYER_RENDERING_LIMIT);
@@ -329,38 +300,26 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
 
         buildCopernicusCredentialsPanel();
 
+        JMultilineLabel labelDataSources = buildLabelDataSources();
+
         GBC gc = GBC.std();
 
         // Elevation preferences panel
         JPanel pnl = new AutoSizePanel();
 
         // SRTM Elevation Layer
-        // Row "SRTM source info"
+
+        // Row "General"
         gc.gridy = 0;
         gc.gridx = 0;
         gc.fill = GBC.HORIZONTAL;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
-        pnl.add(new JLabel("Information on SRTM Data Sources"), gc);
-
-        // Row "SRTM sources"
-        gc.gridy++;
-        gc.gridx = 0;
-        gc.fill = GBC.HORIZONTAL;
-        gc.gridwidth = GBC.REMAINDER;
-        gc.weightx = 1.0;
-        pnl.add(labelSRTMSources, gc);
-
-        // Separator before next section
-        gc.gridy++;
-        gc.gridx = 0;
-        gc.fill = GBC.HORIZONTAL;
-        gc.gridwidth = GBC.REMAINDER;
-        gc.weightx = 1.0;
-        pnl.add(new JSeparator(SwingConstants.HORIZONTAL), gc);
+        pnl.add(new JLabel("General"), gc);
 
         // Row "SRTM type"
         gc.gridy++;
+        gc.gridx = 0;
         gc.fill = GBC.NONE;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
@@ -708,6 +667,30 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.weightx = 1.0;
         pnl.add(new JLabel("%"), gc);
 
+        // Separator before next section
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnl.add(new JSeparator(SwingConstants.HORIZONTAL), gc);
+
+        // Row "Data source info"
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnl.add(new JLabel("Information on Sources of Elevation Data"), gc);
+
+        // Row "Data sources"
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        pnl.add(labelDataSources, gc);
+
         // add an extra spacer, otherwise the layout is broken
         pnl.add(Box.createVerticalGlue(), GBC.eol().fill());
         return pnl;
@@ -924,6 +907,46 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
         gc.weighty = 1.0;
         pnl.add(new JPanel(), gc);
         return pnl;
+    }
+
+    private static JMultilineLabel buildLabelDataSources() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("<html>");
+        sb.append("<body style='width:700px;'>");
+        sb.append(I18n.tr(
+                "High quality SRTM1 files (elevation sampled at 1 arc seconds) of Europe can be downloaded from <a href=\"{0}\">{0}</a> and need to be placed in {1}<br><br>",
+                ElevationPreferences.SONNY_LIDAR_DTM1_BASE_URL,
+                ElevationPreferences.DEFAULT_SONNY_LIDAR_DTM1_DIRECTORY.toAbsolutePath().toString()));
+        sb.append(I18n.tr(
+                "High quality SRTM3 files (elevation sampled at 3 arc seconds) of Europe can be downloaded from <a href=\"{0}\">{0}</a> and need to be placed in {1}<br><br>",
+                ElevationPreferences.SONNY_LIDAR_DTM3_BASE_URL,
+                ElevationPreferences.DEFAULT_SONNY_LIDAR_DTM3_DIRECTORY.toAbsolutePath().toString()));
+        sb.append(I18n.tr(
+                "SRTM1 files (elevation sampled at 1 arc seconds) of the whole Earth can be downloaded from <a href=\"{0}\">{0}</a> and need to be placed in {1}<br><br>",
+                ElevationPreferences.SRTM1_MANUAL_DOWNLOAD_URL,
+                ElevationPreferences.DEFAULT_EARTHDATA_SRTM1_DIRECTORY.toAbsolutePath().toString()));
+        sb.append(I18n.tr(
+                "SRTM3 files (elevation sampled at 3 arc seconds) of the whole Earth can be downloaded from <a href=\"{0}\">{0}</a> and need to be placed in {1}<br><br>",
+                ElevationPreferences.SRTM3_MANUAL_DOWNLOAD_URL,
+                ElevationPreferences.DEFAULT_EARTHDATA_SRTM3_DIRECTORY.toAbsolutePath().toString()));
+        sb.append(I18n.tr(
+                "DTED files (elevaton sampled at 1 and 3 arc seconds) from <a href=\"{0}\">{1}</a> should only be obtained via auto-download which ensures that required metadata is also stored.<br><br>",
+                ElevationPreferences.COPERNICUS_URL, "Copernicus Data Space Ecosystem (CDSE)"));
+        sb.append(I18n.tr(
+                "High-resolution GeoTIFF files are available from various sources, often per country or per state. See <a href=\"{0}\">{1}</a>.",
+                "https://wiki.openstreetmap.org/wiki/JOSM/Plugins/Elevation",
+                "JOSM/Plugins/Elevation on the OpenStreetMap Wiki"));
+
+        sb.append("</body>");
+        sb.append("</html>");
+
+        JMultilineLabel label = new JMultilineLabel(sb.toString());
+        label.addHyperlinkListener(event -> {
+            if (event.getEventType() == HyperlinkEvent.EventType.ACTIVATED) {
+                OpenBrowser.displayUrl(event.getURL().toString());
+            }
+        });
+        return label;
     }
 
     /**

@@ -41,7 +41,7 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
     private final LatLonElevationGridTile.SpatialResolution spatialResolution;
     // Stores the elevation tiles of this grid in row-major order. Southernmost tile
     // first, within a row from west to east.
-    private LatLonElevationGridTile[] elevationTiles = null;
+    private volatile LatLonElevationGridTile[] elevationTiles = null;
 
     /**
      * Creates a new 2D grid of elevation tiles to cover the given
@@ -430,8 +430,9 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
         }
 
         try {
-            // TODO: Shortcut possible
-            // if (elevationTiles != null) { return true; }
+            if (elevationTiles != null) {
+                return true;
+            }
 
             List<LatLonElevationTileCacheEntry> cacheEntries = getCacheEntryList();
             synchronized (cacheEntries) {

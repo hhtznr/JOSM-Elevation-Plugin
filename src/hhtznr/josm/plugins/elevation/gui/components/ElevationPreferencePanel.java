@@ -164,9 +164,9 @@ public class ElevationPreferencePanel extends VerticallyScrollablePanel {
     private final JCheckBox cbCopernicusEnableAutoDownload = new JCheckBox(
             "Enable Automatic Downloading of DTED Elevation Data from Copernicus Data Space Ecosystem");
 
-    private final JMultilineLabel lblCopernicusNotes = new JMultilineLabel(
-            I18n.tr("You need to register as user at <a href=\"{0}\">{1}</a>", ElevationPreferences.COPERNICUS_URL,
-                    "Copernicus Data Space Ecosystem (CDSE)"));
+    private final JMultilineLabel lblCopernicusNotes = new JMultilineLabel(I18n.tr(
+            "You need to register as user at <a href=\"{0}\">{1}</a>", ElevationPreferences.COPERNICUS_URL,
+            "Copernicus Data Space Ecosystem (CDSE) with request of access to \"General Public Copernicus Contributing Mission\", confirm your e-mail and await confirmation of the access request"));
 
     private final JPanel pnlCopernicusPasswordAuth = new AutoSizePanel();
     private final JLabel lblCopernicusUserName = new JLabel("CDSE User Name:");

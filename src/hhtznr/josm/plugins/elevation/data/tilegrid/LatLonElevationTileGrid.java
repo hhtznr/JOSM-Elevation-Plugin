@@ -421,32 +421,35 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
      * Returns whether all elevation tiles required to form this grid are available
      * and in memory.
      *
-     * @return {@code true} if all elevation tiles required to form this grid are
-     *         available and in memory.
+     * @return {@code true} if this grid is active and all elevation tiles required
+     *         to form it are available and in memory.
      */
     public boolean areAllTilesCached() {
-        if (isDisposed()) {
-            Logging.info("Elevation: " + toString() + " is already disposed.");
-            return true;
+        if (!acquireLease()) {
+            return false;
         }
 
-        // TODO: Shortcut possible
-        // if (elevationTiles != null) { return true; }
+        try {
+            // TODO: Shortcut possible
+            // if (elevationTiles != null) { return true; }
 
-        List<LatLonElevationTileCacheEntry> cacheEntries = getCacheEntryList();
-        synchronized (cacheEntries) {
-            for (int gridLatIndex = 0; gridLatIndex < gridHeight; gridLatIndex++) {
-                for (int gridLonIndex = 0; gridLonIndex < gridWidth; gridLonIndex++) {
-                    int linearIndex = linearGridIndex(gridLatIndex, gridLonIndex);
-                    LatLonElevationTileCacheEntry entry = cacheEntries.get(linearIndex);
-                    // Note: "Done" does not necessarily mean that the tiles hold valid data
-                    // However, we can deal with no-data tiles by treating them like big data voids
-                    if (!entry.isLoadingCompleted()) {
-                        return false;
+            List<LatLonElevationTileCacheEntry> cacheEntries = getCacheEntryList();
+            synchronized (cacheEntries) {
+                for (int gridLatIndex = 0; gridLatIndex < gridHeight; gridLatIndex++) {
+                    for (int gridLonIndex = 0; gridLonIndex < gridWidth; gridLonIndex++) {
+                        int linearIndex = linearGridIndex(gridLatIndex, gridLonIndex);
+                        LatLonElevationTileCacheEntry entry = cacheEntries.get(linearIndex);
+                        // Note: "Done" does not necessarily mean that the tiles hold valid data
+                        // However, we can deal with no-data tiles by treating them like big data voids
+                        if (!entry.isLoadingCompleted()) {
+                            return false;
+                        }
                     }
                 }
+                return assembleGrid(cacheEntries);
             }
-            return assembleGrid(cacheEntries);
+        } finally {
+            releaseLease();
         }
     }
 

@@ -46,7 +46,7 @@ import hhtznr.josm.plugins.elevation.gui.dialogs.TopographicIsolationFinderActio
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffElevationLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffEnvelopeLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
-import hhtznr.josm.plugins.elevation.gui.layers.SrtmElevationLayer;
+import hhtznr.josm.plugins.elevation.gui.layers.GlobalElevationLayer;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedDownloader;
 import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
 import hhtznr.josm.plugins.elevation.util.Coloring;
@@ -75,7 +75,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
     private final KeyColFinderAction keyColFinderAction;
 
     private final Object elevationLayerLock = new Object();
-    private SrtmElevationLayer elevationLayer = null;
+    private GlobalElevationLayer elevationLayer = null;
     private final Object geoTiffEnvelopeLayerLock = new Object();
 
     private GeoTiffEnvelopeLayer geoTiffEnvelopeLayer = null;
@@ -203,7 +203,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
      *
      * @return The elevation layer which displays contour lines and hillshade.
      */
-    public SrtmElevationLayer getElevationLayer() {
+    public GlobalElevationLayer getElevationLayer() {
         return elevationLayer;
     }
 
@@ -431,7 +431,7 @@ public class ElevationPlugin extends Plugin implements LayerChangeListener, Acti
                     int azimuth = ElevationPreferences.getGlobalHillshadeAzimuth();
                     short lowerCutoff = ElevationPreferences.DEFAULT_LOWER_CUTOFF_ELEVATION;
                     short upperCutoff = ElevationPreferences.DEFAULT_UPPER_CUTOFF_ELEVATION;
-                    elevationLayer = new SrtmElevationLayer(elevationDataProvider, renderingLimit, isostep, strokeWidth,
+                    elevationLayer = new GlobalElevationLayer(elevationDataProvider, renderingLimit, isostep, strokeWidth,
                             coloringScheme, color, altitude, azimuth, lowerCutoff, upperCutoff);
                 } else {
                     elevationLayer.setRenderingLimit(ElevationPreferences.getGlobalElevationLayerRenderingLimit());

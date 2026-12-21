@@ -286,7 +286,7 @@ public abstract class ElevationLayer extends Layer {
                 return false;
             }
             for (Layer layer : layers) {
-                if (!(layer instanceof SrtmElevationLayer)) {
+                if (!(layer instanceof ElevationLayer)) {
                     return false;
                 }
             }

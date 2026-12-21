@@ -28,7 +28,7 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.gui.components.ColorChooserButton;
 import hhtznr.josm.plugins.elevation.gui.components.UIFactory;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
-import hhtznr.josm.plugins.elevation.gui.layers.SrtmElevationLayer;
+import hhtznr.josm.plugins.elevation.gui.layers.GlobalElevationLayer;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 
 /**
@@ -36,11 +36,11 @@ import hhtznr.josm.plugins.elevation.util.Coloring;
  *
  * @author Harald Hetzner
  */
-public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
+public class GlobalElevationLayerAdjustmentDialog extends ExtendedDialog {
 
     private static final long serialVersionUID = 1L;
 
-    private final SrtmElevationLayer elevationLayer;
+    private final GlobalElevationLayer elevationLayer;
 
     // General
     private final JosmComboBox<LatLonElevationGridTile.SpatialResolution> comboBoxSpatialResolution = new JosmComboBox<>(
@@ -89,7 +89,7 @@ public class SrtmElevationLayerAdjustmentDialog extends ExtendedDialog {
      * @param parent The parent component of the dialog.
      * @param layer  The elevation layer.
      */
-    public SrtmElevationLayerAdjustmentDialog(Component parent, SrtmElevationLayer layer) {
+    public GlobalElevationLayerAdjustmentDialog(Component parent, GlobalElevationLayer layer) {
         super(parent, "Global Elevation Layer Adjustment", new String[] { tr("Refresh"), tr("Close") }, false, false);
         // Set the icon of the close button via the superclass method
         setButtonIcons("dialogs/refresh.svg", "misc/close.svg");

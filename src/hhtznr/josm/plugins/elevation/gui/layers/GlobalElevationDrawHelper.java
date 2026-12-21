@@ -46,7 +46,7 @@ import hhtznr.josm.plugins.elevation.util.DrawUtils.NonOverlappingTextRenderer;
  *
  * @author Harald Hetzner
  */
-public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, PaintableInvalidationListener {
+public class GlobalElevationDrawHelper implements MapViewPaintable.LayerPainter, PaintableInvalidationListener {
 
     /**
      * Scale factor for bounds of new contour line and hillshade tiles so they do
@@ -61,7 +61,7 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
      */
     private static final double SCALE_DISCARD_FACTOR = 1.5;
 
-    private final SrtmElevationLayer layer;
+    private final GlobalElevationLayer layer;
 
     private int contourLineIsostep;
     private BasicStroke contourLineStroke;
@@ -90,7 +90,7 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
      * @param layer The elevation layer for which this draw helper performs
      *              rendering.
      */
-    public SrtmElevationDrawHelper(SrtmElevationLayer layer) {
+    public GlobalElevationDrawHelper(GlobalElevationLayer layer) {
         this.layer = layer;
         this.layer.addInvalidationListener(this);
         contourLineIsostep = layer.getContourLineIsostep();
@@ -201,7 +201,7 @@ public class SrtmElevationDrawHelper implements MapViewPaintable.LayerPainter, P
         Graphics2D g = graphics.getDefaultGraphics();
         int x = 10;
         int y = mapView.getHeight() - 10;
-        String text = "SRTM Elevation Layer rendering disabled for this zoom level";
+        String text = "Global Elevation Layer rendering disabled for this zoom level";
         Font font = g.getFont().deriveFont(Font.BOLD, 16);
         DrawUtils.drawOutlinedText(g, x, y, font, Color.RED, Color.WHITE, 1.0f, text);
     }

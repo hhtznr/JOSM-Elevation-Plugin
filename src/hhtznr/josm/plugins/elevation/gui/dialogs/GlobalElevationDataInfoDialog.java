@@ -24,28 +24,28 @@ import hhtznr.josm.plugins.elevation.gui.components.UIFactory;
 
 /**
  * This class implements a JOSM extended dialog which shows information on
- * cached SRTM tiles and data structures building on them.
+ * cached DTED and SRTM tiles and data structures building on them.
  *
  * @author Harald Hetzner
  */
-public class SrtmElevationDataInfoDialog extends ExtendedDialog {
+public class GlobalElevationDataInfoDialog extends ExtendedDialog {
 
     private static final long serialVersionUID = 1L;
 
     /**
-     * Creates a new dialog providing structured information on on cached SRTM tiles
-     * and data structures building on them
+     * Creates a new dialog providing structured information on on cached DTED and
+     * SRTM tiles and data structures building on them
      *
      * @param parent                The parent component of the dialog.
      * @param elevationDataProvider The elevation data provider from which the
-     *                              information on cached SRTM tiles and data
+     *                              information on cached elevation tiles and data
      *                              structures building on them will be retrieved.
      */
-    public SrtmElevationDataInfoDialog(Component parent, ElevationDataProvider elevationDataProvider) {
-        super(parent, "Information on cached SRTM elevation data", new String[] { "Close" }, false, true);
+    public GlobalElevationDataInfoDialog(Component parent, ElevationDataProvider elevationDataProvider) {
+        super(parent, "Information on cached elevation data", new String[] { "Close" }, false, true);
 
         JPanel panel = new JPanel(new GridBagLayout());
-        panel.add(new JLabel("SRTM Elevation Layer"), GBC.eol());
+        panel.add(new JLabel("Global Elevation Layer"), GBC.eol());
         List<String[]> content = new ArrayList<>();
         // Active tile grid
         Set<LatLonElevationTileGrid> activeTileGrids = elevationDataProvider.getActiveElevationTileGrids();
@@ -54,7 +54,7 @@ public class SrtmElevationDataInfoDialog extends ExtendedDialog {
             content.add(info);
         }
         // Cache size
-        content.add(new String[] { tr("SRTM tile cache"), "" + elevationDataProvider.getTileCacheInfo() });
+        content.add(new String[] { tr("Elevation tile cache"), "" + elevationDataProvider.getTileCacheInfo() });
         // Info on tiles -> type, status, size, source
         Map<String, String> cachedTilesInfo = elevationDataProvider.getCachedTilesInfo();
         for (Map.Entry<String, String> entry : cachedTilesInfo.entrySet()) {
@@ -73,8 +73,8 @@ public class SrtmElevationDataInfoDialog extends ExtendedDialog {
     }
 
     /**
-     * Returns a list with textual information on the currently active SRTM tile
-     * grids.
+     * Returns a list with textual information on the currently active elevation
+     * tile grids.
      *
      * @return A list with string array of length {@code 2}. The list will contain a
      *         string array item for each active tile grid. Each string array will

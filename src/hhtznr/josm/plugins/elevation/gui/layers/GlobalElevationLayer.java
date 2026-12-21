@@ -22,21 +22,21 @@ import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProviderListener;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
-import hhtznr.josm.plugins.elevation.gui.dialogs.SrtmElevationDataInfoDialog;
-import hhtznr.josm.plugins.elevation.gui.dialogs.SrtmElevationLayerAdjustmentDialog;
+import hhtznr.josm.plugins.elevation.gui.dialogs.GlobalElevationDataInfoDialog;
+import hhtznr.josm.plugins.elevation.gui.dialogs.GlobalElevationLayerAdjustmentDialog;
 import hhtznr.josm.plugins.elevation.util.Coloring;
 
 /**
- * Class implementing a map layer for displaying elevation contour lines,
- * hillshade, lowest and highest points in the map view, as well as an elevation
- * raster based on SRTM data. The user can select via the layer menu which of
- * this types of elevation visualization are rendered.
+ * Map layer for globally displaying elevation contour lines, hillshade, lowest
+ * and highest points in the map view, as well as an elevation raster based on
+ * DTED and SRTM data. The user can select via the layer menu which of this
+ * types of elevation visualization are rendered.
  *
  * @author Harald Hetzner
  */
-public class SrtmElevationLayer extends ElevationLayer implements ElevationDataProviderListener {
+public class GlobalElevationLayer extends ElevationLayer implements ElevationDataProviderListener {
 
-    private final SrtmElevationDrawHelper layerPainter;
+    private final GlobalElevationDrawHelper layerPainter;
     private final ElevationDataProvider elevationDataProvider;
     private double renderingLimitArcDegrees;
 
@@ -46,10 +46,10 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
     private boolean hillshadeEnabled;
     private boolean elevationRasterEnabled;
 
-    private SrtmElevationLayerAdjustmentDialog layerAdjustmentDialog = null;
+    private GlobalElevationLayerAdjustmentDialog layerAdjustmentDialog = null;
 
     /**
-     * Creates a new elevation layer using SRTM data.
+     * Creates a new global elevation layer using DTED and SRTM data.
      *
      * @param elevationDataProvider     The elevation data provider providing the
      *                                  data for this layer.
@@ -71,15 +71,15 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
      * @param upperCutoffElevation      The elevation value above which elevation
      *                                  should not be visualized.
      */
-    public SrtmElevationLayer(ElevationDataProvider elevationDataProvider, double renderingLimitArcDegrees,
+    public GlobalElevationLayer(ElevationDataProvider elevationDataProvider, double renderingLimitArcDegrees,
             int contourLineIsostep, float contourLineStrokeWidth, Coloring.Scheme contourLineColoringScheme,
             Color contourLineConstantColor, int hillshadeAltitude, int hillshadeAzimuth, short lowerCutoffElevation,
             short upperCutoffElevation) {
-        super("SRTM Elevation Layer", ImageProvider.get("layers", "elevation_srtm.svg"), contourLineIsostep,
+        super("Global Elevation Layer", ImageProvider.get("layers", "elevation_srtm.svg"), contourLineIsostep,
                 contourLineStrokeWidth, contourLineColoringScheme, contourLineConstantColor, lowerCutoffElevation,
                 upperCutoffElevation, ElevationPreferences.getGlobalContourLinesEnabled(),
                 ElevationPreferences.getGlobalLowestAndHighestPointsEnabled());
-        this.layerPainter = new SrtmElevationDrawHelper(this);
+        this.layerPainter = new GlobalElevationDrawHelper(this);
         this.renderingLimitArcDegrees = renderingLimitArcDegrees;
 
         this.hillshadeAltitude = hillshadeAltitude;
@@ -244,20 +244,20 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
 
         @Override
         public void actionPerformed(ActionEvent e) {
-            boolean enabled = SrtmElevationLayer.this.toggleContourLinesEnabled();
+            boolean enabled = GlobalElevationLayer.this.toggleContourLinesEnabled();
             ElevationPreferences.setGlobalContourLinesEnabled(enabled);
             if (enabled) {
-                Logging.info("Elevation: SRTM contour lines enabled");
+                Logging.info("Elevation: Gobal elevation layer -> Contour lines enabled");
             } else {
-                Logging.info("Elevation: SRTM contour lines disabled");
+                Logging.info("Elevation: Gobal elevation layer -> contour lines disabled");
             }
-            SrtmElevationLayer.this.triggerRepaint();
+            GlobalElevationLayer.this.triggerRepaint();
         }
 
         @Override
         public Component createMenuComponent() {
             JCheckBoxMenuItem item = new JCheckBoxMenuItem(this);
-            item.setSelected(SrtmElevationLayer.this.isContourLinesEnabled());
+            item.setSelected(GlobalElevationLayer.this.isContourLinesEnabled());
             return item;
         }
     }
@@ -272,20 +272,20 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
 
         @Override
         public void actionPerformed(ActionEvent e) {
-            boolean enabled = SrtmElevationLayer.this.toggleLowestAndHighestPointsEnabled();
+            boolean enabled = GlobalElevationLayer.this.toggleLowestAndHighestPointsEnabled();
             ElevationPreferences.setGlobalLowestAndHighestPointsEnabled(enabled);
             if (enabled) {
-                Logging.info("Elevation: SRTM lowest and highest points enabled");
+                Logging.info("Elevation: Gobal elevation layer ->  lowest and highest points enabled");
             } else {
-                Logging.info("Elevation: SRTM Lowest and highest points disabled");
+                Logging.info("Elevation: Gobal elevation layer ->  Lowest and highest points disabled");
             }
-            SrtmElevationLayer.this.triggerRepaint();
+            GlobalElevationLayer.this.triggerRepaint();
         }
 
         @Override
         public Component createMenuComponent() {
             JCheckBoxMenuItem item = new JCheckBoxMenuItem(this);
-            item.setSelected(SrtmElevationLayer.this.isLowestAndHighestPointsEnabled());
+            item.setSelected(GlobalElevationLayer.this.isLowestAndHighestPointsEnabled());
             return item;
         }
     }
@@ -300,13 +300,13 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
 
         @Override
         public void actionPerformed(ActionEvent e) {
-            SrtmElevationLayer layer = SrtmElevationLayer.this;
+            GlobalElevationLayer layer = GlobalElevationLayer.this;
             layer.hillshadeEnabled = !layer.hillshadeEnabled;
             ElevationPreferences.setGlobalHillshadeEnabled(layer.hillshadeEnabled);
             if (layer.hillshadeEnabled) {
-                Logging.info("Elevation: SRTM hillshade enabled");
+                Logging.info("Elevation: Gobal elevation layer ->  hillshade enabled");
             } else {
-                Logging.info("Elevation: SRTM hillshade disabled");
+                Logging.info("Elevation: Gobal elevation layer ->  hillshade disabled");
             }
             layer.triggerRepaint();
         }
@@ -314,7 +314,7 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         @Override
         public Component createMenuComponent() {
             JCheckBoxMenuItem item = new JCheckBoxMenuItem(this);
-            item.setSelected(SrtmElevationLayer.this.hillshadeEnabled);
+            item.setSelected(GlobalElevationLayer.this.hillshadeEnabled);
             return item;
         }
     }
@@ -329,13 +329,13 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
 
         @Override
         public void actionPerformed(ActionEvent e) {
-            SrtmElevationLayer layer = SrtmElevationLayer.this;
+            GlobalElevationLayer layer = GlobalElevationLayer.this;
             layer.elevationRasterEnabled = !layer.elevationRasterEnabled;
             ElevationPreferences.setGlobalElevationRasterEnabled(layer.elevationRasterEnabled);
             if (layer.elevationRasterEnabled) {
-                Logging.info("Elevation: SRTM elevation raster points enabled");
+                Logging.info("Elevation: Gobal elevation layer ->  elevation raster points enabled");
             } else {
-                Logging.info("Elevation: SRTM elevation raster points disabled");
+                Logging.info("Elevation: Gobal elevation layer ->  elevation raster points disabled");
             }
             layer.triggerRepaint();
         }
@@ -343,7 +343,7 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         @Override
         public Component createMenuComponent() {
             JCheckBoxMenuItem item = new JCheckBoxMenuItem(this);
-            item.setSelected(SrtmElevationLayer.this.elevationRasterEnabled);
+            item.setSelected(GlobalElevationLayer.this.elevationRasterEnabled);
             return item;
         }
     }
@@ -361,8 +361,8 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         @Override
         public void actionPerformed(ActionEvent e) {
             if (layerAdjustmentDialog == null) {
-                layerAdjustmentDialog = new SrtmElevationLayerAdjustmentDialog(MainApplication.getMainFrame(),
-                        SrtmElevationLayer.this);
+                layerAdjustmentDialog = new GlobalElevationLayerAdjustmentDialog(MainApplication.getMainFrame(),
+                        GlobalElevationLayer.this);
             }
             layerAdjustmentDialog.showDialog();
         }
@@ -373,15 +373,15 @@ public class SrtmElevationLayer extends ElevationLayer implements ElevationDataP
         private static final long serialVersionUID = 1L;
 
         public ShowInfoDialogAction() {
-            super("SRTM information", new ImageProvider("info"),
-                    "Information on cached SRTM tiles and data structures building on them", null, true,
-                    "srtm-layer-info", false);
+            super("Source data information", new ImageProvider("info"),
+                    "Information on cached elevation tiles and data structures building on them", null, true,
+                    "global-elevation-layer-info", false);
         }
 
         @Override
         public void actionPerformed(ActionEvent e) {
-            SrtmElevationDataInfoDialog dialog = new SrtmElevationDataInfoDialog(MainApplication.getMainFrame(),
-                    SrtmElevationLayer.this.elevationDataProvider);
+            GlobalElevationDataInfoDialog dialog = new GlobalElevationDataInfoDialog(MainApplication.getMainFrame(),
+                    GlobalElevationLayer.this.elevationDataProvider);
             dialog.showDialog();
         }
     }

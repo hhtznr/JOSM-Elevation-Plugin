@@ -34,6 +34,7 @@ public abstract class LatLonElevationTileConsumer {
 
     private final Object lifecycleLock = new Object();
     private State state = State.ACTIVE;
+    private int leaseCount;
 
     private DummyElevationDataConsumer dummyConsumer = null;
 
@@ -181,11 +182,36 @@ public abstract class LatLonElevationTileConsumer {
 
     // Only call within synchronized block on lifecycleLock
     private boolean beginDisposalIfUnused() {
-        if (state == State.ACTIVE && elevationDataConsumers.isEmpty()) {
+        if (state == State.ACTIVE && elevationDataConsumers.isEmpty() && leaseCount == 0) {
             state = State.DISPOSING;
             return true;
         }
         return false;
+    }
+
+    boolean acquireLease() {
+        synchronized (lifecycleLock) {
+            if (state != State.ACTIVE) {
+                return false;
+            }
+            leaseCount++;
+            return true;
+        }
+    }
+
+    void releaseLease() {
+        boolean shouldDispose;
+        synchronized (lifecycleLock) {
+            if (leaseCount == 0) {
+                throw new IllegalStateException("Cannot release an inactive tile grid lease.");
+            }
+            leaseCount--;
+            shouldDispose = beginDisposalIfUnused();
+        }
+
+        if (shouldDispose) {
+            disposeResources();
+        }
     }
 
     /**

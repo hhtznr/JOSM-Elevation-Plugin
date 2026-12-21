@@ -21,6 +21,9 @@ public final class LatLonElevationTileGridLease implements AutoCloseable {
      */
     public LatLonElevationTileGridLease(LatLonElevationTileGrid tileGrid) {
         this.tileGrid = Objects.requireNonNull(tileGrid);
+        if (!tileGrid.acquireLease()) {
+            throw new IllegalStateException("Cannot lease an inactive tile grid.");
+        }
     }
 
     /**
@@ -38,7 +41,7 @@ public final class LatLonElevationTileGridLease implements AutoCloseable {
     @Override
     public void close() {
         if (closed.compareAndSet(false, true)) {
-            tileGrid.release();
+            tileGrid.releaseLease();
         }
     }
 }

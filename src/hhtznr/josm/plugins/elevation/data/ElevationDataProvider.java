@@ -294,26 +294,29 @@ public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevat
      *                                 thread was interrupted.
      */
     public synchronized LatLonElevationTileGrid getGridMatching(Bounds bounds) throws AsyncOperationException {
-        LatLonElevationTileGrid tileGrid = null;
-        LatLonElevationTileGrid nextGrid;
         synchronized (activeTileGrids) {
             Iterator<LatLonElevationTileGrid> iterator = activeTileGrids.iterator();
             while (iterator.hasNext()) {
-                nextGrid = iterator.next();
+                LatLonElevationTileGrid nextGrid = iterator.next();
                 // Creating a dummy consumer for the grid ensures that it is not disposed before
                 // the actual consumer has been added
                 if (nextGrid.matchesGridBounds(bounds)) {
-                    new DummyElevationDataConsumer(nextGrid);
-                    return nextGrid;
+                    try {
+                        new DummyElevationDataConsumer(nextGrid);
+                        return nextGrid;
+                    } catch (IllegalStateException e) {
+                        if (!nextGrid.isDisposed()) {
+                            throw e;
+                        }
+                        activeTileGrids.remove(nextGrid);
+                    }
                 }
             }
-            if (tileGrid == null) {
-                // May throw AsyncOperationException
-                // The new tile grid will protect itself from preliminary disposal by creating a
-                // dummy consumer
-                tileGrid = new LatLonElevationTileGrid(this, bounds);
-                activeTileGrids.add(tileGrid);
-            }
+            // May throw AsyncOperationException
+            // The new tile grid will protect itself from preliminary disposal by creating a
+            // dummy consumer
+            LatLonElevationTileGrid tileGrid = new LatLonElevationTileGrid(this, bounds);
+            activeTileGrids.add(tileGrid);
             return tileGrid;
         }
     }
@@ -329,7 +332,30 @@ public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevat
      *                                 thread was interrupted.
      */
     public LatLonElevationTileGridLease getGridMatchingLease(Bounds bounds) throws AsyncOperationException {
-        return new LatLonElevationTileGridLease(getGridMatching(bounds));
+        synchronized (activeTileGrids) {
+            Iterator<LatLonElevationTileGrid> iterator = activeTileGrids.iterator();
+            while (iterator.hasNext()) {
+                LatLonElevationTileGrid nextGrid = iterator.next();
+                if (nextGrid.matchesGridBounds(bounds)) {
+                    try {
+                        return new LatLonElevationTileGridLease(nextGrid);
+                    } catch (IllegalStateException e) {
+                        if (!nextGrid.isDisposed()) {
+                            throw e;
+                        }
+                        activeTileGrids.remove(nextGrid);
+                    }
+                }
+            }
+
+            // The constructor's dummy consumer protects the new grid until its lease
+            // has been acquired.
+            LatLonElevationTileGrid tileGrid = new LatLonElevationTileGrid(this, bounds);
+            activeTileGrids.add(tileGrid);
+            LatLonElevationTileGridLease lease = new LatLonElevationTileGridLease(tileGrid);
+            tileGrid.release();
+            return lease;
+        }
     }
 
     /**

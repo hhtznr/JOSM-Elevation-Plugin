@@ -175,13 +175,18 @@ public class LatLonElevationTileGridView extends ElevationTileGridView {
 
     @Override
     public boolean areAllTilesCached() {
-        boolean allTilesCached = super.areAllTilesCached();
-
-        if (allTilesCached && !layoutDecided) {
-
-            decideLayout();
+        // Layout of the view can only be decided if all tiles are cached
+        if (layoutDecided) {
+            return true;
         }
-        return allTilesCached;
+
+        if (super.areAllTilesCached()) {
+            decideLayout();
+            // Can only be true after the layout decision
+            return layoutDecided;
+        }
+
+        return false;
     }
 
     private void ensureLayout() {

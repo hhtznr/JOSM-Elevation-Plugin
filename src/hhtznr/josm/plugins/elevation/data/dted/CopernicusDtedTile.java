@@ -4,7 +4,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
-import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
@@ -261,7 +260,7 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
      */
     public static boolean isValidCopernicusDtedTileId(String text) {
         try {
-            SrtmTile.parseLatLonFromTileId(text);
+            parseLatLonFromTileId(text);
         } catch (IllegalArgumentException e) {
             return false;
         }

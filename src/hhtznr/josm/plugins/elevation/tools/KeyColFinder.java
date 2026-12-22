@@ -288,8 +288,10 @@ public class KeyColFinder extends AbstractElevationTool {
         // guaranteed so elevationRange must be >= 1.
         int elevationRange = maxIntElevation - minIntElevation + 1;
 
-        // 2. Build histogram counts, skipping voids
+        // 2. Build histogram counts and cache each cell's bucket, skipping voids.
+        // Zero marks a void; valid buckets are stored as bucket + 1.
         int[] histogramCounts = new int[elevationRange];
+        int[] bucketByCell = new int[parent.length];
         for (int latIndex = 0; latIndex < height; latIndex++) {
             if ((latIndex & 31) == 0 && Thread.currentThread().isInterrupted()) {
                 String message = "Key col finder interrupted while building elevation histogram";
@@ -297,12 +299,15 @@ public class KeyColFinder extends AbstractElevationTool {
                 Logging.info("Elevation: " + message);
                 throw new InterruptedException(message);
             }
+            int latOffset = latIndex * width;
             for (int lonIndex = 0; lonIndex < width; lonIndex++) {
                 double elevation = tileGridView.getElevation(latIndex, lonIndex);
                 if (!LatLonEle.isValidEle(elevation)) {
                     continue;
                 }
-                histogramCounts[(int) Math.floor(elevation) - minIntElevation]++;
+                int bucket = (int) Math.floor(elevation) - minIntElevation;
+                histogramCounts[bucket]++;
+                bucketByCell[latOffset + lonIndex] = bucket + 1;
             }
         }
         informListenersAboutStatus("Established " + elevationRange + " elevation histogram counts");
@@ -322,14 +327,19 @@ public class KeyColFinder extends AbstractElevationTool {
         // we reuse it as a write-cursor and advance it while filling
         int[] sortedIndices = new int[position]; // position == validCount
         for (int latIndex = 0; latIndex < height; latIndex++) {
+            if ((latIndex & 31) == 0 && Thread.currentThread().isInterrupted()) {
+                String message = "Key col finder interrupted while sorting elevation cells";
+                informListenersAboutStatus(message);
+                Logging.info("Elevation: " + message);
+                throw new InterruptedException(message);
+            }
             int latOffset = latIndex * width;
             for (int lonIndex = 0; lonIndex < width; lonIndex++) {
-                double elevation = tileGridView.getElevation(latIndex, lonIndex);
-                if (!LatLonEle.isValidEle(elevation)) {
+                int cachedBucket = bucketByCell[latOffset + lonIndex];
+                if (cachedBucket == 0) {
                     continue;
                 }
-                // Determine the bucket
-                int bucket = (int) Math.floor(elevation) - minIntElevation;
+                int bucket = cachedBucket - 1;
                 // Read current write pointer
                 int writePosition = elevationRangeStartPositions[bucket];
                 // Write the linear index value to the current write pointer

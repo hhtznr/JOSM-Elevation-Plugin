@@ -1,6 +1,5 @@
 package hhtznr.josm.plugins.elevation.io;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -161,11 +160,10 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
 
         // If no product info was returned
         if (tileInfo.isEmpty()) {
-            String message = "No data product found for Copernicus DTED tile " + copernicusTileId + " in dataset "
-                    + copernicusDatasetId;
             Logging.error("Elevation: Downloading Copernicus DTED tile " + copernicusTileId
                     + " failed because no Copernicus product could be found for it");
-            downloadFailed(tileId, copernicusDtedDataSource, new FileNotFoundException(message));
+            downloadFailed(tileId, copernicusDtedDataSource,
+                    new CopernicusNoSuchTileException(tileId, copernicusDtedDataSource.getDtedProductType()));
             return Optional.empty();
         }
 

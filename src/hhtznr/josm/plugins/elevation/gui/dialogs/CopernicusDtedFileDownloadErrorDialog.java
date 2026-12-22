@@ -11,6 +11,8 @@ import org.openstreetmap.josm.tools.Utils;
 import hhtznr.josm.plugins.elevation.data.ElevationDataSource;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.CopernicusDtedDownloader;
+import hhtznr.josm.plugins.elevation.io.CopernicusDtedFiles;
+import hhtznr.josm.plugins.elevation.io.CopernicusNoSuchTileException;
 import hhtznr.josm.plugins.elevation.io.ElevationFileDownloadListener;
 import hhtznr.josm.plugins.elevation.io.HttpException;
 
@@ -63,7 +65,19 @@ public class CopernicusDtedFileDownloadErrorDialog implements ElevationFileDownl
 
         String title = "Error downloading Copernicus DTED tile " + copernicusTileId;
         String message = exception.getMessage();
-        if (exception instanceof HttpException) {
+        if (exception instanceof CopernicusNoSuchTileException) {
+            CopernicusNoSuchTileException noSuchTileException = (CopernicusNoSuchTileException) exception;
+            // This should be the same ID as provided as argument
+            tileId = noSuchTileException.getTileId();
+            CopernicusDtedFiles.DtedProductType productType = noSuchTileException.getProductType();
+            message = "Elevation tile " + tileId.toCopernicusId() + " is not available for CDSE product type "
+                    + productType.toString();
+            String advice = "This can be the case if the tile is completely over sea. Remember this tile as missing in the future?";
+            message = "<html>" + Utils.escapeReservedCharactersHTML(message) + "<br><br>"
+                    + Utils.escapeReservedCharactersHTML(advice) + "</html>";
+            options = new String[3];
+            options[2] = optionRememberMissing;
+        } else if (exception instanceof HttpException) {
             HttpException httpException = (HttpException) exception;
             String advice = httpException.getAdvice();
             if (advice != null) {

@@ -402,7 +402,7 @@ public class LatLonElevationTileCacheEntry {
                     }
                     if (dataSource.isTilePermanentlyMissing(tileId)) {
                         Logging.info("Elevation: Elevation tile with ID " + sourceFormatTileId
-                                + " is permanently missing for source " + dataSource.toString());
+                                + " is permanently missing for source " + dataSource.getName());
                         continue;
                     }
                     Path elevationFile = null;

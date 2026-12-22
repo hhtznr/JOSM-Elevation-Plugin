@@ -164,7 +164,7 @@ public abstract class LatLonElevationGridTile {
      */
     public static final double PIXEL_IS_AREA_SAMPLE_OFFSET = 0.5;
 
-    private final LatLonElevationGridTileId tileId;
+    protected final LatLonElevationGridTileId tileId;
     private final int tileLatLength;
     private final int tileLonLength;
 
@@ -213,12 +213,40 @@ public abstract class LatLonElevationGridTile {
     }
 
     /**
-     * Returns a string representation of the ID.
+     * Returns a generic string representation of the ID.
      *
-     * @return A string representation of the ID.
+     * @return The generic string representation of the ID.
      */
-    public String getIdString() {
+    public String getGenericIdString() {
         return tileId.toString();
+    }
+
+    /**
+     * Returns a string representation of the ID using the format common for an
+     * implementing subclass.
+     *
+     * @return The native string representation of the ID.
+     */
+    public abstract String getNativeIdString();
+
+    /**
+     * Returns the name of this tile object using the generic ID representation.
+     *
+     * @see #getGenericIdString()
+     * @return The generic name of this tile object.
+     */
+    public final String getGenericName() {
+        return "Elevation tile " + getGenericIdString();
+    }
+
+    /**
+     * Returns the name of this tile object using the native ID representation.
+     *
+     * @see #getNativeIdString()
+     * @return The native name of this tile object.
+     */
+    public final String getNativeName() {
+        return "Elevation tile " + getNativeIdString();
     }
 
     /**

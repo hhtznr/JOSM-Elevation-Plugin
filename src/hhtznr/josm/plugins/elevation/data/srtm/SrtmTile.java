@@ -359,12 +359,12 @@ public class SrtmTile extends LatLonElevationGridTile {
 
     @Override
     public double getRasterLat(int latIndex) {
-        return getId().getLatitude() + latIndex / (double) getLatLength(); // * SRTM_TILE_ARC_DEGREES
+        return tileId.getLatitude() + latIndex / (double) getLatLength(); // * SRTM_TILE_ARC_DEGREES
     }
 
     @Override
     public double getRasterLon(int lonIndex) {
-        return getId().getLongitude() + lonIndex / (double) getLonLength(); // * SRTM_TILE_ARC_DEGREES
+        return tileId.getLongitude() + lonIndex / (double) getLonLength(); // * SRTM_TILE_ARC_DEGREES
     }
 
     /**
@@ -464,8 +464,8 @@ public class SrtmTile extends LatLonElevationGridTile {
     }
 
     @Override
-    public String getIdString() {
-        return getId().toSrtmId();
+    public String getNativeIdString() {
+        return tileId.toSrtmId();
     }
 
     /**

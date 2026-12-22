@@ -211,12 +211,17 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
 
     @Override
     public double getRasterLat(int latIndex) {
-        return getId().getLatitude() + latIndex * latitudeInterval;
+        return tileId.getLatitude() + latIndex * latitudeInterval;
     }
 
     @Override
     public double getRasterLon(int lonIndex) {
-        return getId().getLongitude() + lonIndex * longitudeInterval;
+        return tileId.getLongitude() + lonIndex * longitudeInterval;
+    }
+
+    @Override
+    public String getNativeIdString() {
+        return tileId.toCopernicusId();
     }
 
     /**

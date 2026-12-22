@@ -124,10 +124,8 @@ public class LatLonElevationTileCache {
         // Set the elevation data sources according to the spatial resolution
         synchronized (elevationDataSourcesLock) {
             if (resolution == LatLonElevationGridTile.SpatialResolution.ARC_SECOND_1) {
-                // TODO: Update field name
                 elevationDataSources = ElevationPreferences.ELEVATION_DATA_SOURCES_ARC_SECOND_1;
             } else {
-                // TODO: Update field name
                 elevationDataSources = ElevationPreferences.ELEVATION_DATA_SOURCES_ARC_SECOND_3;
             }
             spatialResolution = resolution;
@@ -172,7 +170,7 @@ public class LatLonElevationTileCache {
                         info += ", raster: " + tile.getLatLength() + " x " + tile.getLonLength();
                         info += ", size: " + getSizeString(tile.getDataSize());
                         info += ", source: " + (tile.getDataSource() == null ? "none" : tile.getDataSource().getName());
-                        tileInfo.put("Elevation tile " + tile.getIdString(), info);
+                        tileInfo.put(tile.getGenericName(), info);
                     }
                 }
             }

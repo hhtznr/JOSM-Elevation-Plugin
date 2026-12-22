@@ -98,7 +98,7 @@ public class SrtmFileDownloadErrorDialog implements ElevationFileDownloadListene
 
         case optionRememberMissing:
             // Add to the list of permanently missing tiles (saved to file)
-            dataSource.addPermanentlyMissingTile(srtmTileId);
+            dataSource.addPermanentlyMissingTile(tileId);
             break;
 
         case optionOK:

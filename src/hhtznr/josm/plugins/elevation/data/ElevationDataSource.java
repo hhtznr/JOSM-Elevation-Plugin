@@ -234,31 +234,27 @@ public abstract class ElevationDataSource {
      * elevation tiles of this source and saves the list to the file of missing
      * tiles in the source's data directory.
      *
-     * @param tileId The ID of the missing elevation tile.
+     * @param tileId The generic ID of the missing elevation tile.
      */
-    public void addPermanentlyMissingTile(String tileId) {
-        if (!isValidElevationTileId(tileId)) {
-            Logging.warn("Elevation: Elevation tile " + tileId
-                    + " is invalid and therefore cannot be added to list of permanently missing tiles of source "
-                    + getName());
-            return;
-        }
+    public void addPermanentlyMissingTile(LatLonElevationGridTileId tileId) {
+        String nativeTileId = toSourceFormatString(tileId);
+
         synchronized (missingTilesIDs) {
-            int index = Collections.binarySearch(missingTilesIDs, tileId);
+            int index = Collections.binarySearch(missingTilesIDs, nativeTileId);
             // Binary search returns a negative index if the ID is not on the list
             if (index < 0) {
                 // Get the insertion point and add to the list
                 index = -(index + 1);
-                missingTilesIDs.add(index, tileId);
-                Logging.info(
-                        "Elevation: Added permanently missing elevation tile " + tileId + " for source " + getName());
+                missingTilesIDs.add(index, nativeTileId);
+                Logging.info("Elevation: Added permanently missing elevation tile " + nativeTileId + " for source "
+                        + getName());
                 // Save to file
                 saveMissingTiles();
                 return;
             }
         }
-        Logging.info(
-                "Elevation: Elevation tile " + tileId + " is known to be permanently missing for source " + getName());
+        Logging.info("Elevation: Elevation tile " + nativeTileId + " is known to be permanently missing for source "
+                + getName());
     }
 
     private List<String> loadMissingTiles() {

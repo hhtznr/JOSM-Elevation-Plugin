@@ -113,7 +113,7 @@ public class CopernicusDtedFileDownloadErrorDialog implements ElevationFileDownl
 
         case optionRememberMissing:
             // Add to the list of permanently missing tiles (saved to file)
-            dataSource.addPermanentlyMissingTile(copernicusTileId);
+            dataSource.addPermanentlyMissingTile(tileId);
             break;
 
         case optionOK:

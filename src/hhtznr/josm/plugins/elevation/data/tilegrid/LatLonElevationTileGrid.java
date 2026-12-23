@@ -119,21 +119,17 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
     }
 
     /**
-     * Returns the dimensions of this elevation tile grid.
+     * Returns the dimension of this elevation tile grid.
      *
-     * @return An array of length {@code 2}, which provides the dimensions of this
-     *         elevation tile grid: grid height (index {@code 0}) and grid width
-     *         (index {@code 1}).
+     * @return The dimension of this elevation tile grid. {@code height} corresponds
+     *         to the number of tiles in latitude direction. {@code with}
+     *         corresponds to the number of tiles in longitude direction.
      */
-    public synchronized int[] getGridDimensions() {
-        int[] dimensions = new int[2];
-        dimensions[0] = 0;
-        dimensions[1] = 0;
-        if (!isDisposed()) {
-            dimensions[0] = gridHeight;
-            dimensions[1] = gridWidth;
+    public synchronized Dimension getGridDimension() {
+        if (isDisposed()) {
+            return new Dimension(0, 0);
         }
-        return dimensions;
+        return new Dimension(gridHeight, gridWidth);
     }
 
     @Override

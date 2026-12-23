@@ -104,6 +104,7 @@ public class TopographicIsolationFinder extends AbstractElevationTool {
             return null;
         }
         LatLonElevationTileGrid elevationTileGrid = (LatLonElevationTileGrid) elevationGrid;
+        elevationTileGrid.restartCanceledTileLoads();
         ElevationTileGridView tileGridView;
         try {
             tileGridView = elevationTileGrid.getView(searchBounds);

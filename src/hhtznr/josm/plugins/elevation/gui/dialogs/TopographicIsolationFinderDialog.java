@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -28,6 +29,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.DefaultCaret;
@@ -45,6 +47,7 @@ import org.openstreetmap.josm.gui.MapFrame;
 import org.openstreetmap.josm.gui.MapView;
 import org.openstreetmap.josm.gui.layer.OsmDataLayer;
 import org.openstreetmap.josm.tools.GBC;
+import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
@@ -66,6 +69,8 @@ import hhtznr.josm.plugins.elevation.util.OsmPrimitiveUtil;
 public class TopographicIsolationFinderDialog extends ExtendedDialog implements ElevationToolListener {
 
     private static final long serialVersionUID = 1L;
+
+    private static final DecimalFormat COORD_FORMAT = new DecimalFormat("0.0000");
 
     private JButton buttonSetPeak;
     private JTextField textFieldPeakNodeID;
@@ -91,6 +96,10 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
     private Future<List<Node>> closestNodesFuture = null;
     private List<Node> nodes = null;
     private Bounds searchBounds = null;
+    private long searchGeneration;
+    private boolean disposed;
+    private volatile boolean searchCancellationRequested;
+    private volatile Thread searchThread;
     // Maximum search distance in meters
     private double searchDistance;
 
@@ -609,91 +618,191 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
         double latSearchSpan = Math.abs(maxLat - minLat);
         double lonSearchSpan = Math.abs(maxLon - minLon);
 
-        textFieldSearchDistanceLatLon.setText(
-                String.format(searchBounds.toShortString(new DecimalFormat("0.0000")) + " (%.4f x %.4f)",
-                        latSearchSpan, lonSearchSpan));
+        textFieldSearchDistanceLatLon.setText(String.format(searchBounds.toShortString(COORD_FORMAT) + " (%.4f x %.4f)",
+                latSearchSpan, lonSearchSpan));
     }
 
     private void stopSearch() {
         Future<List<Node>> future = closestNodesFuture;
-        if (future != null && !future.isCancelled()) {
-            boolean canceled = future.cancel(true);
-            if (canceled) {
-                if (isolationFinder != null) {
-                    isolationFinder.removeElevationToolListener(TopographicIsolationFinderDialog.this);
-                    isolationFinder.dispose();
-                    isolationFinder = null;
-                }
-            } else {
-                textAreaFeedback
-                        .append("Failed to cancel the background task that determines the isolation reference points"
-                                + System.lineSeparator());
+        if (future != null && !future.isDone() && !searchCancellationRequested) {
+            searchCancellationRequested = true;
+            Thread worker = searchThread;
+            if (worker != null) {
+                worker.interrupt();
             }
+            buttonStop.setEnabled(false);
+            appendFeedback("Stopping the isolation search..." + System.lineSeparator());
         }
-        setDialogState(DialogState.PEAK_DEFINED);
     }
 
     private Future<List<Node>> determineReferencePoints(LatLonEle peak, Bounds searchBounds, double searchDistance,
             double distanceTolerance, double deadZoneRadius) throws RejectedExecutionException {
+        long generation = ++searchGeneration;
+        Node selectedPeak = peakNode;
+        searchCancellationRequested = false;
         Callable<List<Node>> task = () -> {
-            List<LatLonEle> closestPoints;
-            TopographicIsolationFinder oldIsolationFinder = isolationFinder;
+            searchThread = Thread.currentThread();
+            TopographicIsolationFinder finder = null;
+            TopographicIsolationFinder oldFinder = null;
+            ElevationToolListener listener = message -> appendSearchFeedback(generation,
+                    message + System.lineSeparator());
+            List<Node> closestNodes = null;
+            DialogState completionState = DialogState.PEAK_DEFINED;
+            String completionMessage = null;
             try {
-                // May throw AsyncOperationException
-                isolationFinder = new TopographicIsolationFinder(elevationDataProvider, searchBounds);
-                if (oldIsolationFinder != null) {
-                    oldIsolationFinder.dispose();
-                    oldIsolationFinder = null;
+                if (searchCancellationRequested) {
+                    throw new InterruptedException("Isolation search canceled");
                 }
-                isolationFinder.addElevationToolListener(this);
-                // May throw AsyncOperationException
-                closestPoints = isolationFinder.determineReferencePoints(peak, searchDistance, distanceTolerance,
+                oldFinder = isolationFinder;
+                finder = new TopographicIsolationFinder(elevationDataProvider, searchBounds);
+                isolationFinder = finder;
+                finder.addElevationToolListener(listener);
+                if (oldFinder != null) {
+                    // The new finder holds the tile grid before the previous finder is released.
+                    TopographicIsolationFinder finderToDispose = oldFinder;
+                    CompletableFuture.runAsync(() -> disposeFinder(finderToDispose));
+                }
+                List<LatLonEle> closestPoints = finder.determineReferencePoints(peak, searchDistance, distanceTolerance,
                         deadZoneRadius);
-            } catch (AsyncOperationException e) {
-                stopSearch();
-                textAreaFeedback.setText("Loading of SRTM tile was canceled while dermining isolation reference points"
-                        + System.lineSeparator());
-                return null;
-            }
-            if (closestPoints.size() == 0) {
-                // includes setting this.node to null
-                setDialogState(DialogState.PEAK_DEFINED);
-                return new ArrayList<>(0);
-            }
-
-            List<Node> closestNodes = new ArrayList<>(closestPoints.size());
-            int candidateRank = 1;
-            int nCandidates = closestPoints.size();
-            for (LatLonEle point : closestPoints) {
-                double lat = point.lat();
-                double lon = point.lon();
-                int ele = (int) point.ele();
-                double distance = peakNode.getCoor().greatCircleDistance((ILatLon) point);
-                textAreaFeedback.append("" + lat + ", " + lon + " (" + ele + " m) -> distance = "
-                        + String.format("%.2f km", distance / 1000.0) + System.lineSeparator());
-                Node node = new Node(point);
-                node.put("name", Integer.toString(candidateRank));
-                node.put("historic", "boundary_stone");
-                node.put("description", "Isolation reference point candidate " + Integer.toString(candidateRank)
-                        + " of " + nCandidates);
-                if (candidateRank == 1) {
-                    String note = "Isolation reference point, which is closest to the peak";
-                    String peakName = peakNode.get("name");
-                    if (peakName != null) {
-                        note += " " + peakName;
-                    }
-                    node.put("note", note);
+                if (searchCancellationRequested || Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException("Isolation search canceled");
                 }
-                node.put("ele", Integer.toString(ele));
-                node.put("distance", Double.toString(distance));
-                closestNodes.add(node);
-                candidateRank++;
+                if (closestPoints == null || closestPoints.isEmpty()) {
+                    return new ArrayList<>(0);
+                }
+
+                closestNodes = new ArrayList<>(closestPoints.size());
+                int candidateRank = 1;
+                int nCandidates = closestPoints.size();
+                for (LatLonEle point : closestPoints) {
+                    if (searchCancellationRequested || Thread.currentThread().isInterrupted()) {
+                        throw new InterruptedException("Isolation search canceled");
+                    }
+                    double lat = point.lat();
+                    double lon = point.lon();
+                    int ele = (int) point.ele();
+                    double distance = selectedPeak.getCoor().greatCircleDistance((ILatLon) point);
+                    appendSearchFeedback(generation, "" + lat + ", " + lon + " (" + ele + " m) -> distance = "
+                            + String.format("%.2f km", distance / 1000.0) + System.lineSeparator());
+                    Node node = new Node(point);
+                    node.put("name", Integer.toString(candidateRank));
+                    node.put("historic", "boundary_stone");
+                    node.put("description",
+                            "Isolation reference point candidate " + candidateRank + " of " + nCandidates);
+                    if (candidateRank == 1) {
+                        String note = "Isolation reference point, which is closest to the peak";
+                        String peakName = selectedPeak.get("name");
+                        if (peakName != null) {
+                            note += " " + peakName;
+                        }
+                        node.put("note", note);
+                    }
+                    node.put("ele", Integer.toString(ele));
+                    node.put("distance", Double.toString(distance));
+                    closestNodes.add(node);
+                    candidateRank++;
+                }
+                completionState = DialogState.REFERENCE_POINTS_DETERMINED;
+            } catch (AsyncOperationException e) {
+                if (searchCancellationRequested || Thread.currentThread().isInterrupted()) {
+                    Thread.currentThread().interrupt();
+                    completionMessage = "Isolation search canceled" + System.lineSeparator();
+                } else {
+                    completionMessage = "Search failed while determining isolation reference points: " + e.getMessage()
+                            + System.lineSeparator();
+                    Logging.warn("Elevation: Topographic isolation search failed", e);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                completionMessage = "Isolation search canceled" + System.lineSeparator();
+            } catch (RuntimeException e) {
+                completionMessage = "Search failed while determining isolation reference points: " + e.getMessage()
+                        + System.lineSeparator();
+                Logging.error("Elevation: Topographic isolation search failed", e);
+            } finally {
+                if (finder != null) {
+                    if (searchCancellationRequested || Thread.currentThread().isInterrupted()) {
+                        try {
+                            finder.cancelPendingTileLoads();
+                        } catch (RuntimeException e) {
+                            completionMessage = "Failed to cancel pending elevation tile downloads: " + e.getMessage()
+                                    + System.lineSeparator();
+                            Logging.error("Elevation: Failed to cancel pending tile downloads", e);
+                        }
+                    }
+                    try {
+                        finder.removeElevationToolListener(listener);
+                    } catch (RuntimeException e) {
+                        completionMessage = "Failed to unregister the isolation search listener: " + e.getMessage()
+                                + System.lineSeparator();
+                        Logging.error("Elevation: Failed to unregister the topographic isolation search listener", e);
+                    }
+                }
+                if (searchCancellationRequested || Thread.currentThread().isInterrupted()) {
+                    closestNodes = null;
+                    completionState = DialogState.PEAK_DEFINED;
+                    if (completionMessage == null) {
+                        completionMessage = "Isolation search canceled" + System.lineSeparator();
+                    }
+                }
+                searchThread = null;
+                List<Node> result = closestNodes;
+                DialogState resultState = completionState;
+                String resultMessage = completionMessage;
+                SwingUtilities.invokeLater(() -> {
+                    if (disposed || generation != searchGeneration) {
+                        return;
+                    }
+                    if (searchCancellationRequested) {
+                        nodes = null;
+                        if (resultMessage == null) {
+                            appendFeedback("Isolation search canceled" + System.lineSeparator());
+                        } else {
+                            appendFeedback(resultMessage);
+                        }
+                        setDialogState(DialogState.PEAK_DEFINED);
+                        return;
+                    }
+                    nodes = result;
+                    if (resultMessage != null) {
+                        appendFeedback(resultMessage);
+                    }
+                    setDialogState(resultState);
+                });
             }
-            nodes = closestNodes;
-            setDialogState(DialogState.REFERENCE_POINTS_DETERMINED);
             return closestNodes;
         };
         return executor.submit(task);
+    }
+
+    private static void disposeFinder(TopographicIsolationFinder finder) {
+        try {
+            finder.dispose();
+        } catch (RuntimeException e) {
+            Logging.error("Elevation: Failed to clean up the topographic isolation finder", e);
+        }
+    }
+
+    private void appendFeedback(String message) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            if (!disposed) {
+                textAreaFeedback.append(message);
+            }
+        } else {
+            SwingUtilities.invokeLater(() -> {
+                if (!disposed) {
+                    textAreaFeedback.append(message);
+                }
+            });
+        }
+    }
+
+    private void appendSearchFeedback(long generation, String message) {
+        SwingUtilities.invokeLater(() -> {
+            if (!disposed && generation == searchGeneration) {
+                textAreaFeedback.append(message);
+            }
+        });
     }
 
     private static boolean isDouble(String str) {
@@ -711,23 +820,32 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
 
     @Override
     public void dispose() {
-        Future<List<Node>> future = closestNodesFuture;
-        if (future != null && !future.isCancelled()) {
-            future.cancel(true);
+        if (disposed) {
+            return;
         }
-        if (isolationFinder != null) {
-            isolationFinder.removeElevationToolListener(this);
-            isolationFinder.dispose();
-            isolationFinder = null;
+        disposed = true;
+        searchCancellationRequested = true;
+        Thread worker = searchThread;
+        if (worker != null) {
+            worker.interrupt();
         }
-        executor.shutdown();
-        elevationDataProvider.cleanCache();
+        if (!executor.isShutdown()) {
+            executor.execute(() -> {
+                TopographicIsolationFinder finder = isolationFinder;
+                isolationFinder = null;
+                if (finder != null) {
+                    disposeFinder(finder);
+                }
+                elevationDataProvider.cleanCache();
+            });
+            executor.shutdown();
+        }
         super.dispose();
     }
 
     @Override
     public void status(String message) {
-        textAreaFeedback.append(message + System.lineSeparator());
+        appendFeedback(message + System.lineSeparator());
     }
 
     @Override
@@ -888,8 +1006,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
 
             if (peakNode == null) {
                 setDialogState(DialogState.PEAK_DEFINED);
-                textAreaFeedback.append(
-                        "Cannot execute search. Peak is not defined." + System.lineSeparator());
+                textAreaFeedback.append("Cannot execute search. Peak is not defined." + System.lineSeparator());
                 return;
             }
 
@@ -936,8 +1053,10 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             textAreaFeedback.append("Coordinates: " + peakCoord + System.lineSeparator());
             textAreaFeedback.append("Elevation: " + ele + " m" + System.lineSeparator());
 
-            textAreaFeedback.append("Search bounds: " + searchBounds.toString());
-            textAreaFeedback.append(String.format("Maximum search distance: %.1f km", searchDistance / 1000));
+            textAreaFeedback
+                    .append("Search bounds: " + searchBounds.toShortString(COORD_FORMAT) + System.lineSeparator());
+            textAreaFeedback.append(
+                    String.format("Maximum search distance: %.1f km", searchDistance / 1000) + System.lineSeparator());
 
             LatLonEle peak = new LatLonEle(peakNode.getCoor(), ele);
             int distanceTolerance = (Integer) spinnerDistanceTolerance.getValue();

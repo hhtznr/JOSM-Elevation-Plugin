@@ -114,7 +114,7 @@ public abstract class ElevationDataConsumer {
 
     /**
      * Cancels pending tile downloads that are not required by another grid.<br>
-     * This method only has an effect if {@link ElevatioGrid} is an instance of
+     * This method only has an effect if {@link ElevationGrid} is an instance of
      * {@link LatLonElevationTileGrid}.
      */
     public void cancelPendingTileLoads() {

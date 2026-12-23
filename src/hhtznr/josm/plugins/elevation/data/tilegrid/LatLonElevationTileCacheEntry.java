@@ -375,6 +375,18 @@ public class LatLonElevationTileCacheEntry {
     }
 
     /**
+     * Returns whether the specified consumer is registered with this cache entry.
+     *
+     * @param consumer The tile consumer to check.
+     * @return {@code true} if the consumer is registered.
+     */
+    public boolean hasTileConsumer(LatLonElevationTileConsumer consumer) {
+        synchronized (tileConsumers) {
+            return tileConsumers.contains(consumer);
+        }
+    }
+
+    /**
      * Asynchronously loads an elevation tile from the first elevation data source
      * where the file is either present on disk or can be downloaded into this tile
      * cache entry. Sets the "file missing" status if the file cannot be obtained

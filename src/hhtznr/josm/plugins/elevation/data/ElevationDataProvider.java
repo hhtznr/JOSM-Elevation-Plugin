@@ -611,11 +611,22 @@ public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevat
      *                 cached.
      * @return An elevation tile cache entry that enables access to the elevation
      *         tile as soon as it is loaded.
-     * @throws CancellationException if loading of the elevation tile was canceled.
      */
     public LatLonElevationTileCacheEntry getElevationTileCacheEntryFor(LatLonElevationGridTileId tileId,
-            LatLonElevationTileConsumer consumer) throws CancellationException {
+            LatLonElevationTileConsumer consumer) {
         return tileCache.getTileCacheEntryFor(tileId, consumer);
+    }
+
+    /**
+     * Cancels loading of a tile if the specified consumer is its only consumer.
+     *
+     * @param entry    The cache entry to cancel.
+     * @param consumer The consumer requesting cancellation.
+     * @return {@code true} if loading was canceled.
+     */
+    public boolean cancelElevationTileLoadingIfOnlyConsumer(LatLonElevationTileCacheEntry entry,
+            LatLonElevationTileConsumer consumer) {
+        return tileCache.cancelLoadingIfOnlyConsumer(entry, consumer);
     }
 
     /**

@@ -84,7 +84,6 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
             for (int gridLat = gridIntLatSouth; gridLat < gridIntLatNorth; gridLat++) {
                 for (int gridLon = gridIntLonWest; gridLon < gridIntLonEast; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
-                    // May throw CancellationException
                     LatLonElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId,
                             this);
                     addCacheEntry(entry);
@@ -96,7 +95,6 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
             for (int gridLat = gridIntLatSouth; gridLat < gridIntLatNorth; gridLat++) {
                 for (int gridLon = gridIntLonWest; gridLon <= 179; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
-                    // May throw CancellationException
                     LatLonElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId,
                             this);
                     addCacheEntry(entry);
@@ -105,7 +103,6 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
             for (int gridLat = gridIntLatSouth; gridLat < gridIntLatNorth; gridLat++) {
                 for (int gridLon = -180; gridLon < gridIntLonEast; gridLon++) {
                     LatLonElevationGridTileId tileId = new LatLonElevationGridTileId(gridLat, gridLon);
-                    // May throw CancellationException
                     LatLonElevationTileCacheEntry entry = elevationDataProvider.getElevationTileCacheEntryFor(tileId,
                             this);
                     addCacheEntry(entry);
@@ -415,6 +412,53 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
                 entry.waitUntilLoadingCompleted();
             }
         }
+    }
+
+    /**
+     * Cancels incomplete tile loads that are not being used by another grid.
+     */
+    public void cancelPendingTileLoads() {
+        List<LatLonElevationTileCacheEntry> entries = getCacheEntryList();
+        if (entries == null) {
+            return;
+        }
+        ArrayList<LatLonElevationTileCacheEntry> entrySnapshot;
+        synchronized (entries) {
+            entrySnapshot = new ArrayList<>(entries);
+        }
+        for (LatLonElevationTileCacheEntry entry : entrySnapshot) {
+            if (!entry.isLoadingCompleted()) {
+                elevationDataProvider.cancelElevationTileLoadingIfOnlyConsumer(entry, this);
+            }
+        }
+    }
+
+    /**
+     * Replaces canceled cache entries with fresh entries, preserving tiles that
+     * completed loading before cancellation.
+     */
+    public void restartCanceledTileLoads() {
+        List<LatLonElevationTileCacheEntry> entries = getCacheEntryList();
+        if (entries == null) {
+            return;
+        }
+        for (int i = 0; i < entries.size(); i++) {
+            LatLonElevationTileCacheEntry entry;
+            synchronized (entries) {
+                entry = entries.get(i);
+            }
+            if (entry.getStatus() == LatLonElevationTileCacheEntry.Status.LOADING_CANCELED) {
+                LatLonElevationTileCacheEntry replacement = elevationDataProvider
+                        .getElevationTileCacheEntryFor(entry.getId(), this);
+                entry.removeTileConsumer(this);
+                synchronized (entries) {
+                    if (entries.get(i) == entry) {
+                        entries.set(i, replacement);
+                    }
+                }
+            }
+        }
+        areAllTilesCached();
     }
 
     /**

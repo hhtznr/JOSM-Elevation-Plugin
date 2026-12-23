@@ -276,7 +276,6 @@ public class LatLonElevationTileCache {
             }
         }
         // Otherwise wait for the tile to be available with data
-        // May throw CancellationException
         LatLonElevationTileCacheEntry entry = getTileCacheEntryFor(tileId, consumer);
         // May throw AsyncOperationException
         LatLonElevationGridTile tile = entry.getTileOrWait();
@@ -322,18 +321,17 @@ public class LatLonElevationTileCache {
      *                 of the requested elevation tile.
      * @return An elevation tile cache entry that enables access to the elevation
      *         tile as soon as it is loaded.
-     * @throws CancellationException if loading of the elevation tile was canceled.
      */
     public synchronized LatLonElevationTileCacheEntry getTileCacheEntryFor(LatLonElevationGridTileId tileId,
-            LatLonElevationTileConsumer consumer) throws CancellationException {
+            LatLonElevationTileConsumer consumer) {
         synchronized (cache) {
             LatLonElevationTileCacheEntry entry = cache.get(tileId);
             if (entry != null) {
                 synchronized (entry) {
                     if (entry.getStatus() == LatLonElevationTileCacheEntry.Status.LOADING_CANCELED) {
-                        cache.remove(tileId);
-                        throw new CancellationException(
-                                "Loading of elevation tile " + tileId.toString() + " was canceled.");
+                        cache.remove(tileId, entry);
+                        entry.removeTileConsumer(consumer);
+                        entry = null;
                     } else {
                         entry.addTileConsumer(consumer);
                         return entry;
@@ -348,6 +346,34 @@ public class LatLonElevationTileCache {
             });
             entry.addTileConsumer(consumer);
             return entry;
+        }
+    }
+
+    /**
+     * Cancels an incomplete tile load if the specified consumer is its only
+     * consumer.
+     *
+     * @param entry    The cache entry to cancel.
+     * @param consumer The consumer requesting cancellation.
+     * @return {@code true} if loading was canceled.
+     */
+    public synchronized boolean cancelLoadingIfOnlyConsumer(LatLonElevationTileCacheEntry entry,
+            LatLonElevationTileConsumer consumer) {
+        synchronized (cache) {
+            if (cache.get(entry.getId()) != entry) {
+                return false;
+            }
+            synchronized (entry) {
+                if (!entry.hasTileConsumer(consumer) || entry.getTileConsumerCount() != 1
+                        || entry.isLoadingCompleted()) {
+                    return false;
+                }
+                boolean canceled = entry.cancelLoading();
+                if (canceled) {
+                    entry.setStatus(LatLonElevationTileCacheEntry.Status.LOADING_CANCELED);
+                }
+                return canceled;
+            }
         }
     }
 

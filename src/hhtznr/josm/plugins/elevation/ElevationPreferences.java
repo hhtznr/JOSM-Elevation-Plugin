@@ -311,7 +311,7 @@ public class ElevationPreferences {
      * Default property value of the contour line coloring scheme of the global
      * elevation layer.
      */
-    private static final Coloring.Scheme DEFAULT_GLOBAL_CONTOUR_LINE_COLORING = Coloring.Scheme.CONSTANT_COLOR;
+    private static final Coloring.Scheme DEFAULT_GLOBAL_CONTOUR_LINE_COLORING = Coloring.Scheme.FALSE_COLOR;
 
     /**
      * Property key for enabling or disabling hillshade rendering of the global

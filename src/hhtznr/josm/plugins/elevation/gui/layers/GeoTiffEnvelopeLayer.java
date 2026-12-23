@@ -1,26 +1,37 @@
 package hhtznr.josm.plugins.elevation.gui.layers;
 
+import static org.openstreetmap.josm.tools.I18n.tr;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.Action;
+import javax.swing.ButtonGroup;
+import javax.swing.BoxLayout;
 import javax.swing.Icon;
+import javax.swing.JPanel;
+import javax.swing.JRadioButton;
+import javax.swing.JScrollPane;
 
 import org.geotools.geometry.jts.ReferencedEnvelope;
 import org.openstreetmap.josm.data.Bounds;
 import org.openstreetmap.josm.data.coor.LatLon;
 import org.openstreetmap.josm.data.osm.visitor.BoundingXYVisitor;
+import org.openstreetmap.josm.gui.ExtendedDialog;
 import org.openstreetmap.josm.gui.MainApplication;
 import org.openstreetmap.josm.gui.MapView;
 import org.openstreetmap.josm.gui.dialogs.LayerListDialog;
@@ -43,10 +54,11 @@ import hhtznr.josm.plugins.elevation.util.FileUtils;
  * GeoTIFF images within a specified directory by drawing the envelopes (bounds)
  * and names of the GeoTIFF files at the appropriate locations onto the map. If
  * activated, the layer recognizes and highlights a GeoTIFF envelope if the
- * mouse moves over it. By performing a double-click within the highlighted
- * envelope, the corresponding GeoTIFF data is immediately loaded to a new
- * {@link GeoTiffElevationLayer}. If the layer already exists, but is currently
- * hidden, it is set visible.
+ * mouse moves over it. By performing a double-click within an envelope, the
+ * corresponding GeoTIFF data is loaded to a new {@link GeoTiffElevationLayer}.
+ * If multiple envelopes overlap at the pointer position, the user can select
+ * which GeoTIFF to open. If the layer already exists, but is currently hidden,
+ * it is set visible.
  *
  * @author Harald Hetzner
  */
@@ -61,8 +73,8 @@ public class GeoTiffEnvelopeLayer extends Layer implements GeoTiffElevationDataP
 
     private Bounds previousMapBounds = null;
     private List<GeoTiffRecord> geoTiffRecords = null;
-    // The GeoTiff record, the mouse pointer is currently hovering over
-    private GeoTiffRecord hoveredGeoTiffRecord = null;
+    // The GeoTIFF records whose envelopes contain the current mouse position
+    private List<GeoTiffRecord> hoveredGeoTiffRecords = new ArrayList<>();
     private final Object geoTiffRecordsLock = new Object();
 
     /**
@@ -88,19 +100,22 @@ public class GeoTiffEnvelopeLayer extends Layer implements GeoTiffElevationDataP
             List<GeoTiffRecord> records = index.query(mapBounds);
             synchronized (geoTiffRecordsLock) {
                 geoTiffRecords = records;
+                hoveredGeoTiffRecords = new ArrayList<>();
             }
             previousMapBounds = mapBounds;
         }
         synchronized (geoTiffRecordsLock) {
             if (geoTiffRecords != null) {
                 NonOverlappingTextRenderer textRenderer = new NonOverlappingTextRenderer();
+                Color envelopeColor;
                 for (GeoTiffRecord record : geoTiffRecords) {
-                    Color envelopeColor = ENVELOPE_COLOR;
                     Layer activeLayer = MainApplication.getLayerManager().getActiveLayer();
-                    if (this.equals(activeLayer) && hoveredGeoTiffRecord != null
-                            && hoveredGeoTiffRecord.equals(record)) {
+                    if (this.equals(activeLayer) && hoveredGeoTiffRecords.contains(record)) {
                         envelopeColor = HOVERED_ENVELOPE_COLOR;
+                    } else {
+                        envelopeColor = ENVELOPE_COLOR;
                     }
+
                     drawEnvelope(g, mapView, record, envelopeColor, textRenderer);
                 }
             }
@@ -208,6 +223,22 @@ public class GeoTiffEnvelopeLayer extends Layer implements GeoTiffElevationDataP
         }
     }
 
+    private void addGeoTiffElevationLayerIfNotExists(GeoTiffRecord record) {
+        Path path = record.getAbsolutePath();
+        String layerName = GeoTiffElevationLayer.deriveLayerName(path);
+        GeoTiffElevationLayer layer = GeoTiffElevationLayer.getGeoTiffLayer(layerName);
+        // If a layer by the name exists, set this layer visible instead
+        if (layer != null) {
+            layer.setVisible(true);
+            layer.acquireLayerAdjustmentDialog();
+
+            Logging.info("Elevation: Not adding GeoTIFF layer for '" + path.toAbsolutePath().toString()
+                    + "' because a GeoTiFFLayer with the same name already exists");
+            return;
+        }
+        GeoTiffElevationLayer.addGeoTiffElevationLayer(path, false);
+    }
+
     @Override
     public LayerPainter attachToMapView(MapViewEvent event) {
         MapView mapView = event.getMapView();
@@ -223,21 +254,19 @@ public class GeoTiffEnvelopeLayer extends Layer implements GeoTiffElevationDataP
                     if (geoTiffRecords == null) {
                         return;
                     }
+                    List<GeoTiffRecord> currentHoveredRecords = new ArrayList<>();
                     for (GeoTiffRecord record : geoTiffRecords) {
                         ReferencedEnvelope envelope = record.getReferencedEnvelope();
-                        // This picks the first record on the list
-                        // TODO: Improve to handle cases where multiple envelopes overlap
+
+                        // Add records whose envelopes contain the mouse position
                         if (envelope.contains(latLon.lon(), latLon.lat())) {
-                            // Record is still the hovered record
-                            if (record.equals(hoveredGeoTiffRecord)) {
-                                return;
-                            }
-                            hoveredGeoTiffRecord = record;
-                            triggerRepaint();
-                            return;
+                            currentHoveredRecords.add(record);
                         }
                     }
-                    clearHoveredGeoTiffRecord();
+                    if (!currentHoveredRecords.equals(hoveredGeoTiffRecords)) {
+                        hoveredGeoTiffRecords = currentHoveredRecords;
+                        triggerRepaint();
+                    }
                 }
             }
 
@@ -248,13 +277,9 @@ public class GeoTiffEnvelopeLayer extends Layer implements GeoTiffElevationDataP
 
             @Override
             public void mouseExited(MouseEvent e) {
-                clearHoveredGeoTiffRecord();
-            }
-
-            private void clearHoveredGeoTiffRecord() {
                 synchronized (geoTiffRecordsLock) {
-                    if (hoveredGeoTiffRecord != null) {
-                        hoveredGeoTiffRecord = null;
+                    if (!hoveredGeoTiffRecords.isEmpty()) {
+                        hoveredGeoTiffRecords = new ArrayList<>();
                         triggerRepaint();
                     }
                 }
@@ -264,20 +289,23 @@ public class GeoTiffEnvelopeLayer extends Layer implements GeoTiffElevationDataP
             public void mouseClicked(MouseEvent e) {
                 // Double-click of (commonly left) mouse button 1
                 if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 2) {
-                    GeoTiffRecord record = hoveredGeoTiffRecord;
-                    if (record != null) {
-                        Path path = record.getAbsolutePath();
-                        String layerName = GeoTiffElevationLayer.deriveLayerName(path);
-                        GeoTiffElevationLayer layer = GeoTiffElevationLayer.getGeoTiffLayer(layerName);
-                        if (layer != null) {
-                            layer.setVisible(true);
-                            layer.acquireLayerAdjustmentDialog();
+                    List<GeoTiffRecord> records;
+                    synchronized (geoTiffRecordsLock) {
+                        records = new ArrayList<>(hoveredGeoTiffRecords);
+                    }
+                    if (records.isEmpty()) {
+                        return;
+                    }
+                    if (records.size() == 1) {
+                        addGeoTiffElevationLayerIfNotExists(records.get(0));
+                        return;
+                    }
 
-                            Logging.info("Elevation: Not adding GeoTIFF layer for '" + path.toAbsolutePath().toString()
-                                    + "' because a GeoTiFFLayer with the same name already exists");
-                            return;
-                        }
-                        GeoTiffElevationLayer.addGeoTiffElevationLayer(path, false);
+                    GeoTiffRecordSelectionDialog selectionDialog = new GeoTiffRecordSelectionDialog(records);
+                    selectionDialog.showDialog();
+                    GeoTiffRecord selectedRecord = selectionDialog.getSelectedRecord();
+                    if (selectedRecord != null) {
+                        addGeoTiffElevationLayerIfNotExists(selectedRecord);
                     }
                 }
             }
@@ -305,5 +333,53 @@ public class GeoTiffEnvelopeLayer extends Layer implements GeoTiffElevationDataP
     public void geoTiffIndexUpdated() {
         geoTiffIndexUpdated.getAndSet(true);
         triggerRepaint();
+    }
+
+    private static class GeoTiffRecordSelectionDialog extends ExtendedDialog {
+        private static final long serialVersionUID = 1L;
+
+        private final List<GeoTiffRecord> records;
+        private final List<JRadioButton> recordButtons = new ArrayList<>();
+        private GeoTiffRecord selectedRecord = null;
+
+        public GeoTiffRecordSelectionDialog(List<GeoTiffRecord> records) {
+            super(MainApplication.getMainFrame(), tr("Select GeoTIFF to open"),
+                    new String[] { tr("Open"), tr("Cancel") });
+
+            this.records = new ArrayList<>(records);
+
+            JPanel recordPanel = new JPanel();
+            recordPanel.setLayout(new BoxLayout(recordPanel, BoxLayout.Y_AXIS));
+
+            ButtonGroup recordGroup = new ButtonGroup();
+            for (int i = 0; i < this.records.size(); i++) {
+                GeoTiffRecord record = this.records.get(i);
+                JRadioButton recordButton = new JRadioButton(record.getAbsolutePath().toString(), i == 0);
+                recordButtons.add(recordButton);
+                recordGroup.add(recordButton);
+                recordPanel.add(recordButton);
+            }
+
+            JScrollPane scrollPane = new JScrollPane(recordPanel);
+            scrollPane.setPreferredSize(new Dimension(1024, 240));
+            setContent(scrollPane, false);
+        }
+
+        @Override
+        protected void buttonAction(int buttonIndex, ActionEvent evt) {
+            if (buttonIndex == 0) {
+                for (int i = 0; i < recordButtons.size(); i++) {
+                    if (recordButtons.get(i).isSelected()) {
+                        selectedRecord = records.get(i);
+                        break;
+                    }
+                }
+            }
+            dispose();
+        }
+
+        public GeoTiffRecord getSelectedRecord() {
+            return selectedRecord;
+        }
     }
 }

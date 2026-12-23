@@ -3,6 +3,7 @@ package hhtznr.josm.plugins.elevation.data;
 import org.openstreetmap.josm.tools.Logging;
 
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileConsumer;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 
 /**
  * This class implements an abstract elevation data consumer which consumes
@@ -109,6 +110,17 @@ public abstract class ElevationDataConsumer {
 
         Logging.info("Elevation: Set new elevation grid for " + name + ": Replace " + oldElevationGrid + " by "
                 + newElevationGrid);
+    }
+
+    /**
+     * Cancels pending tile downloads that are not required by another grid.<br>
+     * This method only has an effect if {@link ElevatioGrid} is an instance of
+     * {@link LatLonElevationTileGrid}.
+     */
+    public void cancelPendingTileLoads() {
+        if (elevationGrid instanceof LatLonElevationTileGrid) {
+            ((LatLonElevationTileGrid) elevationGrid).cancelPendingTileLoads();
+        }
     }
 
     /**

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -25,6 +26,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.event.HyperlinkEvent;
 import javax.swing.text.DefaultCaret;
 
@@ -42,6 +44,7 @@ import org.openstreetmap.josm.gui.layer.OsmDataLayer;
 import org.openstreetmap.josm.gui.widgets.JMultilineLabel;
 import org.openstreetmap.josm.gui.widgets.JosmComboBox;
 import org.openstreetmap.josm.tools.GBC;
+import org.openstreetmap.josm.tools.Logging;
 import org.openstreetmap.josm.tools.OpenBrowser;
 
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
@@ -89,8 +92,12 @@ public class KeyColFinderDialog extends ExtendedDialog implements ElevationToolL
     private Future<LatLonEle> keyColFuture = null;
     private Node keyColNode = null;
     private Bounds searchBounds = null;
+    private long searchGeneration;
+    private boolean disposed;
+    private volatile boolean searchCancellationRequested;
+    private volatile Thread searchThread;
 
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private static enum DialogState {
         INITIAL, PEAK_NODES_SELECTED, PEAKS_DEFINED, SEARCH_RUNNING, KEY_COL_DETERMINED, ADDING_NODES_TO_DATA_LAYER
@@ -724,102 +731,244 @@ public class KeyColFinderDialog extends ExtendedDialog implements ElevationToolL
         this.searchBounds = searchBounds;
     }
 
-    private Future<LatLonEle> determineKeyCol(LatLonEle peakA, LatLonEle peakB, Bounds searchBounds,
+    private Future<LatLonEle> determineKeyCol(Node selectedPeakA, Node selectedPeakB, Bounds searchBounds,
             KeyColFinder.UnionFindNeighbors unionFindNeighbors) throws RejectedExecutionException {
+        long generation = ++searchGeneration;
+        searchCancellationRequested = false;
         Callable<LatLonEle> task = () -> {
-            LatLonEle keyCol;
-            KeyColFinder oldKeyColFinder = keyColFinder;
+            searchThread = Thread.currentThread();
+            KeyColFinder finder = null;
+            KeyColFinder oldFinder = null;
+            ElevationToolListener listener = message -> appendSearchFeedbackLine(generation, message);
+            LatLonEle keyCol = null;
+            Node resultNode = null;
+            DialogState completionState = DialogState.PEAKS_DEFINED;
+            String completionMessage = null;
             try {
-                // May throw AsyncOperationException
-                keyColFinder = new KeyColFinder(elevationDataProvider, searchBounds, peakA, peakB);
-                if (oldKeyColFinder != null) {
-                    oldKeyColFinder.dispose();
-                    oldKeyColFinder = null;
+                if (searchCancellationRequested) {
+                    throw new InterruptedException("Key col search canceled");
                 }
-                keyColFinder.addElevationToolListener(this);
-                // May throw AsyncOperationException
-                keyCol = keyColFinder.findKeyCol(unionFindNeighbors);
-            } catch (AsyncOperationException | InterruptedException e) {
-                stopSearch();
-                textAreaFeedback
-                        .setText("Loading of SRTM tile was canceled while dermining key col" + System.lineSeparator());
-                return null;
-            }
 
-            if (keyCol != null) {
-                keyColNode = new Node(keyCol);
-                keyColNode.put("natural", "saddle");
-                int ele = (int) keyCol.ele();
-                keyColNode.put("ele", Integer.toString(ele));
-                String note = null;
-                String peakName = peakANode.get("name");
-                if (peakName != null) {
-                    note = "key col of " + peakName;
+                LatLonEle peakA = elevationDataProvider.getLatLonEleOrWait(selectedPeakA.getCoor());
+                if (!peakA.isValidEle()) {
+                    completionMessage = "Elevation raster does not provide a valid elevation value at the position of peak A. Cannot proceed.";
+                    return null;
+                }
+                updatePeakRasterElevation(selectedPeakA, peakA, true, generation);
+                LatLonEle peakB = elevationDataProvider.getLatLonEleOrWait(selectedPeakB.getCoor());
+                if (!peakB.isValidEle()) {
+                    completionMessage = "Elevation raster does not provide a valid elevation value at the position of peak B. Cannot proceed.";
+                    return null;
+                }
+                updatePeakRasterElevation(selectedPeakB, peakB, false, generation);
+
+                appendSearchFeedbackLine(generation,
+                        "Peak A raster elevation: " + (int) Math.round(peakA.ele()) + " m");
+                appendSearchFeedbackLine(generation,
+                        "Peak B raster elevation: " + (int) Math.round(peakB.ele()) + " m");
+
+                oldFinder = keyColFinder;
+                finder = new KeyColFinder(elevationDataProvider, searchBounds, peakA, peakB);
+                keyColFinder = finder;
+                finder.addElevationToolListener(listener);
+                if (oldFinder != null) {
+                    KeyColFinder finderToDispose = oldFinder;
+                    CompletableFuture.runAsync(() -> disposeFinder(finderToDispose));
+                }
+
+                keyCol = finder.findKeyCol(unionFindNeighbors);
+                if (searchCancellationRequested || Thread.currentThread().isInterrupted()) {
+                    throw new InterruptedException("Key col search canceled");
+                }
+                if (keyCol != null) {
+                    resultNode = new Node(keyCol);
+                    resultNode.put("natural", "saddle");
+                    int ele = (int) keyCol.ele();
+                    resultNode.put("ele", Integer.toString(ele));
+                    String note = null;
+                    String peakName = selectedPeakA.get("name");
+                    if (peakName != null) {
+                        note = "key col of " + peakName;
+                    } else {
+                        String peakAEle = selectedPeakA.get("ele");
+                        if (peakAEle != null) {
+                            try {
+                                long eleA = Math.round(Double.parseDouble(peakAEle));
+                                note = "key col of P." + eleA;
+                            } catch (NumberFormatException e) {
+                                note = null;
+                            }
+                        }
+                    }
+                    if (note != null) {
+                        resultNode.put("note", note);
+                    }
+                    completionState = DialogState.KEY_COL_DETERMINED;
                 } else {
-                    String peakAEle = peakANode.get("ele");
-                    if (peakAEle != null) {
+                    completionMessage = "Could not determine a key col in the search area";
+                }
+            } catch (AsyncOperationException e) {
+                if (searchCancellationRequested || Thread.currentThread().isInterrupted()) {
+                    Thread.currentThread().interrupt();
+                    completionMessage = "Key col search canceled";
+                } else {
+                    completionMessage = "Search failed while determining the key col: " + e.getMessage();
+                    Logging.warn("Elevation: Key col search failed", e);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                completionMessage = "Key col search canceled";
+            } catch (RuntimeException e) {
+                completionMessage = "Search failed while determining the key col: " + e.getMessage();
+                Logging.error("Elevation: Key col search failed", e);
+            } finally {
+                if (searchCancellationRequested || Thread.currentThread().isInterrupted()) {
+                    KeyColFinder finderToCancel = finder != null ? finder : keyColFinder;
+                    if (finderToCancel != null) {
                         try {
-                            long eleA = Math.round(Double.parseDouble(peakAEle));
-                            note = "key col of P." + eleA;
-                        } catch (NumberFormatException e) {
-                            note = null;
+                            finderToCancel.cancelPendingTileLoads();
+                        } catch (RuntimeException e) {
+                            completionMessage = "Failed to cancel pending elevation tile downloads: " + e.getMessage();
+                            Logging.error("Elevation: Failed to cancel pending tile downloads", e);
                         }
                     }
                 }
-                if (note != null) {
-                    keyColNode.put("note", note);
+                if (finder != null) {
+                    try {
+                        finder.removeElevationToolListener(listener);
+                    } catch (RuntimeException e) {
+                        completionMessage = "Failed to unregister the key col search listener: " + e.getMessage();
+                        Logging.error("Elevation: Failed to unregister the key col search listener", e);
+                    }
                 }
-                textAreaFeedback.append("Key col determined:" + System.lineSeparator());
-                textAreaFeedback.append("Coordinates: " + keyCol.lat() + ", " + keyCol.lon() + System.lineSeparator());
-                textAreaFeedback.append("Elevation: " + ele + " m" + System.lineSeparator());
-                setDialogState(DialogState.KEY_COL_DETERMINED);
-            } else {
-                textAreaFeedback.append("Could not determine a key col in the search area" + System.lineSeparator());
-                setDialogState(DialogState.PEAKS_DEFINED);
+                boolean canceled = searchCancellationRequested || Thread.currentThread().isInterrupted();
+                if (canceled) {
+                    keyCol = null;
+                    resultNode = null;
+                    completionState = DialogState.PEAKS_DEFINED;
+                    if (completionMessage == null) {
+                        completionMessage = "Key col search canceled";
+                    }
+                }
+                LatLonEle resultKeyCol = keyCol;
+                Node resultKeyColNode = resultNode;
+                DialogState resultState = completionState;
+                String resultMessage = completionMessage;
+                searchThread = null;
+                SwingUtilities.invokeLater(() -> {
+                    if (disposed || generation != searchGeneration) {
+                        return;
+                    }
+                    if (searchCancellationRequested) {
+                        keyColNode = null;
+                        appendFeedbackLine(resultMessage == null ? "Key col search canceled" : resultMessage);
+                        setDialogState(DialogState.PEAKS_DEFINED);
+                        return;
+                    }
+                    keyColNode = resultKeyColNode;
+                    if (resultKeyCol != null) {
+                        appendFeedbackLine("Key col determined:");
+                        appendFeedbackLine("Coordinates: " + resultKeyCol.lat() + ", " + resultKeyCol.lon());
+                        appendFeedbackLine("Elevation: " + (int) resultKeyCol.ele() + " m");
+                    } else if (resultMessage != null) {
+                        appendFeedbackLine(resultMessage);
+                    }
+                    setDialogState(resultState);
+                });
             }
             return keyCol;
         };
         return executor.submit(task);
     }
 
+    private void updatePeakRasterElevation(Node peak, LatLonEle rasterElevation, boolean peakA, long generation) {
+        SwingUtilities.invokeLater(() -> {
+            if (disposed || generation != searchGeneration) {
+                return;
+            }
+            String nodeElevation = peak.get("ele");
+            String prefix = nodeElevation == null ? "Elevation raster: "
+                    : "Node: " + nodeElevation + ", elevation raster: ";
+            String elevationText = prefix + (int) Math.round(rasterElevation.ele());
+            if (peakA) {
+                textFieldPeakAEle.setText(elevationText);
+            } else {
+                textFieldPeakBEle.setText(elevationText);
+            }
+        });
+    }
+
     private void stopSearch() {
         Future<LatLonEle> future = keyColFuture;
-        if (future != null && !future.isCancelled()) {
-            boolean canceled = future.cancel(true);
-            if (canceled) {
-                if (keyColFinder != null) {
-                    keyColFinder.removeElevationToolListener(KeyColFinderDialog.this);
-                    keyColFinder.dispose();
-                    keyColFinder = null;
-                }
-            } else {
-                textAreaFeedback.append(
-                        "Failed to cancel the background task that determines the key col" + System.lineSeparator());
+        if (future != null && !future.isDone() && !searchCancellationRequested) {
+            searchCancellationRequested = true;
+            Thread worker = searchThread;
+            if (worker != null) {
+                worker.interrupt();
             }
+            buttonStop.setEnabled(false);
+            appendFeedbackLine("Stopping the key col search...");
         }
-        setDialogState(DialogState.PEAKS_DEFINED);
+    }
+
+    private static void disposeFinder(KeyColFinder finder) {
+        try {
+            finder.dispose();
+        } catch (RuntimeException e) {
+            Logging.error("Elevation: Failed to clean up the key col finder", e);
+        }
+    }
+
+    private void appendFeedbackLine(String message) {
+        if (SwingUtilities.isEventDispatchThread()) {
+            if (!disposed) {
+                textAreaFeedback.append(message + System.lineSeparator());
+            }
+        } else {
+            SwingUtilities.invokeLater(() -> {
+                if (!disposed) {
+                    textAreaFeedback.append(message + System.lineSeparator());
+                }
+            });
+        }
+    }
+
+    private void appendSearchFeedbackLine(long generation, String message) {
+        SwingUtilities.invokeLater(() -> {
+            if (!disposed && generation == searchGeneration) {
+                textAreaFeedback.append(message + System.lineSeparator());
+            }
+        });
     }
 
     @Override
     public void dispose() {
-        Future<LatLonEle> future = keyColFuture;
-        if (future != null && !future.isCancelled()) {
-            future.cancel(true);
+        if (disposed) {
+            return;
         }
-
-        if (keyColFinder != null) {
-            keyColFinder.removeElevationToolListener(this);
-            keyColFinder.dispose();
-            keyColFinder = null;
+        disposed = true;
+        searchCancellationRequested = true;
+        Thread worker = searchThread;
+        if (worker != null) {
+            worker.interrupt();
         }
-        executor.shutdown();
-        elevationDataProvider.cleanCache();
+        if (!executor.isShutdown()) {
+            executor.execute(() -> {
+                KeyColFinder finder = keyColFinder;
+                keyColFinder = null;
+                if (finder != null) {
+                    disposeFinder(finder);
+                }
+                elevationDataProvider.cleanCache();
+            });
+            executor.shutdown();
+        }
         super.dispose();
     }
 
     @Override
     public void status(String message) {
-        textAreaFeedback.append(message + System.lineSeparator());
+        appendFeedbackLine(message);
     }
 
     @Override
@@ -893,21 +1042,11 @@ public class KeyColFinderDialog extends ExtendedDialog implements ElevationToolL
             LatLon latLon = selectedNode.getCoor();
             String name = selectedNode.get("name");
             String ele = selectedNode.get("ele");
-            int rasterEle;
-            try {
-                // May throw CancellationException, ExecutionException or InterruptedException
-                rasterEle = (int) Math.round(elevationDataProvider.getLatLonEleOrWait(latLon).ele());
-            } catch (Exception e) {
-                setDialogState(DialogState.INITIAL);
-                textAreaFeedback.append("Loading of elevation data for peak " + whichPeak + " was interrupted."
-                        + System.lineSeparator());
-                return;
-            }
             String eleText;
             if (ele != null) {
-                eleText = "Node: " + ele + ", elevation raster: " + rasterEle;
+                eleText = "Node: " + ele;
             } else {
-                eleText = "Elevation raster: " + rasterEle;
+                eleText = "Elevation raster: determined during search";
             }
 
             if (whichPeak.equals(PEAK_A)) {
@@ -944,81 +1083,46 @@ public class KeyColFinderDialog extends ExtendedDialog implements ElevationToolL
 
         @Override
         public void actionPerformed(ActionEvent event) {
-            setDialogState(DialogState.SEARCH_RUNNING);
-
-            if (peakANode.equals(peakBNode)) {
-                setDialogState(DialogState.PEAKS_DEFINED);
-                textAreaFeedback.append(
-                        "Specified peaks are not allowed to be identical. Cannot proceed." + System.lineSeparator());
+            Node selectedPeakA = peakANode;
+            Node selectedPeakB = peakBNode;
+            if (selectedPeakA == null || selectedPeakB == null) {
+                appendFeedbackLine("Both peaks must be defined before the search can start.");
                 return;
             }
-
-            LatLonEle peakA;
-            try {
-                // May throw CancellationException, ExecutionException or InterruptedException
-                peakA = elevationDataProvider.getLatLonEleOrWait(peakANode.getCoor());
-            } catch (Exception e) {
-                setDialogState(DialogState.PEAKS_DEFINED);
-                textAreaFeedback.append("Loading of elevation data for elevation data for peak A was interrupted."
-                        + System.lineSeparator());
+            if (selectedPeakA.equals(selectedPeakB)) {
+                appendFeedbackLine("Specified peaks are not allowed to be identical. Cannot proceed.");
                 return;
             }
-            if (!peakA.isValidEle()) {
-                setDialogState(DialogState.PEAKS_DEFINED);
-                textAreaFeedback.append(
-                        "Elevation raster does not provide a valid elevation value at the position of peak A. Cannot proceed."
-                                + System.lineSeparator());
-                return;
-            }
-            LatLonEle peakB;
-            try {
-                peakB = elevationDataProvider.getLatLonEleOrWait(peakBNode.getCoor());
-            } catch (Exception e) {
-                setDialogState(DialogState.PEAKS_DEFINED);
-                textAreaFeedback.append("Loading of elevation data for elevation data for peak B was interrupted."
-                        + System.lineSeparator());
-                return;
-            }
-            if (!peakB.isValidEle()) {
-                setDialogState(DialogState.PEAKS_DEFINED);
-                textAreaFeedback.append(
-                        "Elevation raster does not provide a valid elevation value at the position of peak B. Cannot proceed."
-                                + System.lineSeparator());
-                return;
-            }
-
             KeyColFinder.UnionFindNeighbors unionFindNeighbors = (KeyColFinder.UnionFindNeighbors) comboBoxUnionFindNeighbors
                     .getSelectedItem();
-
-            textAreaFeedback.append("Determination of key col for peaks:" + System.lineSeparator());
-            textAreaFeedback.append("Peak A:" + System.lineSeparator());
-            String peakANodeID = textFieldPeakANodeID.getText();
-            textAreaFeedback.append("Node ID: " + peakANodeID + System.lineSeparator());
-            String peakAName = textFieldPeakAName.getText();
-            if (!peakAName.isBlank()) {
-                textAreaFeedback.append("Name: " + peakAName + System.lineSeparator());
+            Bounds selectedSearchBounds = searchBounds;
+            if (unionFindNeighbors == null || selectedSearchBounds == null) {
+                appendFeedbackLine("Search parameters are incomplete. Cannot proceed.");
+                return;
             }
-            String peakACoord = textFieldPeakACoord.getText();
-            textAreaFeedback.append("Coordinates: " + peakACoord + System.lineSeparator());
-            textAreaFeedback
-                    .append("Raster elevation: " + (int) Math.round(peakA.ele()) + " m" + System.lineSeparator());
 
-            textAreaFeedback.append("Peak B:" + System.lineSeparator());
-            String peakBNodeID = textFieldPeakBNodeID.getText();
-            textAreaFeedback.append("Node ID: " + peakBNodeID + System.lineSeparator());
-            String peakBName = textFieldPeakBName.getText();
-            if (!peakBName.isBlank()) {
-                textAreaFeedback.append("Name: " + peakBName + System.lineSeparator());
+            setDialogState(DialogState.SEARCH_RUNNING);
+            appendFeedbackLine("Determination of key col for peaks:");
+            appendFeedbackLine("Peak A:");
+            appendFeedbackLine("Node ID: " + selectedPeakA.getId());
+            String peakAName = selectedPeakA.get("name");
+            if (peakAName != null && !peakAName.isBlank()) {
+                appendFeedbackLine("Name: " + peakAName);
             }
-            String peakBCoord = textFieldPeakBCoord.getText();
-            textAreaFeedback.append("Coordinates: " + peakBCoord + System.lineSeparator());
-            textAreaFeedback
-                    .append("Raster elevation: " + (int) Math.round(peakB.ele()) + " m" + System.lineSeparator());
+            appendFeedbackLine("Coordinates: " + selectedPeakA.getCoor());
+            appendFeedbackLine("Peak B:");
+            appendFeedbackLine("Node ID: " + selectedPeakB.getId());
+            String peakBName = selectedPeakB.get("name");
+            if (peakBName != null && !peakBName.isBlank()) {
+                appendFeedbackLine("Name: " + peakBName);
+            }
+            appendFeedbackLine("Coordinates: " + selectedPeakB.getCoor());
 
             try {
-                keyColFuture = determineKeyCol(peakA, peakB, searchBounds, unionFindNeighbors);
+                keyColFuture = determineKeyCol(selectedPeakA, selectedPeakB, selectedSearchBounds, unionFindNeighbors);
             } catch (RejectedExecutionException e) {
-                textAreaFeedback.append("Determination of key col aborted" + System.lineSeparator());
+                setDialogState(DialogState.PEAKS_DEFINED);
+                appendFeedbackLine("Determination of key col aborted");
             }
         }
     }
@@ -1034,7 +1138,6 @@ public class KeyColFinderDialog extends ExtendedDialog implements ElevationToolL
         @Override
         public void actionPerformed(ActionEvent event) {
             stopSearch();
-            textAreaFeedback.setText("Key col search stopped." + System.lineSeparator());
         }
     }
 

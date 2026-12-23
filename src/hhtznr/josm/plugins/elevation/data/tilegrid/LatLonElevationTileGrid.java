@@ -1,5 +1,6 @@
 package hhtznr.josm.plugins.elevation.data.tilegrid;
 
+import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -259,6 +260,23 @@ public class LatLonElevationTileGrid extends LatLonElevationTileConsumer
             intLonEast = (int) Math.floor(lonMin);
         }
         return new int[] { intLatSouth, intLonWest, intLatNorth, intLonEast };
+    }
+
+    /**
+     * Returns the dimension (tiles in latidude direction x tiles in longitude
+     * direction) of an elevation tile grid covering the specified bounds.
+     *
+     * @param bounds The bounds.
+     * @return The dimension of a tile grid covering the bounds. {@code height}
+     *         corresponds to the number of tiles in latitude direction.
+     *         {@code with} corresponds to the number of tiles in longitude
+     *         direction.
+     */
+    public static Dimension getGridDimension(Bounds bounds) {
+        int[] intBounds = getGridIntBounds(bounds);
+        int height = intBounds[2] - intBounds[0];
+        int width = intBounds[3] - intBounds[1];
+        return new Dimension(width, height);
     }
 
     /**

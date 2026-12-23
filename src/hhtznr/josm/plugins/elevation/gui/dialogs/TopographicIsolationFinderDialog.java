@@ -3,6 +3,7 @@ package hhtznr.josm.plugins.elevation.gui.dialogs;
 import static org.openstreetmap.josm.tools.I18n.tr;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -53,6 +54,7 @@ import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.coordinate.CoordinateUtil;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 import hhtznr.josm.plugins.elevation.gui.components.UIFactory;
 import hhtznr.josm.plugins.elevation.tools.ElevationToolListener;
 import hhtznr.josm.plugins.elevation.tools.TopographicIsolationFinder;
@@ -631,7 +633,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
                 worker.interrupt();
             }
             buttonStop.setEnabled(false);
-            appendFeedback("Stopping the isolation search..." + System.lineSeparator());
+            appendFeedbackLine("Stopping the isolation search...");
         }
     }
 
@@ -644,8 +646,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             searchThread = Thread.currentThread();
             TopographicIsolationFinder finder = null;
             TopographicIsolationFinder oldFinder = null;
-            ElevationToolListener listener = message -> appendSearchFeedback(generation,
-                    message + System.lineSeparator());
+            ElevationToolListener listener = message -> appendSearchFeedbackLine(generation, message);
             List<Node> closestNodes = null;
             DialogState completionState = DialogState.PEAK_DEFINED;
             String completionMessage = null;
@@ -682,8 +683,8 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
                     double lon = point.lon();
                     int ele = (int) point.ele();
                     double distance = selectedPeak.getCoor().greatCircleDistance((ILatLon) point);
-                    appendSearchFeedback(generation, "" + lat + ", " + lon + " (" + ele + " m) -> distance = "
-                            + String.format("%.2f km", distance / 1000.0) + System.lineSeparator());
+                    appendSearchFeedbackLine(generation, "" + lat + ", " + lon + " (" + ele + " m) -> distance = "
+                            + String.format("%.2f km", distance / 1000.0));
                     Node node = new Node(point);
                     node.put("name", Integer.toString(candidateRank));
                     node.put("historic", "boundary_stone");
@@ -706,18 +707,16 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             } catch (AsyncOperationException e) {
                 if (searchCancellationRequested || Thread.currentThread().isInterrupted()) {
                     Thread.currentThread().interrupt();
-                    completionMessage = "Isolation search canceled" + System.lineSeparator();
+                    completionMessage = "Isolation search canceled";
                 } else {
-                    completionMessage = "Search failed while determining isolation reference points: " + e.getMessage()
-                            + System.lineSeparator();
+                    completionMessage = "Search failed while determining isolation reference points: " + e.getMessage();
                     Logging.warn("Elevation: Topographic isolation search failed", e);
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                completionMessage = "Isolation search canceled" + System.lineSeparator();
+                completionMessage = "Isolation search canceled";
             } catch (RuntimeException e) {
-                completionMessage = "Search failed while determining isolation reference points: " + e.getMessage()
-                        + System.lineSeparator();
+                completionMessage = "Search failed while determining isolation reference points: " + e.getMessage();
                 Logging.error("Elevation: Topographic isolation search failed", e);
             } finally {
                 if (finder != null) {
@@ -725,16 +724,14 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
                         try {
                             finder.cancelPendingTileLoads();
                         } catch (RuntimeException e) {
-                            completionMessage = "Failed to cancel pending elevation tile downloads: " + e.getMessage()
-                                    + System.lineSeparator();
+                            completionMessage = "Failed to cancel pending elevation tile downloads: " + e.getMessage();
                             Logging.error("Elevation: Failed to cancel pending tile downloads", e);
                         }
                     }
                     try {
                         finder.removeElevationToolListener(listener);
                     } catch (RuntimeException e) {
-                        completionMessage = "Failed to unregister the isolation search listener: " + e.getMessage()
-                                + System.lineSeparator();
+                        completionMessage = "Failed to unregister the isolation search listener: " + e.getMessage();
                         Logging.error("Elevation: Failed to unregister the topographic isolation search listener", e);
                     }
                 }
@@ -742,7 +739,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
                     closestNodes = null;
                     completionState = DialogState.PEAK_DEFINED;
                     if (completionMessage == null) {
-                        completionMessage = "Isolation search canceled" + System.lineSeparator();
+                        completionMessage = "Isolation search canceled";
                     }
                 }
                 searchThread = null;
@@ -756,16 +753,16 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
                     if (searchCancellationRequested) {
                         nodes = null;
                         if (resultMessage == null) {
-                            appendFeedback("Isolation search canceled" + System.lineSeparator());
+                            appendFeedbackLine("Isolation search canceled");
                         } else {
-                            appendFeedback(resultMessage);
+                            appendFeedbackLine(resultMessage);
                         }
                         setDialogState(DialogState.PEAK_DEFINED);
                         return;
                     }
                     nodes = result;
                     if (resultMessage != null) {
-                        appendFeedback(resultMessage);
+                        appendFeedbackLine(resultMessage);
                     }
                     setDialogState(resultState);
                 });
@@ -783,24 +780,24 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
         }
     }
 
-    private void appendFeedback(String message) {
+    private void appendFeedbackLine(String message) {
         if (SwingUtilities.isEventDispatchThread()) {
             if (!disposed) {
-                textAreaFeedback.append(message);
+                textAreaFeedback.append(message + System.lineSeparator());
             }
         } else {
             SwingUtilities.invokeLater(() -> {
                 if (!disposed) {
-                    textAreaFeedback.append(message);
+                    textAreaFeedback.append(message + System.lineSeparator());
                 }
             });
         }
     }
 
-    private void appendSearchFeedback(long generation, String message) {
+    private void appendSearchFeedbackLine(long generation, String message) {
         SwingUtilities.invokeLater(() -> {
             if (!disposed && generation == searchGeneration) {
-                textAreaFeedback.append(message);
+                textAreaFeedback.append(message + System.lineSeparator());
             }
         });
     }
@@ -845,7 +842,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
 
     @Override
     public void status(String message) {
-        appendFeedback(message + System.lineSeparator());
+        appendFeedbackLine(message);
     }
 
     @Override
@@ -1006,7 +1003,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
 
             if (peakNode == null) {
                 setDialogState(DialogState.PEAK_DEFINED);
-                textAreaFeedback.append("Cannot execute search. Peak is not defined." + System.lineSeparator());
+                appendFeedbackLine("Cannot execute search. Peak is not defined.");
                 return;
             }
 
@@ -1016,8 +1013,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
                 ele = (short) Double.parseDouble(eleText);
             } catch (NumberFormatException e) {
                 setDialogState(DialogState.PEAK_DEFINED);
-                textAreaFeedback.append(
-                        "Cannot convert elevation to number, provided value: " + eleText + System.lineSeparator());
+                appendFeedbackLine("Cannot convert elevation to number, provided value: " + eleText);
                 return;
             }
 
@@ -1029,34 +1025,34 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             } else {
                 // Illegal state
                 setDialogState(DialogState.PEAK_DEFINED);
-                textAreaFeedback.append("Illegal search mode state: \"" + radioSearchWithinDistance.getText()
-                        + "\" nor \" " + radioSearchInSpecifiedArea.getText() + "\" selected" + System.lineSeparator());
+                appendFeedbackLine("Illegal search mode state: \"" + radioSearchWithinDistance.getText() + "\" nor \" "
+                        + radioSearchInSpecifiedArea.getText() + "\" selected");
                 return;
             }
 
             // Check that peak is located within search bounds
             if (!searchBounds.contains(peakNode.getCoor())) {
-                textAreaFeedback.append("Peak is located outside search bounds. Cannot perform isolation search."
-                        + System.lineSeparator());
+                appendFeedbackLine("Peak is located outside search bounds. Cannot perform isolation search.");
                 setDialogState(DialogState.PEAK_DEFINED);
                 return;
             }
 
-            textAreaFeedback.append("Determination of elevation reference points for peak:" + System.lineSeparator());
+            appendFeedbackLine("Determination of elevation reference points for peak:");
             String peakNodeID = textFieldPeakNodeID.getText();
-            textAreaFeedback.append("Node ID: " + peakNodeID + System.lineSeparator());
+            appendFeedbackLine("Node ID: " + peakNodeID);
             String peakName = textFieldPeakName.getText();
             if (!peakName.isBlank()) {
-                textAreaFeedback.append("Name: " + peakName + System.lineSeparator());
+                appendFeedbackLine("Name: " + peakName);
             }
             String peakCoord = textFieldPeakCoord.getText();
-            textAreaFeedback.append("Coordinates: " + peakCoord + System.lineSeparator());
-            textAreaFeedback.append("Elevation: " + ele + " m" + System.lineSeparator());
+            appendFeedbackLine("Coordinates: " + peakCoord);
+            appendFeedbackLine("Elevation: " + ele + " m");
 
-            textAreaFeedback
-                    .append("Search bounds: " + searchBounds.toShortString(COORD_FORMAT) + System.lineSeparator());
-            textAreaFeedback.append(
-                    String.format("Maximum search distance: %.1f km", searchDistance / 1000) + System.lineSeparator());
+            appendFeedbackLine("Search bounds: " + searchBounds.toShortString(COORD_FORMAT));
+            Dimension gridDimension = LatLonElevationTileGrid.getGridDimension(searchBounds);
+            appendFeedbackLine("Elevation tile grid (lat x lon): " + gridDimension.height + " x " + gridDimension.width
+                    + " = " + (gridDimension.height * gridDimension.width) + " tiles");
+            appendFeedbackLine(String.format("Maximum search distance: %.1f km", searchDistance / 1000));
 
             LatLonEle peak = new LatLonEle(peakNode.getCoor(), ele);
             int distanceTolerance = (Integer) spinnerDistanceTolerance.getValue();
@@ -1065,7 +1061,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
                 closestNodesFuture = determineReferencePoints(peak, searchBounds, searchDistance, distanceTolerance,
                         deadZoneRadius);
             } catch (RejectedExecutionException e) {
-                textAreaFeedback.append("Determination of closest points aborted" + System.lineSeparator());
+                appendFeedbackLine("Determination of closest points aborted");
             }
         }
     }

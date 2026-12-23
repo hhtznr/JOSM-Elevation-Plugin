@@ -7,6 +7,7 @@ import java.awt.Font;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
+import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -16,9 +17,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JSeparator;
 import javax.swing.JSpinner;
@@ -70,6 +73,10 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
     private JTextField textFieldPeakCoord;
     private JTextField textFieldPeakEle;
     private JSpinner spinnerSearchDistance;
+    private JRadioButton radioSearchWithinDistance;
+    private JRadioButton radioSearchInSpecifiedArea;
+    private JButton buttonOpenMapAreaChooser;
+    private SlippyMapBBoxChooserDialog mapAreaChooserDialog;
     private JTextField textFieldSearchDistanceLatLon;
     private JSpinner spinnerDistanceTolerance;
     private JSpinner spinnerDeadZoneRadius;
@@ -84,6 +91,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
     private Future<List<Node>> closestNodesFuture = null;
     private List<Node> nodes = null;
     private Bounds searchBounds = null;
+    // Maximum search distance in meters
     private double searchDistance;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -112,9 +120,11 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
         buttonSetPeak = new JButton(new SelectPeakAction());
         textFieldPeakNodeID = new JTextField(30);
         textFieldPeakNodeID.setEditable(false);
+        textFieldPeakNodeID.setEnabled(false);
         textFieldPeakName = new JTextField(30);
         textFieldPeakCoord = new JTextField(30);
         textFieldPeakCoord.setEditable(false);
+        textFieldPeakCoord.setEnabled(false);
         textFieldPeakEle = new JTextField(30);
         textFieldPeakEle.getDocument().addDocumentListener(new TextFieldElevationDocumentListener());
         textAreaFeedback = new JTextArea();
@@ -128,10 +138,26 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
 
         spinnerSearchDistance = UIFactory.createSpinner(10, 1, 10000, 1);
         spinnerSearchDistance.addChangeListener(e -> {
-            setSearchDistanceLatLon();
+            setSearchAreaFromDistance();
         });
+
+        mapAreaChooserDialog = new SlippyMapBBoxChooserDialog(this, "Select search area on map");
+        buttonOpenMapAreaChooser = new JButton(new SelectMapAreaAction());
+
+        radioSearchWithinDistance = new JRadioButton("Search within distance", true);
+        radioSearchInSpecifiedArea = new JRadioButton("Search in specified area");
+        ButtonGroup searchAreaModeGroup = new ButtonGroup();
+        searchAreaModeGroup.add(radioSearchWithinDistance);
+        searchAreaModeGroup.add(radioSearchInSpecifiedArea);
+        radioSearchWithinDistance.addActionListener(e -> {
+            updateSearchModeControls(true);
+            setSearchAreaFromDistance();
+        });
+        radioSearchInSpecifiedArea.addActionListener(e -> updateSearchModeControls(true));
+
         textFieldSearchDistanceLatLon = new JTextField(30);
         textFieldSearchDistanceLatLon.setEditable(false);
+        textFieldSearchDistanceLatLon.setEnabled(false);
         spinnerDistanceTolerance = UIFactory.createSpinner(0, 0, 999, 1);
         spinnerDeadZoneRadius = UIFactory.createSpinner(0, 0, 999, 1);
 
@@ -162,7 +188,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
 
         JLabel labelSection1 = new JLabel("1. Select a peak node from the data layer");
         labelSection1.setFont(labelSection1.getFont().deriveFont(Font.BOLD));
-        JLabel labelSection2 = new JLabel("2. Define the maximum search distance and the distance tolerance");
+        JLabel labelSection2 = new JLabel("2. Define the search area and the search distance tolerance");
         labelSection2.setFont(labelSection2.getFont().deriveFont(Font.BOLD));
         JLabel labelSection3 = new JLabel("3. Execute the search for isolation reference points");
         labelSection3.setFont(labelSection3.getFont().deriveFont(Font.BOLD));
@@ -268,6 +294,17 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
         gc.weightx = 1.0;
         pnl.add(labelSection2, gc);
 
+        // Row "Search area mode"
+        gc.gridy++;
+        gc.gridx = 0;
+        gc.fill = GBC.HORIZONTAL;
+        gc.gridwidth = GBC.REMAINDER;
+        gc.weightx = 1.0;
+        JPanel searchAreaModePanel = new JPanel();
+        searchAreaModePanel.add(radioSearchWithinDistance);
+        searchAreaModePanel.add(radioSearchInSpecifiedArea);
+        pnl.add(searchAreaModePanel, gc);
+
         // Row "Search distance (km)"
         gc.gridy++;
         gc.gridx = 0;
@@ -290,7 +327,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
         gc.gridx = 0;
         gc.gridwidth = 1;
         gc.weightx = 0.0;
-        pnl.add(new JPanel(), gc);
+        pnl.add(new JLabel("Search area:"), gc);
 
         gc.gridx++;
         gc.fill = GBC.HORIZONTAL;
@@ -300,7 +337,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
         gc.gridx++;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 0.0;
-        pnl.add(new JLabel("°"), gc);
+        pnl.add(buttonOpenMapAreaChooser, gc);
 
         // Row "Distance tolerance"
         gc.gridy++;
@@ -427,6 +464,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
     private void setDialogState(DialogState state) {
         switch (state) {
         case INITIAL:
+            updateSearchModeControls(true);
             buttonSetPeak.setEnabled(true);
             textFieldPeakNodeID.setText(null);
             textFieldPeakName.setText(null);
@@ -444,6 +482,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             searchBounds = null;
             break;
         case PEAK_NODE_SELECTED:
+            updateSearchModeControls(true);
             buttonSetPeak.setEnabled(true);
             textFieldPeakName.setEditable(true);
             textFieldPeakEle.setEditable(true);
@@ -455,6 +494,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             closestNodesFuture = null;
             break;
         case PEAK_DEFINED:
+            updateSearchModeControls(true);
             buttonSetPeak.setEnabled(true);
             textFieldPeakName.setEditable(true);
             textFieldPeakEle.setEditable(true);
@@ -465,6 +505,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             closestNodesFuture = null;
             break;
         case SEARCH_RUNNING:
+            updateSearchModeControls(false);
             buttonSetPeak.setEnabled(false);
             textFieldPeakName.setEditable(false);
             textFieldPeakEle.setEditable(false);
@@ -476,6 +517,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             closestNodesFuture = null;
             break;
         case REFERENCE_POINTS_DETERMINED:
+            updateSearchModeControls(true);
             buttonSetPeak.setEnabled(true);
             textFieldPeakName.setEditable(true);
             textFieldPeakEle.setEditable(true);
@@ -484,6 +526,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             buttonAddToDataLayer.setEnabled(true);
             break;
         case ADDING_POINTS_TO_DATA_LAYER:
+            updateSearchModeControls(false);
             buttonSetPeak.setEnabled(false);
             textFieldPeakName.setEditable(false);
             textFieldPeakEle.setEditable(false);
@@ -494,13 +537,21 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
         }
     }
 
-    private void setSearchDistanceLatLon() {
+    private void updateSearchModeControls(boolean enabled) {
+        radioSearchWithinDistance.setEnabled(enabled);
+        radioSearchInSpecifiedArea.setEnabled(enabled);
+        spinnerSearchDistance.setEnabled(enabled && radioSearchWithinDistance.isSelected());
+        buttonOpenMapAreaChooser.setEnabled(enabled && radioSearchInSpecifiedArea.isSelected());
+    }
+
+    private void setSearchAreaFromDistance() {
         Node peakNode = this.peakNode;
         if (peakNode == null) {
             return;
         }
         int distance = (Integer) spinnerSearchDistance.getValue();
         distance *= 1000; // convert from km to m
+        searchDistance = distance;
         LatLon peak = peakNode.getCoor();
 
         LatLon north = CoordinateUtil.destination(peak, distance, 0);
@@ -511,13 +562,56 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
         double minLon = Math.max(-180.0, west.lon());
         double maxLat = Math.min(north.lat(), 90.0);
         double maxLon = Math.min(180.0, east.lon());
-        double latSearchDistance = (maxLat - minLat) / 2;
-        double lonSearchDistance = (maxLon - minLon) / 2;
-        Bounds searchBounds = new Bounds(minLat, minLon, maxLat, maxLon);
-        textFieldSearchDistanceLatLon.setText(String.format("lat: %.4f, lon: %.4f (area: %.4f x %.4f)",
-                latSearchDistance, lonSearchDistance, latSearchDistance * 2, lonSearchDistance * 2));
-        this.searchBounds = searchBounds;
-        searchDistance = distance;
+
+        updateSearchBounds(new Bounds(minLat, minLon, maxLat, maxLon));
+    }
+
+    private void updateSearchDistance(Bounds bounds, LatLon peakCoord) {
+        if (!bounds.contains(peakCoord)) {
+            return;
+        }
+
+        double minLat = bounds.getMinLat();
+        double maxLat = bounds.getMaxLat();
+        double minLon = bounds.getMinLon();
+        double maxLon = bounds.getMaxLon();
+
+        double peakLat = peakCoord.lat();
+        double peakLon = peakCoord.lon();
+
+        double distancePeakToEdgeSouth = peakCoord.greatCircleDistance((ILatLon) new LatLon(minLat, peakLon));
+        double distancePeakToEdgeNorth = peakCoord.greatCircleDistance((ILatLon) new LatLon(maxLat, peakLon));
+        double distancePeakToEdgeWest = peakCoord.greatCircleDistance((ILatLon) new LatLon(peakLat, minLon));
+        double distancePeakToEdgeEast = peakCoord.greatCircleDistance((ILatLon) new LatLon(peakLat, maxLon));
+
+        double maxDistance = Math.max(distancePeakToEdgeSouth, distancePeakToEdgeNorth);
+        maxDistance = Math.max(distancePeakToEdgeWest, maxDistance);
+        maxDistance = Math.max(distancePeakToEdgeEast, maxDistance);
+
+        searchDistance = maxDistance;
+        int searchDistanceKm = (int) Math.round(searchDistance / 1000);
+        spinnerSearchDistance.setValue(Integer.valueOf(searchDistanceKm));
+    }
+
+    private void updateSearchBounds(Bounds bounds) {
+        searchBounds = bounds;
+
+        if (searchBounds == null) {
+            textFieldSearchDistanceLatLon.setText("");
+            return;
+        }
+
+        double minLat = searchBounds.getMinLat();
+        double maxLat = searchBounds.getMaxLat();
+        double minLon = searchBounds.getMinLon();
+        double maxLon = searchBounds.getMaxLon();
+
+        double latSearchSpan = Math.abs(maxLat - minLat);
+        double lonSearchSpan = Math.abs(maxLon - minLon);
+
+        textFieldSearchDistanceLatLon.setText(
+                String.format(searchBounds.toShortString(new DecimalFormat("0.0000")) + " (%.4f x %.4f)",
+                        latSearchSpan, lonSearchSpan));
     }
 
     private void stopSearch() {
@@ -553,8 +647,8 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
                 }
                 isolationFinder.addElevationToolListener(this);
                 // May throw AsyncOperationException
-                closestPoints = isolationFinder.determineReferencePoints(peak, searchDistance,
-                        distanceTolerance, deadZoneRadius);
+                closestPoints = isolationFinder.determineReferencePoints(peak, searchDistance, distanceTolerance,
+                        deadZoneRadius);
             } catch (AsyncOperationException e) {
                 stopSearch();
                 textAreaFeedback.setText("Loading of SRTM tile was canceled while dermining isolation reference points"
@@ -705,7 +799,46 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             textFieldPeakName.setText(name);
             String ele = peakNode.get("ele");
             textFieldPeakEle.setText(ele);
-            setSearchDistanceLatLon();
+
+            // TODO: Needs to act depending on radio button selection
+            setSearchAreaFromDistance();
+        }
+    }
+
+    private class SelectMapAreaAction extends JosmAction {
+
+        private static final long serialVersionUID = 1L;
+
+        public SelectMapAreaAction() {
+            super("Select search area on map", "cursor/modifier/selection.svg",
+                    "Select the search area by specifying a rectangle on a map", null, false);
+        }
+
+        @Override
+        public void actionPerformed(ActionEvent event) {
+
+            if (MainApplication.isDisplayingMapView()) {
+                MapView mapView = MainApplication.getMap().mapView;
+
+                Bounds mapViewBounds = new Bounds(mapView.getLatLon(0, mapView.getHeight()),
+                        mapView.getLatLon(mapView.getWidth(), 0));
+
+                mapAreaChooserDialog.setBoundingBox(mapViewBounds);
+            }
+
+            Bounds selectedArea = mapAreaChooserDialog.showDialogForSelection();
+
+            if (selectedArea == null) {
+                return;
+            }
+            Node peakNode = TopographicIsolationFinderDialog.this.peakNode;
+            if (peakNode == null) {
+                updateSearchBounds(null);
+                return;
+            }
+
+            updateSearchBounds(selectedArea);
+            updateSearchDistance(selectedArea, peakNode.getCoor());
         }
     }
 
@@ -752,6 +885,14 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
         @Override
         public void actionPerformed(ActionEvent event) {
             setDialogState(DialogState.SEARCH_RUNNING);
+
+            if (peakNode == null) {
+                setDialogState(DialogState.PEAK_DEFINED);
+                textAreaFeedback.append(
+                        "Cannot execute search. Peak is not defined." + System.lineSeparator());
+                return;
+            }
+
             String eleText = textFieldPeakEle.getText();
             short ele;
             try {
@@ -762,6 +903,28 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
                         "Cannot convert elevation to number, provided value: " + eleText + System.lineSeparator());
                 return;
             }
+
+            if (radioSearchWithinDistance.isSelected()) {
+                // TODO: Should already have been done
+                setSearchAreaFromDistance();
+            } else if (radioSearchInSpecifiedArea.isSelected()) {
+                updateSearchDistance(searchBounds, peakNode.getCoor());
+            } else {
+                // Illegal state
+                setDialogState(DialogState.PEAK_DEFINED);
+                textAreaFeedback.append("Illegal search mode state: \"" + radioSearchWithinDistance.getText()
+                        + "\" nor \" " + radioSearchInSpecifiedArea.getText() + "\" selected" + System.lineSeparator());
+                return;
+            }
+
+            // Check that peak is located within search bounds
+            if (!searchBounds.contains(peakNode.getCoor())) {
+                textAreaFeedback.append("Peak is located outside search bounds. Cannot perform isolation search."
+                        + System.lineSeparator());
+                setDialogState(DialogState.PEAK_DEFINED);
+                return;
+            }
+
             textAreaFeedback.append("Determination of elevation reference points for peak:" + System.lineSeparator());
             String peakNodeID = textFieldPeakNodeID.getText();
             textAreaFeedback.append("Node ID: " + peakNodeID + System.lineSeparator());
@@ -772,6 +935,9 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
             String peakCoord = textFieldPeakCoord.getText();
             textAreaFeedback.append("Coordinates: " + peakCoord + System.lineSeparator());
             textAreaFeedback.append("Elevation: " + ele + " m" + System.lineSeparator());
+
+            textAreaFeedback.append("Search bounds: " + searchBounds.toString());
+            textAreaFeedback.append(String.format("Maximum search distance: %.1f km", searchDistance / 1000));
 
             LatLonEle peak = new LatLonEle(peakNode.getCoor(), ele);
             int distanceTolerance = (Integer) spinnerDistanceTolerance.getValue();

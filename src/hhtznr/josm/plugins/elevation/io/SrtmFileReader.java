@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.ShortBuffer;
 import java.nio.file.Path;
 
 import org.openstreetmap.josm.io.Compression;
@@ -149,6 +150,8 @@ public class SrtmFileReader extends ElevationFileReader {
 
             // Convert byte order
             byteBuffer.order(ByteOrder.BIG_ENDIAN);
+            byteBuffer.flip();
+            ShortBuffer shortBuffer = byteBuffer.asShortBuffer();
 
             // SRTM file:
             // - Northernmost row = row 1
@@ -167,13 +170,9 @@ public class SrtmFileReader extends ElevationFileReader {
                             "Reading SRTM file '" + srtmFile.toAbsolutePath().toString() + "' was interrupted.");
                 }
                 int flippedLatIndex = srtmTileLength - 1 - latIndex;
-                for (int lonIndex = 0; lonIndex < srtmTileLength; lonIndex++) {
-                    // Flip the order of the rows to rearrange the data with southernmost row first
-                    // This will make read access more intuitive because latitude increases from
-                    // south to north
-                    elevationData[flippedLatIndex * srtmTileLength + lonIndex] = byteBuffer
-                            .getShort((latIndex * srtmTileLength + lonIndex) * Short.BYTES);
-                }
+                // Flip the rows so latitude increases from south to north.
+                // This will make read access more intuitive with JOSM using LatLon
+                shortBuffer.get(elevationData, flippedLatIndex * srtmTileLength, srtmTileLength);
             }
             return new SrtmTile(tileId, elevationData, srtmDataSource);
         } finally {

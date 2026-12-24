@@ -85,8 +85,6 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
     private volatile Future<?> contourLinesFuture = null;
     private final Object contourLinesLock = new Object();
     private long contourLinesRequestId = 0L;
-    private int contourLinesRasterStepLat;
-    private int contourLinesRasterStepLon;
     private LowestAndHighestPoints lowestAndHighestPoints = null;
     private final Object lowestAndHighestPointsLock = new Object();
 
@@ -546,8 +544,6 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
         synchronized (contourLinesLock) {
             contourLinesRequestId++;
             contourLines = null;
-            contourLinesRasterStepLat = 0;
-            contourLinesRasterStepLon = 0;
             Future<?> future = contourLinesFuture;
             contourLinesFuture = null;
             if (future != null && !future.isDone()) {
@@ -594,8 +590,6 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
                     synchronized (contourLinesLock) {
                         if (requestId == contourLinesRequestId) {
                             contourLines = computedContourLines;
-                            contourLinesRasterStepLat = computedContourLines == null ? 0 : rasterSteps.lat;
-                            contourLinesRasterStepLon = computedContourLines == null ? 0 : rasterSteps.lon;
                             contourLinesFuture = null;
                         }
                     }
@@ -619,17 +613,12 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
         return new RasterSteps(Math.max(rasterStepLat, 1), Math.max(rasterStepLon, 1));
     }
 
-    private static boolean shouldRecomputeContourLines(int currentRasterStepLat, int currentRasterStepLon,
-            int requestedRasterStepLat, int requestedRasterStepLon) {
-        return currentRasterStepLat > requestedRasterStepLat || currentRasterStepLon > requestedRasterStepLon;
-    }
-
     private boolean requiresContourLineRefinement(MapView mapView, ContourLines currentContourLines) {
         RasterSteps requestedRasterSteps = getRasterSteps(mapView, currentContourLines.getElevationGridView());
         synchronized (contourLinesLock) {
             return contourLinesFuture == null && contourLines == currentContourLines
-                    && shouldRecomputeContourLines(contourLinesRasterStepLat, contourLinesRasterStepLon,
-                            requestedRasterSteps.lat, requestedRasterSteps.lon);
+                    && (currentContourLines.getRasterStepLat() > requestedRasterSteps.lat
+                            || currentContourLines.getRasterStepLon() > requestedRasterSteps.lon);
         }
     }
 

@@ -3,11 +3,7 @@ package hhtznr.josm.plugins.elevation.gui.components;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
 import java.text.DecimalFormat;
-import java.util.List;
-import java.util.OptionalDouble;
 
-import org.geotools.api.referencing.operation.TransformException;
-import org.openstreetmap.josm.data.Bounds;
 import org.openstreetmap.josm.data.coor.ILatLon;
 import org.openstreetmap.josm.data.coor.LatLon;
 import org.openstreetmap.josm.gui.MapFrame;
@@ -17,9 +13,7 @@ import org.openstreetmap.josm.tools.GBC;
 
 import hhtznr.josm.plugins.elevation.data.ElevationDataProvider;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
-import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffElevationGrid;
 import hhtznr.josm.plugins.elevation.data.srtm.SrtmTile;
-import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffElevationLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 
 /**
@@ -114,43 +108,21 @@ public class LocalElevationLabel extends ImageLabel implements MouseMotionListen
     }
 
     private void updateEleText(MapFrame mapFrame, ILatLon latLon) {
-        List<GeoTiffElevationLayer> geoTiffLayers = GeoTiffElevationLayer.getGeoTiffLayers();
-        OptionalDouble elevation = OptionalDouble.empty();
-        GeoTiffElevationGrid elevationGrid = null;
-        for (GeoTiffElevationLayer layer : geoTiffLayers) {
-            // Only consider layers which are currently visible
-            if (!layer.isVisible()) {
-                continue;
-            }
-            elevationGrid = layer.getGeoTiffElevationGrid();
-            if (elevationGrid == null) {
-                continue;
-            }
-            Bounds mapViewBounds = mapFrame.mapView.getLatLonBounds(mapFrame.mapView.getBounds());
-            if (elevationGrid.getBounds().intersects(mapViewBounds)) {
-                try {
-                    elevation = elevationGrid.getElevationAt(latLon);
-                    if (!elevation.isEmpty() && !elevationGrid.isNoDataValue(elevation.getAsDouble())) {
-                        break;
-                    }
-                } catch (TransformException e) {
-                    continue;
-                }
-            }
-        }
+        LatLonEle latLonEle = elevationDataProvider.getElevationFromVisibleGeoTiffLayers(mapFrame, latLon);
+
         DecimalFormat eleFormat = ELEVATION_FORMAT_NO_INTERPOLATION;
         double elevationToDisplay = LatLonEle.NO_VALID_ELEVATION;
-        if (elevation.isEmpty()) {
-            LatLonEle latLonEle = elevationDataProvider.getLatLonEleNoWait(latLon);
-            if (latLonEle.isValid()) {
+        if (latLonEle.isValidEle()) {
+            elevationToDisplay = latLonEle.ele();
+            eleFormat = ELEVATION_FORMAT_GEOTIFF;
+        } else {
+            latLonEle = elevationDataProvider.getLatLonEleNoWait(latLon);
+            if (latLonEle.isValidEle()) {
                 elevationToDisplay = latLonEle.ele();
                 if (elevationDataProvider.getElevationInterpolation() != SrtmTile.Interpolation.NONE) {
                     eleFormat = ELEVATION_FORMAT_INTERPOLATION;
                 }
             }
-        } else {
-            elevationToDisplay = elevation.getAsDouble();
-            eleFormat = ELEVATION_FORMAT_GEOTIFF;
         }
 
         if (LatLonEle.isValidEle(elevationToDisplay)) {

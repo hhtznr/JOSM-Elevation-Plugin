@@ -73,6 +73,11 @@ public class LatLonEle extends LatLon {
         return ele;
     }
 
+    @Override
+    public boolean isValid() {
+        return super.isValid() && isValidEle();
+    }
+
     /**
      * Returns whether this {@code LatLonEle} provides a valid elevation value.
      *

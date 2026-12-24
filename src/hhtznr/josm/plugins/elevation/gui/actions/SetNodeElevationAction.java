@@ -47,11 +47,12 @@ public class SetNodeElevationAction extends JosmAction {
     }
 
     @Override
-    public void actionPerformed(ActionEvent arg0) {
+    public void actionPerformed(ActionEvent e) {
         // 1. Get the active data layer
         OsmDataLayer editLayer = MainApplication.getLayerManager().getActiveDataLayer();
-        if (editLayer == null)
+        if (editLayer == null) {
             return;
+        }
         // 2. Get the DataSet
         DataSet dataSet = editLayer.getDataSet();
         // 3. Get the overall selection
@@ -60,13 +61,19 @@ public class SetNodeElevationAction extends JosmAction {
         // 4. Filter for Nodes
         List<Node> selectedNodes = new ArrayList<>();
         for (OsmPrimitive primitive : selection) {
-            if (primitive instanceof Node)
+            if (primitive instanceof Node) {
                 selectedNodes.add((Node) primitive);
+            }
         }
         // 5. Set or update the elevation tag
         for (Node node : selectedNodes) {
             LatLon coordinate = node.getCoor();
-            LatLonEle latLonEle = elevationDataProvider.getLatLonEleNoWait(coordinate);
+            // Prefer elevation from visible GeoTIFF layers, if available
+            LatLonEle latLonEle = elevationDataProvider.getElevationFromVisibleGeoTiffLayers(null, coordinate);
+            // Use elevation from global elevation grid if no GeoTIFF value
+            if (!latLonEle.isValidEle()) {
+                latLonEle = elevationDataProvider.getLatLonEleNoWait(coordinate);
+            }
             if (latLonEle.isValidEle()) {
                 int ele = (int) Math.round(latLonEle.ele());
                 // Create a command to change the property (add or replace)

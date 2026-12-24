@@ -36,6 +36,8 @@ public class ContourLines extends AbstractElevationGridPaintable {
     private static final int UNDEFINED_ISOSTEP = -1;
 
     private int isostep;
+    private final int rasterStepLat;
+    private final int rasterStepLon;
     private IsolineSegments[] isolineSegments;
     private IsolinePath[] isolinePaths = null;;
     private MapView isolinesMapView = null;
@@ -89,6 +91,8 @@ public class ContourLines extends AbstractElevationGridPaintable {
     public ContourLines(ElevationGridView elevationGridView, int isostep, int rasterStepLat, int rasterStepLon,
             int lowerCutoffElevation, int upperCutoffElevation) throws AsyncOperationException, InterruptedException {
         super(namer.nextName(), elevationGridView);
+        this.rasterStepLat = rasterStepLat;
+        this.rasterStepLon = rasterStepLon;
         try {
             LowestAndHighestElevation lowestAndHighestElevation = elevationGridView.getLowestAndHighestPoints()
                     .getLowestAndHighestElevation();
@@ -172,6 +176,24 @@ public class ContourLines extends AbstractElevationGridPaintable {
      */
     public int getIsostep() {
         return isostep;
+    }
+
+    /**
+     * Returns the latitude raster step used to compute these contour lines.
+     *
+     * @return The latitude raster step.
+     */
+    public int getRasterStepLat() {
+        return rasterStepLat;
+    }
+
+    /**
+     * Returns the longitude raster step used to compute these contour lines.
+     *
+     * @return The longitude raster step.
+     */
+    public int getRasterStepLon() {
+        return rasterStepLon;
     }
 
     /**

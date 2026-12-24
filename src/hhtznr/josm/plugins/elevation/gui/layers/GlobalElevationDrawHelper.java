@@ -28,6 +28,7 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.ElevationGridException;
+import hhtznr.josm.plugins.elevation.data.ElevationGridView;
 import hhtznr.josm.plugins.elevation.data.coordinate.CoordinateUtil;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
 import hhtznr.josm.plugins.elevation.gui.paintables.ContourLines;
@@ -307,7 +308,10 @@ public class GlobalElevationDrawHelper implements MapViewPaintable.LayerPainter,
         boolean contourLineSettingsChanged = contourLineIsostep != layerContourLineIsostep
                 || lowerCutoffElevation != layerLowerCutoffElevation
                 || upperCutoffElevation != layerUpperCutoffElevation;
+        boolean contourLineResolutionTooCoarse = currentContourLines != null && !hasPendingContourLines()
+                && contourLineResolutionTooCoarse(mapView, currentContourLines);
         if (currentContourLines == null || hasPendingContourLines() || contourLineSettingsChanged
+                || contourLineResolutionTooCoarse
                 || !CoordinateUtil.doBoundsContainWithExtraSpace(currentContourLines.getBounds(), clipBounds,
                         currentContourLines.getMaxLatLonInterval())) {
 
@@ -363,6 +367,23 @@ public class GlobalElevationDrawHelper implements MapViewPaintable.LayerPainter,
             g2.draw(mapTransform.createTransformedShape(isolinePath.getPath()));
         }
         g2.dispose();
+    }
+
+    private boolean contourLineResolutionTooCoarse(MapView mapView, ContourLines currentContourLines) {
+        ElevationGridView gridView = currentContourLines.getElevationGridView();
+        Bounds contourBounds = gridView.getBounds();
+        Point p1 = mapView.getPoint(contourBounds.getMin());
+        Point p2 = mapView.getPoint(contourBounds.getMax());
+        int pixelWidth = Math.max(Math.abs(p2.x - p1.x), 1);
+        int pixelHeight = Math.max(Math.abs(p2.y - p1.y), 1);
+
+        int requestedRasterStepLon = Math.max((int) Math
+                .round((double) gridView.getLonLength() / pixelWidth * ElevationLayer.PIXELS_PER_RASTER_POINT), 1);
+        int requestedRasterStepLat = Math.max((int) Math
+                .round((double) gridView.getLatLength() / pixelHeight * ElevationLayer.PIXELS_PER_RASTER_POINT), 1);
+
+        return currentContourLines.getRasterStepLat() > requestedRasterStepLat
+                || currentContourLines.getRasterStepLon() > requestedRasterStepLon;
     }
 
     private synchronized void setContourLineStroke(float width) {

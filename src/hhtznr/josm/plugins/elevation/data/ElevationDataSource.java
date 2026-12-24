@@ -19,6 +19,7 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.io.ElevationFileDownloader;
 import hhtznr.josm.plugins.elevation.io.ElevationFileReader;
 import hhtznr.josm.plugins.elevation.io.InvalidElevationDataException;
+import hhtznr.josm.plugins.elevation.util.FileUtils;
 
 /**
  * Abstract super class of elevation data source classes which implement various
@@ -281,18 +282,22 @@ public abstract class ElevationDataSource {
     }
 
     private void saveMissingTiles() {
-        Path filePath = getDataDirectory().resolve(PERMANENTLY_MISSING_FILE_NAME);
+        Path targetFilePath = getDataDirectory().resolve(PERMANENTLY_MISSING_FILE_NAME).toAbsolutePath();
 
         try {
             // Write the list to file, one item per line, using UTF-8 by default
             synchronized (missingTilesIDs) {
-                Files.write(filePath, missingTilesIDs);
+                // Write to a temporary file
+                Path tempFilePath = targetFilePath.resolveSibling(targetFilePath.getFileName() + ".tmp");
+                Files.write(tempFilePath, missingTilesIDs);
+                // Move the temporary file into the target location
+                FileUtils.moveFile(tempFilePath, targetFilePath);
             }
-            Logging.info(
-                    "Elevation: Saved list of permanently missing elevation tiles to '" + filePath.toString() + "'");
+            Logging.info("Elevation: Saved list of permanently missing elevation tiles to '" + targetFilePath.toString()
+                    + "'");
         } catch (IOException e) {
-            Logging.error("Elevation: Cannot save list of missing elevation tiles to '" + filePath.toString() + "': "
-                    + e.toString());
+            Logging.error("Elevation: Cannot save list of missing elevation tiles to '" + targetFilePath.toString()
+                    + "': " + e.toString());
         }
     }
 

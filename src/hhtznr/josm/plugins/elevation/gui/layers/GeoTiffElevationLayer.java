@@ -85,6 +85,8 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
     private volatile Future<?> contourLinesFuture = null;
     private final Object contourLinesLock = new Object();
     private long contourLinesRequestId = 0L;
+    private int contourLinesRasterStepLat;
+    private int contourLinesRasterStepLon;
     private LowestAndHighestPoints lowestAndHighestPoints = null;
     private final Object lowestAndHighestPointsLock = new Object();
 
@@ -477,8 +479,13 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
             upperCutoffElevation = newUpperCutoffElevation;
         }
 
-        // Compute contour lines if no contour lines exist or
-        // if contour lines exist, but do not cover the map grid view of the GeoTIFF
+        if (currentContourLines != null && requiresContourLineRefinement(mapView, currentContourLines)) {
+            invalidateContourLines();
+            currentContourLines = null;
+        }
+
+        // A covering set of contour lines may still have been sampled too coarsely
+        // for the current zoom level.
         if (currentContourLines == null || !currentContourLines.covers(mapGridView.getBounds())) {
             Future<?> future = contourLinesFuture;
             if (future == null || future.isDone()) {
@@ -539,6 +546,8 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
         synchronized (contourLinesLock) {
             contourLinesRequestId++;
             contourLines = null;
+            contourLinesRasterStepLat = 0;
+            contourLinesRasterStepLon = 0;
             Future<?> future = contourLinesFuture;
             contourLinesFuture = null;
             if (future != null && !future.isDone()) {
@@ -560,32 +569,16 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
             return;
         }
 
+        RasterSteps rasterSteps = getRasterSteps(mapView, gridView);
+
         synchronized (contourLinesLock) {
             long requestId = ++contourLinesRequestId;
             contourLinesFuture = ElevationPlugin.getParallelExecutor().submit(() -> {
                 ContourLines computedContourLines = null;
                 try {
                     if (!Thread.currentThread().isInterrupted()) {
-                        // Determine resolution of elevation grid relative to screen pixels
-                        int gridViewWidth = gridView.getLonLength();
-                        int gridViewHeight = gridView.getLatLength();
-                        Bounds gridViewBounds = gridView.getBounds();
-                        Point p1 = mapView.getPoint(gridViewBounds.getMin());
-                        Point p2 = mapView.getPoint(gridViewBounds.getMax());
-                        int gridViewPixelWidth = Math.abs(p2.x - p1.x);
-                        int gridViewPixelHeight = Math.abs(p2.y - p1.y);
-                        // Compute raster steps to skip raster points
-                        // Skip more raster points if further zoomed out from the map
-                        int rasterStepLon = (int) Math
-                                .round((double) gridViewWidth / (double) gridViewPixelWidth * PIXELS_PER_RASTER_POINT);
-                        int rasterStepLat = (int) Math.round(
-                                (double) gridViewHeight / (double) gridViewPixelHeight * PIXELS_PER_RASTER_POINT);
-                        // Ensure that the steps are always at least 1
-                        rasterStepLon = Math.max(rasterStepLon, 1);
-                        rasterStepLat = Math.max(rasterStepLat, 1);
-
-                        computedContourLines = new ContourLines(gridView, contourLineIsostep, rasterStepLat,
-                                rasterStepLon, lowerCutoffElevation, upperCutoffElevation);
+                        computedContourLines = new ContourLines(gridView, contourLineIsostep, rasterSteps.lat,
+                                rasterSteps.lon, lowerCutoffElevation, upperCutoffElevation);
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -601,12 +594,52 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
                     synchronized (contourLinesLock) {
                         if (requestId == contourLinesRequestId) {
                             contourLines = computedContourLines;
+                            contourLinesRasterStepLat = computedContourLines == null ? 0 : rasterSteps.lat;
+                            contourLinesRasterStepLon = computedContourLines == null ? 0 : rasterSteps.lon;
                             contourLinesFuture = null;
                         }
                     }
                     triggerRepaint();
                 }
             });
+        }
+    }
+
+    private static RasterSteps getRasterSteps(MapView mapView, ElevationGridView gridView) {
+        int gridViewWidth = gridView.getLonLength();
+        int gridViewHeight = gridView.getLatLength();
+        Bounds gridViewBounds = gridView.getBounds();
+        Point p1 = mapView.getPoint(gridViewBounds.getMin());
+        Point p2 = mapView.getPoint(gridViewBounds.getMax());
+        int gridViewPixelWidth = Math.max(Math.abs(p2.x - p1.x), 1);
+        int gridViewPixelHeight = Math.max(Math.abs(p2.y - p1.y), 1);
+
+        int rasterStepLon = (int) Math.round((double) gridViewWidth / gridViewPixelWidth * PIXELS_PER_RASTER_POINT);
+        int rasterStepLat = (int) Math.round((double) gridViewHeight / gridViewPixelHeight * PIXELS_PER_RASTER_POINT);
+        return new RasterSteps(Math.max(rasterStepLat, 1), Math.max(rasterStepLon, 1));
+    }
+
+    private static boolean shouldRecomputeContourLines(int currentRasterStepLat, int currentRasterStepLon,
+            int requestedRasterStepLat, int requestedRasterStepLon) {
+        return currentRasterStepLat > requestedRasterStepLat || currentRasterStepLon > requestedRasterStepLon;
+    }
+
+    private boolean requiresContourLineRefinement(MapView mapView, ContourLines currentContourLines) {
+        RasterSteps requestedRasterSteps = getRasterSteps(mapView, currentContourLines.getElevationGridView());
+        synchronized (contourLinesLock) {
+            return contourLinesFuture == null && contourLines == currentContourLines
+                    && shouldRecomputeContourLines(contourLinesRasterStepLat, contourLinesRasterStepLon,
+                            requestedRasterSteps.lat, requestedRasterSteps.lon);
+        }
+    }
+
+    private static final class RasterSteps {
+        private final int lat;
+        private final int lon;
+
+        private RasterSteps(int lat, int lon) {
+            this.lat = lat;
+            this.lon = lon;
         }
     }
 

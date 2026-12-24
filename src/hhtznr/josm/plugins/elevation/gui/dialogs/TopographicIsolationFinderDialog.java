@@ -456,7 +456,7 @@ public class TopographicIsolationFinderDialog extends ExtendedDialog implements 
 
         // Row "Feedback"
         gc.gridy++;
-        gc.fill = GBC.HORIZONTAL;
+        gc.fill = GBC.BOTH;
         gc.gridwidth = GBC.REMAINDER;
         gc.weightx = 1.0;
         gc.weighty = 1.0;

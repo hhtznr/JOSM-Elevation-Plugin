@@ -8,12 +8,14 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
-import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.geotools.api.referencing.operation.TransformException;
 import org.openstreetmap.josm.data.Bounds;
 import org.openstreetmap.josm.data.coor.ILatLon;
+import org.openstreetmap.josm.gui.MainApplication;
 import org.openstreetmap.josm.gui.MapFrame;
 import org.openstreetmap.josm.gui.MapView;
 import org.openstreetmap.josm.tools.Logging;
@@ -21,10 +23,12 @@ import org.openstreetmap.josm.tools.Logging;
 import hhtznr.josm.plugins.elevation.ElevationPreferences;
 import hhtznr.josm.plugins.elevation.concurrent.AsyncOperationException;
 import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
+import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffElevationGrid;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndex;
 import hhtznr.josm.plugins.elevation.data.geotiff.GeoTiffIndexListener;
 import hhtznr.josm.plugins.elevation.data.tilegrid.ElevationTileGridView;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile;
+import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTile.Interpolation;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationGridTileId;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileCache;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileCacheEntry;
@@ -33,6 +37,7 @@ import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileConsumer;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGrid;
 import hhtznr.josm.plugins.elevation.data.tilegrid.LatLonElevationTileGridLease;
 import hhtznr.josm.plugins.elevation.data.tilegrid.SingleLatLonElevationTileConsumer;
+import hhtznr.josm.plugins.elevation.gui.layers.GeoTiffElevationLayer;
 import hhtznr.josm.plugins.elevation.gui.layers.MapViewElevationDataConsumer;
 import hhtznr.josm.plugins.elevation.gui.paintables.ContourLines;
 import hhtznr.josm.plugins.elevation.gui.paintables.ElevationRaster;
@@ -265,6 +270,51 @@ public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevat
         } finally {
             tileConsumer.considerDispose();
         }
+    }
+
+    /**
+     * Returns the elevation at the specified location if it can be obtained from a currently visible GeoTIFF layer.
+     * @param mapFrame The map frame     or {@code null} if the default map frame from the main application shall be used.
+     * @param latLon The coordinates, where elevation should be retrieved.
+     * @return
+     */
+    public LatLonEle getElevationFromVisibleGeoTiffLayers(MapFrame mapFrame, ILatLon latLon) {
+        if (mapFrame == null) {
+            mapFrame = MainApplication.getMap();
+            if (mapFrame == null) {
+                return new LatLonEle(latLon);
+            }
+        }
+
+        List<GeoTiffElevationLayer> geoTiffLayers = GeoTiffElevationLayer.getGeoTiffLayers();
+        OptionalDouble elevation = OptionalDouble.empty();
+        GeoTiffElevationGrid elevationGrid = null;
+        for (GeoTiffElevationLayer layer : geoTiffLayers) {
+            // Only consider layers which are currently visible
+            if (!layer.isVisible()) {
+                continue;
+            }
+            elevationGrid = layer.getGeoTiffElevationGrid();
+            if (elevationGrid == null) {
+                continue;
+            }
+            Bounds mapViewBounds = mapFrame.mapView.getLatLonBounds(mapFrame.mapView.getBounds());
+            if (elevationGrid.getBounds().intersects(mapViewBounds)) {
+                try {
+                    if (eleInterpolation == Interpolation.NONE) {
+                        elevation = elevationGrid.getNearestSampleElevation(latLon);
+                    } else {
+                        elevation = elevationGrid.getBilinearSampleElevation(latLon);
+                    }
+                    if (!elevation.isEmpty() && LatLonEle.isValidEle(elevation.getAsDouble())) {
+                        return new LatLonEle(latLon, elevation.getAsDouble());
+                    }
+                } catch (TransformException e) {
+                    continue;
+                }
+            }
+        }
+        return new LatLonEle(latLon);
     }
 
     /**

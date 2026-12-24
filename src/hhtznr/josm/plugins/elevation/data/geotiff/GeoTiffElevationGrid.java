@@ -2,6 +2,7 @@ package hhtznr.josm.plugins.elevation.data.geotiff;
 
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.geom.Point2D;
 import java.awt.image.Raster;
 import java.awt.image.RenderedImage;
 import java.util.OptionalDouble;
@@ -32,6 +33,26 @@ import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
  * @author Harald Hetzner
  */
 public class GeoTiffElevationGrid implements ElevationGrid {
+
+    /**
+     * Sample offset for rasters following the <em>pixel-is-area</em> convention.
+     * <p>
+     * Each sample represents the elevation of a cell whose area is bounded by
+     * lattice lines, and the sample position is the center of that cell. Sample
+     * index {@code k} of a tile with {@code n} samples per degree is located at
+     * {@code origin + (k + 0.5) / n}. The offset is therefore half a sample spacing
+     * ({@code 0.5} samples), about 15 m at a spacing of 1 arc-second. The cells of
+     * adjacent tiles do not overlap, so there is no shared edge sample.
+     * <p>
+     * Whether a raster uses this convention must be determined from its metadata
+     * (for example the GDAL item {@code AREA_OR_POINT} or the GeoTIFF raster-type
+     * key), not from the name of the data product. Tiles with a different offset do
+     * not share an index lattice, even if their width and height are equal, so
+     * index arithmetic across such tiles is not valid.
+     *
+     * @see #PIXEL_IS_POINT_SAMPLE_OFFSET
+     */
+    public static final double PIXEL_IS_AREA_SAMPLE_OFFSET = 0.5;
 
     private final GeoTiffImage geoTiffImage;
     private final RenderedImage image;
@@ -165,6 +186,7 @@ public class GeoTiffElevationGrid implements ElevationGrid {
      * Note: GeoTIFF raster indices designate pixel centers. For pixel edges, we
      * have to use <code>pixelIndex + 0.5</code> and <code>pixelIndex - 0.5</code>.
      *
+     * @see #PIXEL_IS_AREA_SAMPLE_OFFSET
      * @param latIndex The latitude index as a {@code double}. It does not need to
      *                 correspond to an integer, but may also be a value between two
      *                 integer indices.
@@ -238,8 +260,8 @@ public class GeoTiffElevationGrid implements ElevationGrid {
      * @throws TransformException if the transformation of the coordinate to the
      *                            grid fails, e.g. because its format is invalid.
      */
-    public OptionalDouble getElevationAt(ILatLon coordinate) throws TransformException {
-        Point indices = getGridIndices(coordinate);
+    public OptionalDouble getNearestSampleElevation(ILatLon coordinate) throws TransformException {
+        Point indices = getNearestGridIndices(coordinate);
         if (indices == null) {
             return OptionalDouble.empty();
         }
@@ -249,7 +271,91 @@ public class GeoTiffElevationGrid implements ElevationGrid {
         return isNoDataValue(elevation) ? OptionalDouble.empty() : OptionalDouble.of(elevation);
     }
 
-    private Point getGridIndices(ILatLon coordinate) throws TransformException {
+    /**
+     * Returns an elevation value via bilinear interpolation of the four nearest
+     * sample locations.<br>
+     * Falls back to {@link #getNearestSampleElevation(double, double)} if a sample
+     * contributing to the interpolation is a no-data value because interpolation
+     * does not provide a meaningful result in this case.
+     *
+     * @param coordinate The location for which to determine the elevation.
+     * @return The optional double with the interpolated elevation value or the
+     *         nearest elevation value in the fallback case or an empty optional
+     *         double if no valid elevation could be determined.
+     * @throws TransformException if the transformation of the coordinate to the
+     *                            grid fails, e.g. because its format is invalid.
+     */
+    public OptionalDouble getBilinearSampleElevation(ILatLon coordinate) throws TransformException {
+        Point2D.Double fracGridIndices = getFractionalGridIndices(coordinate);
+        if (fracGridIndices == null) {
+            return OptionalDouble.empty();
+        }
+
+        double fracLatIndex = fracGridIndices.y;
+        double fracLonIndex = fracGridIndices.x;
+
+        int latIndex0 = (int) Math.floor(fracLatIndex);
+        int lonIndex0 = (int) Math.floor(fracLonIndex);
+        double deltaLatIndex = fracLatIndex - latIndex0;
+        double deltaLonIndex = fracLonIndex - lonIndex0;
+
+        // Clamp the four corner indices; this collapses to nearest-like
+        // behavior in the half-pixel margin at the tile border.
+        int latIndex1 = clamp(latIndex0 + 1, height);
+        int lonIndex1 = clamp(lonIndex0 + 1, width);
+        latIndex0 = clamp(latIndex0, height);
+        lonIndex0 = clamp(lonIndex0, width);
+
+        double ele00 = getElevation(latIndex0, lonIndex0);
+        double ele01 = getElevation(latIndex0, lonIndex1);
+        double ele10 = getElevation(latIndex1, lonIndex0);
+        double ele11 = getElevation(latIndex1, lonIndex1);
+
+        // Perform linear interpolation if coordinate is located on an edge
+        // Fall back to nearest sample in case of no-data values
+        if (deltaLatIndex == 0) {
+            if (deltaLonIndex == 0) {
+                return LatLonEle.isValidEle(ele00) ? OptionalDouble.of(ele00) : getNearestSampleElevation(coordinate);
+            }
+            if (!LatLonEle.isValidEle(ele00) || !LatLonEle.isValidEle(ele01)) {
+                return getNearestSampleElevation(coordinate);
+            }
+            return OptionalDouble.of(ele00 * (1 - deltaLonIndex) + ele01 * deltaLonIndex);
+        }
+        if (deltaLonIndex == 0) {
+            if (!LatLonEle.isValidEle(ele00) || !LatLonEle.isValidEle(ele10)) {
+                return getNearestSampleElevation(coordinate);
+            }
+            return OptionalDouble.of(ele00 * (1 - deltaLatIndex) + ele10 * deltaLatIndex);
+        }
+
+        // All four corners contribute when both fractional indices are nonzero.
+        if (!LatLonEle.isValidEle(ele00) || !LatLonEle.isValidEle(ele01) || !LatLonEle.isValidEle(ele10)
+                || !LatLonEle.isValidEle(ele11)) {
+            return getNearestSampleElevation(coordinate);
+        }
+
+        double south = ele00 * (1 - deltaLonIndex) + ele01 * deltaLonIndex;
+        double north = ele10 * (1 - deltaLonIndex) + ele11 * deltaLonIndex;
+        return OptionalDouble.of(south * (1 - deltaLatIndex) + north * deltaLatIndex);
+    }
+
+    private static int clamp(int value, int size) {
+        return value < 0 ? 0 : (value >= size ? size - 1 : value);
+    }
+
+    /**
+     * Returns the fractional grid indices corresponding to a specified coordinate
+     * location.
+     *
+     * @param coordinate The coordinate.
+     * @return The fractional grid indices (longitude index as {@code x}, latitude
+     *         index as {@code y}) or {@code null} if the coordinate is outside the
+     *         grid bounds
+     * @throws TransformException if required coordinate system transformations are
+     *                            not computable.
+     */
+    private Point2D.Double getFractionalGridIndices(ILatLon coordinate) throws TransformException {
         // EPSG:4326 was decoded with longitude-first axis order.
         double[] geographic = { coordinate.lon(), coordinate.lat() };
         double[] source = new double[2];
@@ -263,18 +369,43 @@ public class GeoTiffElevationGrid implements ElevationGrid {
         }
 
         // gridToCrs uses PixelOrientation.CENTER, so integer coordinates identify
-        // pixel centers. Choose the nearest pixel center.
-        long imageX = Math.round(grid[0]);
-        long imageY = Math.round(grid[1]);
-        long lonIndex = imageX - minX;
-        long imageRow = imageY - minY;
+        // pixel centers. Keep the fractional coordinates to preserve the location
+        // relative to those centers.
+        double imageX = grid[0];
+        double imageY = grid[1];
+        double lonIndex = imageX - minX;
+        double imageRow = imageY - minY;
 
-        if (lonIndex < 0 || lonIndex >= width || imageRow < 0 || imageRow >= height) {
+        long nearestLonIndex = Math.round(imageX) - minX;
+        long nearestImageRow = Math.round(imageY) - minY;
+        if (nearestLonIndex < 0 || nearestLonIndex >= width || nearestImageRow < 0 || nearestImageRow >= height) {
             return null;
         }
 
-        int latIndex = height - 1 - (int) imageRow;
-        return new Point((int) lonIndex, latIndex);
+        double latIndex = height - 1 - imageRow;
+        return new Point2D.Double(lonIndex, latIndex);
+    }
+
+    /**
+     * Returns the nearest grid indices corresponding to a specified coordinate
+     * location.
+     *
+     * @param coordinate The coordinate.
+     * @return The nearest grid indices (longitude index as {@code x}, latitude
+     *         index as {@code y}) or {@code null} if the coordinate is outside the
+     *         grid bounds
+     * @throws TransformException if required coordinate system transformations are
+     *                            not computable.
+     */
+    private Point getNearestGridIndices(ILatLon coordinate) throws TransformException {
+        Point2D.Double indices = getFractionalGridIndices(coordinate);
+        if (indices == null) {
+            return null;
+        }
+
+        int lonIndex = (int) Math.round(indices.x);
+        int latIndex = (int) Math.ceil(indices.y - PIXEL_IS_AREA_SAMPLE_OFFSET);
+        return new Point(lonIndex, latIndex);
     }
 
     /**
@@ -363,10 +494,10 @@ public class GeoTiffElevationGrid implements ElevationGrid {
 
         // Pixel centers are integer grid coordinates, so the raster's outer edges
         // are half a pixel beyond its first and last centers.
-        double rasterMinX = minX - 0.5;
-        double rasterMaxX = minX + width - 0.5;
-        double rasterMinY = minY - 0.5;
-        double rasterMaxY = minY + height - 0.5;
+        double rasterMinX = minX - PIXEL_IS_AREA_SAMPLE_OFFSET;
+        double rasterMaxX = minX + width - PIXEL_IS_AREA_SAMPLE_OFFSET;
+        double rasterMinY = minY - PIXEL_IS_AREA_SAMPLE_OFFSET;
+        double rasterMaxY = minY + height - PIXEL_IS_AREA_SAMPLE_OFFSET;
 
         if (gridEnvelope[1] < rasterMinX || gridEnvelope[0] > rasterMaxX || gridEnvelope[3] < rasterMinY
                 || gridEnvelope[2] > rasterMaxY) {
@@ -375,14 +506,14 @@ public class GeoTiffElevationGrid implements ElevationGrid {
 
         // Find pixel cells overlapping the transformed envelope. Expand by a
         // pixel for contour calculations that need neighboring samples.
-        int colWest = (int) Math.max(0,
-                Math.min(width - 1, Math.ceil(gridEnvelope[0] - minX - 0.5) - INTERSECTION_MARGIN_PIXELS));
-        int colEast = (int) Math.max(0,
-                Math.min(width - 1, Math.floor(gridEnvelope[1] - minX + 0.5) + INTERSECTION_MARGIN_PIXELS));
-        int rowNorth = (int) Math.max(0,
-                Math.min(height - 1, Math.ceil(gridEnvelope[2] - minY - 0.5) - INTERSECTION_MARGIN_PIXELS));
-        int rowSouth = (int) Math.max(0,
-                Math.min(height - 1, Math.floor(gridEnvelope[3] - minY + 0.5) + INTERSECTION_MARGIN_PIXELS));
+        int colWest = (int) Math.max(0, Math.min(width - 1,
+                Math.ceil(gridEnvelope[0] - minX - PIXEL_IS_AREA_SAMPLE_OFFSET) - INTERSECTION_MARGIN_PIXELS));
+        int colEast = (int) Math.max(0, Math.min(width - 1,
+                Math.floor(gridEnvelope[1] - minX + PIXEL_IS_AREA_SAMPLE_OFFSET) + INTERSECTION_MARGIN_PIXELS));
+        int rowNorth = (int) Math.max(0, Math.min(height - 1,
+                Math.ceil(gridEnvelope[2] - minY - PIXEL_IS_AREA_SAMPLE_OFFSET) - INTERSECTION_MARGIN_PIXELS));
+        int rowSouth = (int) Math.max(0, Math.min(height - 1,
+                Math.floor(gridEnvelope[3] - minY + PIXEL_IS_AREA_SAMPLE_OFFSET) + INTERSECTION_MARGIN_PIXELS));
 
         // Convert from image row indices to latitude indices (south to north).
         int latIndexSouth = height - 1 - rowSouth;

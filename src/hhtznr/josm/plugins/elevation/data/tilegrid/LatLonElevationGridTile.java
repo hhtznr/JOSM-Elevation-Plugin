@@ -394,9 +394,9 @@ public abstract class LatLonElevationGridTile {
     /**
      * Returns an elevation value via bilinear interpolation of the four nearest
      * sample locations.<br>
-     * Falls back to {@link #getNearestSampleElevation(double, double)} if at least
-     * one of the four elevation values is a no-data value because bilinear
-     * interpolation does not provide a meaningful result in this case.
+     * Falls back to {@link #getNearestSampleElevation(double, double)} if a sample
+     * contributing to the interpolation is a no-data value because interpolation
+     * does not provide a meaningful result in this case.
      *
      * @param lat The geographical latitude where to retrieve the elevation.
      * @param lon The geographical longitude where to retrieve the elevation.
@@ -424,7 +424,25 @@ public abstract class LatLonElevationGridTile {
         double ele10 = getElevation(latIndex1, lonIndex0);
         double ele11 = getElevation(latIndex1, lonIndex1);
 
-        // Fall back to nearest sample if one of the four values is a no-data value
+        // Perform linear interpolation if coordinate is located on an edge
+        // Fall back to nearest sample in case of no-data values
+        if (deltaLatIndex == 0) {
+            if (deltaLonIndex == 0) {
+                return LatLonEle.isValidEle(ele00) ? ele00 : getNearestSampleElevation(lat, lon);
+            }
+            if (!LatLonEle.isValidEle(ele00) || !LatLonEle.isValidEle(ele01)) {
+                return getNearestSampleElevation(lat, lon);
+            }
+            return ele00 * (1 - deltaLonIndex) + ele01 * deltaLonIndex;
+        }
+        if (deltaLonIndex == 0) {
+            if (!LatLonEle.isValidEle(ele00) || !LatLonEle.isValidEle(ele10)) {
+                return getNearestSampleElevation(lat, lon);
+            }
+            return ele00 * (1 - deltaLatIndex) + ele10 * deltaLatIndex;
+        }
+
+        // All four corners contribute when both fractional indices are nonzero.
         if (!LatLonEle.isValidEle(ele00) || !LatLonEle.isValidEle(ele01) || !LatLonEle.isValidEle(ele10)
                 || !LatLonEle.isValidEle(ele11)) {
             return getNearestSampleElevation(lat, lon);

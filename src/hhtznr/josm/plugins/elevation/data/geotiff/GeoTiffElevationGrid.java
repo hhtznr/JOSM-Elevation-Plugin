@@ -49,8 +49,6 @@ public class GeoTiffElevationGrid implements ElevationGrid {
      * key), not from the name of the data product. Tiles with a different offset do
      * not share an index lattice, even if their width and height are equal, so
      * index arithmetic across such tiles is not valid.
-     *
-     * @see #PIXEL_IS_POINT_SAMPLE_OFFSET
      */
     public static final double PIXEL_IS_AREA_SAMPLE_OFFSET = 0.5;
 
@@ -274,7 +272,7 @@ public class GeoTiffElevationGrid implements ElevationGrid {
     /**
      * Returns an elevation value via bilinear interpolation of the four nearest
      * sample locations.<br>
-     * Falls back to {@link #getNearestSampleElevation(double, double)} if a sample
+     * Falls back to {@link #getNearestSampleElevation(ILatLon)} if a sample
      * contributing to the interpolation is a no-data value because interpolation
      * does not provide a meaningful result in this case.
      *

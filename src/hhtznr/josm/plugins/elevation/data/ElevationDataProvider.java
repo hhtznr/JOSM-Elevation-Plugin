@@ -273,10 +273,15 @@ public class ElevationDataProvider implements GeoTiffIndexListener, LatLonElevat
     }
 
     /**
-     * Returns the elevation at the specified location if it can be obtained from a currently visible GeoTIFF layer.
-     * @param mapFrame The map frame     or {@code null} if the default map frame from the main application shall be used.
-     * @param latLon The coordinates, where elevation should be retrieved.
-     * @return
+     * Returns the elevation at the specified location if it can be obtained from a
+     * currently visible GeoTIFF layer.
+     *
+     * @param mapFrame A map frame from which the applicable view bounds shall be
+     *                 retrieved or {@code null} if the default map frame from the
+     *                 main application shall be used.
+     * @param latLon   The coordinates, where elevation should be retrieved.
+     * @return The provided coordinate, supplemented by an elevation value from a
+     *         visible GeoTIFF layer, if an elevation value could be retrieved.
      */
     public LatLonEle getElevationFromVisibleGeoTiffLayers(MapFrame mapFrame, ILatLon latLon) {
         if (mapFrame == null) {

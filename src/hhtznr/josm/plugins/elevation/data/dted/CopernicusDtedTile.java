@@ -110,16 +110,16 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
     }
 
     private boolean hasValidRasterData() {
-        if (elevationData == null || getLatLength() < 2 || getLonLength() < 2
-                || elevationData.length != (long) (getLatLength() + 1) * (getLonLength() + 1)
+        if (elevationData == null || getSampleHeight() < 2 || getSampleWidth() < 2
+                || elevationData.length != (long) (getSampleHeight() + 1) * (getSampleWidth() + 1)
                 || !Double.isFinite(latitudeInterval) || !Double.isFinite(longitudeInterval) || latitudeInterval <= 0
                 || longitudeInterval <= 0) {
             return false;
         }
 
         double extentTolerance = 1e-6;
-        return Math.abs(getLatLength() * latitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance
-                && Math.abs(getLonLength() * longitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance;
+        return Math.abs(getSampleHeight() * latitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance
+                && Math.abs(getSampleWidth() * longitudeInterval - COPERNICUS_DTED_TILE_ARC_DEGREES) <= extentTolerance;
     }
 
     @Override
@@ -189,7 +189,7 @@ public class CopernicusDtedTile extends LatLonElevationGridTile {
         }
 
         // Copernicus DTED has eastern column overlapping with adjacent tile
-        int storedLonLength = getLonLength() + 1;
+        int storedLonLength = getSampleWidth() + 1;
 
         // short elevation = getElevationAsShort(latIndex, lonIndex);
         short elevation = elevationData[latIndex * storedLonLength + lonIndex];

@@ -221,8 +221,8 @@ public class LatLonElevationTileGridView extends ElevationTileGridView {
             // null entries for invalid tiles
             blockTiles[i] = tile;
 
-            maxLatLen = Math.max(maxLatLen, tile.getLatLength());
-            maxLonLen = Math.max(maxLonLen, tile.getLonLength());
+            maxLatLen = Math.max(maxLatLen, tile.getSampleHeight());
+            maxLonLen = Math.max(maxLonLen, tile.getSampleWidth());
             if (refTile == null) {
                 refTile = tile;
             } else if (!tile.hasSameLattice(refTile)) {
@@ -235,8 +235,8 @@ public class LatLonElevationTileGridView extends ElevationTileGridView {
             // (tileLatLength/tileLonLength/sampleOffset), and compute the size from it.
             layoutFromLattice();
         } else if (sameLattice) {
-            tileLatLength = refTile.getLatLength();
-            tileLonLength = refTile.getLonLength();
+            tileLatLength = refTile.getSampleHeight();
+            tileLonLength = refTile.getSampleWidth();
             sampleOffset = refTile.getSampleOffset();
             layoutFromLattice();
         } else {

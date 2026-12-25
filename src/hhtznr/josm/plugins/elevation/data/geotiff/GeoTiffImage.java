@@ -24,13 +24,15 @@ import org.geotools.referencing.CRS;
 import org.openstreetmap.josm.data.Bounds;
 import org.openstreetmap.josm.tools.Logging;
 
+import hhtznr.josm.plugins.elevation.data.ElevationTile;
+
 /**
  * This class implements a wrapper around the GeoTools objects and methods
  * representing GeoTIFF data.
  *
  * @author Harald Hetzner
  */
-public class GeoTiffImage {
+public class GeoTiffImage extends ElevationTile {
 
     /**
      * Identifier of the EPSG:4326 coordinate reference system. For practical JOSM
@@ -158,29 +160,34 @@ public class GeoTiffImage {
     }
 
     /**
-     * Returns the width of the GeoTIFF image.
+     * Returns the sample width of the GeoTIFF image.
      *
      * @return The width of the image.
      */
-    public int getWidth() {
+    @Override
+    public int getSampleWidth() {
         return width;
     }
 
     /**
-     * Returns the height of the GeoTIFF image.
+     * Returns the sample height of the GeoTIFF image.
      *
      * @return The height of the image.
      */
-    public int getHeight() {
+    @Override
+    public int getSampleHeight() {
         return height;
     }
 
     /**
      * Returns the geographic bounds of the GeoTIFF image in JOSM's representation
-     * {@code Bounds}.
+     * {@code Bounds}. If the edges of the GeoTIFF image are not aligned along the
+     * latitude-longitude axes, these bounds do not represent the image envelope,
+     * but a bounding rectangle containing it.
      *
      * @return The geographic bounds of the GeoTIFF image.
      */
+    @Override
     public Bounds getBounds() {
         return new Bounds(referencedEnvelope.getMinY(), referencedEnvelope.getMinX(), referencedEnvelope.getMaxY(),
                 referencedEnvelope.getMaxX());

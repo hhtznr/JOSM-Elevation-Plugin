@@ -323,7 +323,7 @@ public class SrtmTile extends LatLonElevationGridTile {
         }
 
         // SRTM has eastern column overlapping with adjacent tile
-        int storedLonLength = getLonLength() + 1;
+        int storedLonLength = getSampleWidth() + 1;
 
         short elevation = elevationData[latIndex * storedLonLength + lonIndex];
         if (elevation == SRTM_DATA_VOID) {
@@ -359,12 +359,12 @@ public class SrtmTile extends LatLonElevationGridTile {
 
     @Override
     public double getRasterLat(int latIndex) {
-        return tileId.getLatitude() + latIndex / (double) getLatLength(); // * SRTM_TILE_ARC_DEGREES
+        return tileId.getLatitude() + latIndex / (double) getSampleHeight(); // * SRTM_TILE_ARC_DEGREES
     }
 
     @Override
     public double getRasterLon(int lonIndex) {
-        return tileId.getLongitude() + lonIndex / (double) getLonLength(); // * SRTM_TILE_ARC_DEGREES
+        return tileId.getLongitude() + lonIndex / (double) getSampleWidth(); // * SRTM_TILE_ARC_DEGREES
     }
 
     /**

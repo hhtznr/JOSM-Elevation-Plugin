@@ -34,24 +34,6 @@ import hhtznr.josm.plugins.elevation.data.coordinate.LatLonEle;
  */
 public class GeoTiffElevationGrid implements ElevationGrid {
 
-    /**
-     * Sample offset for rasters following the <em>pixel-is-area</em> convention.
-     * <p>
-     * Each sample represents the elevation of a cell whose area is bounded by
-     * lattice lines, and the sample position is the center of that cell. Sample
-     * index {@code k} of a tile with {@code n} samples per degree is located at
-     * {@code origin + (k + 0.5) / n}. The offset is therefore half a sample spacing
-     * ({@code 0.5} samples), about 15 m at a spacing of 1 arc-second. The cells of
-     * adjacent tiles do not overlap, so there is no shared edge sample.
-     * <p>
-     * Whether a raster uses this convention must be determined from its metadata
-     * (for example the GDAL item {@code AREA_OR_POINT} or the GeoTIFF raster-type
-     * key), not from the name of the data product. Tiles with a different offset do
-     * not share an index lattice, even if their width and height are equal, so
-     * index arithmetic across such tiles is not valid.
-     */
-    public static final double PIXEL_IS_AREA_SAMPLE_OFFSET = 0.5;
-
     private final GeoTiffImage geoTiffImage;
     private final RenderedImage image;
     private final int minX;
@@ -184,7 +166,7 @@ public class GeoTiffElevationGrid implements ElevationGrid {
      * Note: GeoTIFF raster indices designate pixel centers. For pixel edges, we
      * have to use <code>pixelIndex + 0.5</code> and <code>pixelIndex - 0.5</code>.
      *
-     * @see #PIXEL_IS_AREA_SAMPLE_OFFSET
+     * @see GeoTiffImage#PIXEL_IS_AREA_SAMPLE_OFFSET
      * @param latIndex The latitude index as a {@code double}. It does not need to
      *                 correspond to an integer, but may also be a value between two
      *                 integer indices.
@@ -402,7 +384,7 @@ public class GeoTiffElevationGrid implements ElevationGrid {
         }
 
         int lonIndex = (int) Math.round(indices.x);
-        int latIndex = (int) Math.ceil(indices.y - PIXEL_IS_AREA_SAMPLE_OFFSET);
+        int latIndex = (int) Math.ceil(indices.y - GeoTiffImage.PIXEL_IS_AREA_SAMPLE_OFFSET);
         return new Point(lonIndex, latIndex);
     }
 
@@ -492,10 +474,10 @@ public class GeoTiffElevationGrid implements ElevationGrid {
 
         // Pixel centers are integer grid coordinates, so the raster's outer edges
         // are half a pixel beyond its first and last centers.
-        double rasterMinX = minX - PIXEL_IS_AREA_SAMPLE_OFFSET;
-        double rasterMaxX = minX + width - PIXEL_IS_AREA_SAMPLE_OFFSET;
-        double rasterMinY = minY - PIXEL_IS_AREA_SAMPLE_OFFSET;
-        double rasterMaxY = minY + height - PIXEL_IS_AREA_SAMPLE_OFFSET;
+        double rasterMinX = minX - GeoTiffImage.PIXEL_IS_AREA_SAMPLE_OFFSET;
+        double rasterMaxX = minX + width - GeoTiffImage.PIXEL_IS_AREA_SAMPLE_OFFSET;
+        double rasterMinY = minY - GeoTiffImage.PIXEL_IS_AREA_SAMPLE_OFFSET;
+        double rasterMaxY = minY + height - GeoTiffImage.PIXEL_IS_AREA_SAMPLE_OFFSET;
 
         if (gridEnvelope[1] < rasterMinX || gridEnvelope[0] > rasterMaxX || gridEnvelope[3] < rasterMinY
                 || gridEnvelope[2] > rasterMaxY) {
@@ -504,14 +486,18 @@ public class GeoTiffElevationGrid implements ElevationGrid {
 
         // Find pixel cells overlapping the transformed envelope. Expand by a
         // pixel for contour calculations that need neighboring samples.
-        int colWest = (int) Math.max(0, Math.min(width - 1,
-                Math.ceil(gridEnvelope[0] - minX - PIXEL_IS_AREA_SAMPLE_OFFSET) - INTERSECTION_MARGIN_PIXELS));
-        int colEast = (int) Math.max(0, Math.min(width - 1,
-                Math.floor(gridEnvelope[1] - minX + PIXEL_IS_AREA_SAMPLE_OFFSET) + INTERSECTION_MARGIN_PIXELS));
-        int rowNorth = (int) Math.max(0, Math.min(height - 1,
-                Math.ceil(gridEnvelope[2] - minY - PIXEL_IS_AREA_SAMPLE_OFFSET) - INTERSECTION_MARGIN_PIXELS));
-        int rowSouth = (int) Math.max(0, Math.min(height - 1,
-                Math.floor(gridEnvelope[3] - minY + PIXEL_IS_AREA_SAMPLE_OFFSET) + INTERSECTION_MARGIN_PIXELS));
+        int colWest = (int) Math.max(0,
+                Math.min(width - 1, Math.ceil(gridEnvelope[0] - minX - GeoTiffImage.PIXEL_IS_AREA_SAMPLE_OFFSET)
+                        - INTERSECTION_MARGIN_PIXELS));
+        int colEast = (int) Math.max(0,
+                Math.min(width - 1, Math.floor(gridEnvelope[1] - minX + GeoTiffImage.PIXEL_IS_AREA_SAMPLE_OFFSET)
+                        + INTERSECTION_MARGIN_PIXELS));
+        int rowNorth = (int) Math.max(0,
+                Math.min(height - 1, Math.ceil(gridEnvelope[2] - minY - GeoTiffImage.PIXEL_IS_AREA_SAMPLE_OFFSET)
+                        - INTERSECTION_MARGIN_PIXELS));
+        int rowSouth = (int) Math.max(0,
+                Math.min(height - 1, Math.floor(gridEnvelope[3] - minY + GeoTiffImage.PIXEL_IS_AREA_SAMPLE_OFFSET)
+                        + INTERSECTION_MARGIN_PIXELS));
 
         // Convert from image row indices to latitude indices (south to north).
         int latIndexSouth = height - 1 - rowSouth;

@@ -15,6 +15,30 @@ import hhtznr.josm.plugins.elevation.io.EarthdataSrtmFileDownloader;
  */
 public class EarthdataSrtmDataSource extends SrtmDataSource {
 
+    /**
+     * Northern most origin (tile ID) latitude, for which SRTM tiles from Earthdata
+     * are available.<br>
+     * The latitude band covered by SRTM is between 60° north and 56° south latitude
+     * (see
+     * https://www.earthdata.nasa.gov/s3fs-public/2025-05/SRTM_Quick_Guide.pdf).<br>
+     * Given that tiles are identified by the latitude and longitude of their
+     * southwest (lower-left) corner, this results in a northernmost origin latitude
+     * of {@code 59}.
+     */
+    public static final int EARTHDATA_SRTM_NORTHERN_MOST_ORIGIN_LATITUDE = 59;
+
+    /**
+     * Northern most origin (tile ID) latitude, for which SRTM tiles from Earthdata
+     * are available.<br>
+     * The latitude band covered by SRTM is between 60° north and 56° south latitude
+     * (see
+     * https://www.earthdata.nasa.gov/s3fs-public/2025-05/SRTM_Quick_Guide.pdf).<br>
+     * Given that tiles are identified by the latitude and longitude of their
+     * southwest (lower-left) corner, this results in a southermost origin latitude
+     * of {@code -56}.
+     */
+    public static final int EARTHDATA_SRTM_SOUTERN_MOST_ORIGIN_LATITUDE = -56;
+
     private final String ssoHost;
 
     /**
@@ -57,6 +81,17 @@ public class EarthdataSrtmDataSource extends SrtmDataSource {
     public Path getLocalElevationDataFilePath(LatLonElevationGridTileId tileId) throws InvalidPathException {
         String fileName = getElevationFileName(tileId);
         return getDataDirectory().resolve(fileName);
+    }
+
+    @Override
+    public boolean isTilePermanentlyMissing(LatLonElevationGridTileId tileId) {
+        // Tile is certainly permanently missing if it is outside SRTM latitude band
+        int lat = tileId.getLatitude();
+        if (lat < EARTHDATA_SRTM_SOUTERN_MOST_ORIGIN_LATITUDE || lat > EARTHDATA_SRTM_NORTHERN_MOST_ORIGIN_LATITUDE) {
+            return true;
+        }
+
+        return super.isTilePermanentlyMissing(tileId);
     }
 
     /**

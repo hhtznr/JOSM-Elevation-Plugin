@@ -194,6 +194,26 @@ public class GeoTiffImage extends ElevationTile {
     }
 
     /**
+     * Returns the elevation sample count of the GeoTIFF image if it does not
+     * overflow a Java {@code int}.
+     *
+     * @return The elevation sample count as the product {@link #getSampleWidth()}
+     *         {@code *} {@link #getSampleHeight()}.
+     * @throws GeoTiffImageException if the multiplication of raster width and
+     *                               height results in an {@code int} overflow.
+     */
+    public int getSampleCountIfRasterSizeSupported() throws GeoTiffImageException {
+
+        try {
+            // Throws ArithmeticException in case of Java int overflow
+            return Math.multiplyExact(width, height);
+        } catch (ArithmeticException e) {
+            throw new GeoTiffImageException(
+                    "Raster dimensions " + width + " x " + height + " exceed the supported size.", e);
+        }
+    }
+
+    /**
      * Returns the values representing "no data" in the GeoTIFF image.
      *
      * @return An array of values representing "no data" in the GeoTIFF image.

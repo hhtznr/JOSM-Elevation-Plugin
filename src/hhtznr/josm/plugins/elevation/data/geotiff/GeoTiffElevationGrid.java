@@ -60,12 +60,19 @@ public class GeoTiffElevationGrid implements ElevationGrid {
      *                               represented by a Java array
      */
     public GeoTiffElevationGrid(GeoTiffImage geoTiffImage) throws GeoTiffImageException {
+        // Check that the sample count does not cause an int overflow
+        // Array length used for elevation raster is limited by int type
+        // Throws GeoTiffImageException
+        int sampleCount = geoTiffImage.getSampleCountIfRasterSizeSupported();
+
         this.geoTiffImage = geoTiffImage;
         GridCoverage2D coverage = geoTiffImage.getCoverage();
         this.image = coverage.getRenderedImage();
         this.minX = image.getMinX();
         this.minY = image.getMinY();
         this.width = image.getWidth();
+
+
         this.height = image.getHeight();
         double[] coverageNoDataValues = coverage.getSampleDimension(0).getNoDataValues();
         this.noDataValues = coverageNoDataValues == null ? null : coverageNoDataValues.clone();
@@ -88,13 +95,6 @@ public class GeoTiffElevationGrid implements ElevationGrid {
                     + geoTiffImage.getAbsolutePath().toString() + "'", e);
         }
 
-        int sampleCount;
-        try {
-            sampleCount = Math.multiplyExact(width, height);
-        } catch (ArithmeticException e) {
-            throw new GeoTiffImageException("GeoTIFF raster is too large to cache in memory: '"
-                    + geoTiffImage.getAbsolutePath().toString() + "'", e);
-        }
         this.elevations = new double[sampleCount];
         double minElevation = Double.POSITIVE_INFINITY;
         double maxElevation = Double.NEGATIVE_INFINITY;

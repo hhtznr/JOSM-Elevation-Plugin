@@ -855,32 +855,46 @@ public class GeoTiffElevationLayer extends ElevationLayer implements GeoTiffElev
         synchronized (addGeoTiffLayerLock) {
             String layerName = deriveLayerName(path.toAbsolutePath());
 
-            if (getGeoTiffLayer(layerName) != null) {
+            GeoTiffElevationLayer existingLayer = getGeoTiffLayer(layerName);
+            if (existingLayer != null) {
                 Logging.info("Elevation: Not adding GeoTIFF layer for '" + path.toAbsolutePath().toString()
-                        + "' because a GeoTiFFLayer with the same name already exists");
+                        + "' because a GeoTiFF layer with the same name already exists");
+                existingLayer.setVisible(true);
+                existingLayer.acquireLayerAdjustmentDialog();
                 return false;
             }
 
+            GeoTiffImage geoTiffImage;
             try {
                 // May throw GeoTiffImageException, IOException
-                GeoTiffImage geoTiffImage = GeoTiffImage.readGeoTiffFile(path);
+                geoTiffImage = GeoTiffImage.readGeoTiffFile(path);
                 Logging.info("Elevation: GeoTIFF file read: " + path.toAbsolutePath().toString());
-                GeoTiffElevationLayer geoTiffLayer = new GeoTiffElevationLayer(layerName, geoTiffImage);
-                geoTiffLayers.add(geoTiffLayer);
-                MainApplication.getLayerManager().addLayer(geoTiffLayer, initialZoom);
-                geoTiffLayer.acquireLayerAdjustmentDialog();
-                return true;
             } catch (IOException e) {
                 Logging.error("Elevation: Cannot read GeoTIFF file '" + path.toAbsolutePath().toString() + " due to "
                         + e.toString());
                 showOpenGeoTiffErrorDialog(path, e);
                 return false;
             } catch (GeoTiffImageException e) {
-                Logging.error("Elevation: Cannot create GeoTiffImage for file '" + path.toAbsolutePath().toString()
+                Logging.error("Elevation: Cannot create GeoTIFF image for file '" + path.toAbsolutePath().toString()
                         + " due to " + e.toString() + " with cause: " + e.getCause());
                 showOpenGeoTiffErrorDialog(path, e);
                 return false;
             }
+            try {
+                // Throws GeoTiffImageException if sample count overflows Java int
+                geoTiffImage.getSampleCountIfRasterSizeSupported();
+            } catch (GeoTiffImageException e) {
+                Logging.error("Elevation: Cannote create elevation raster from GeoTIFF file '"
+                        + path.toAbsolutePath().toString() + ": " + e.toString());
+                showOpenGeoTiffErrorDialog(path, e);
+                return false;
+            }
+
+            GeoTiffElevationLayer geoTiffLayer = new GeoTiffElevationLayer(layerName, geoTiffImage);
+            geoTiffLayers.add(geoTiffLayer);
+            MainApplication.getLayerManager().addLayer(geoTiffLayer, initialZoom);
+            geoTiffLayer.acquireLayerAdjustmentDialog();
+            return true;
         }
     }
 

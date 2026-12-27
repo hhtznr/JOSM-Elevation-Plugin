@@ -205,7 +205,13 @@ public class CopernicusDtedDownloader extends ElevationFileDownloader {
             String advice = null;
             switch (code) {
             case HttpURLConnection.HTTP_UNAUTHORIZED:
+                // Error code 404 is probably not used by CDSE
                 advice = "You may need to set up or correct your Copernicus Data Space Ecosystem credentials";
+                break;
+            case HttpURLConnection.HTTP_FORBIDDEN:
+                // CDSE seems to return 403 error in this case
+                // Catalog could be queried (access token), but access to files is not granted
+                advice = "Request and await access to \"General Public Copernicus Contributing Mission\" on CDSE. Your account credentials work, but you do not seem to have access to DTED data products.";
                 break;
             default:
                 break;

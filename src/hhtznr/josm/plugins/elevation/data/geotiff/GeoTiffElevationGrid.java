@@ -71,8 +71,6 @@ public class GeoTiffElevationGrid implements ElevationGrid {
         this.minX = image.getMinX();
         this.minY = image.getMinY();
         this.width = image.getWidth();
-
-
         this.height = image.getHeight();
         double[] coverageNoDataValues = coverage.getSampleDimension(0).getNoDataValues();
         this.noDataValues = coverageNoDataValues == null ? null : coverageNoDataValues.clone();
@@ -87,7 +85,7 @@ public class GeoTiffElevationGrid implements ElevationGrid {
         try {
             this.gridToCrs = coverage.getGridGeometry().getGridToCRS2D(PixelOrientation.CENTER);
             this.crsToGrid = gridToCrs.inverse();
-            CoordinateReferenceSystem geographicCrs = CRS.decode("EPSG:4326", true);
+            CoordinateReferenceSystem geographicCrs = CRS.decode(GeoTiffImage.CRS_EPSG_4326, true);
             this.crsToGeographic = CRS.findMathTransform(sourceCrs, geographicCrs, true);
             this.geographicToCrs = CRS.findMathTransform(geographicCrs, sourceCrs, true);
         } catch (FactoryException | InvalidGridGeometryException | TransformException e) {
